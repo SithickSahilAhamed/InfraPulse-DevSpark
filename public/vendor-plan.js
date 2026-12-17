@@ -26,6 +26,7 @@ function addWorkControls(row,container){
   <div class="fields"><label>Start date<input class="crewStart" type="date" required min="0001-01-01" max="9999-12-31" value="${earliestDay()}"></label>
   <label>Number of days<input class="crewDays" type="number" step="1" min="1" value="1" required></label></div>
   <output class="crewResult" aria-live="polite"></output>
+  <label>Milestone value (₹)<input type="number" min="1" step="1" max="100000000000" class="crewAmount" placeholder="Optional · set before settlement"></label>
   <details><summary>Shift & inspection · 08:00–17:00 IST</summary>
    <div class="fields"><label>Start time<input class="crewFrom" type="time" required value="08:00"></label>
    <label>End time<input class="crewTo" type="time" required value="17:00"></label></div>
@@ -83,7 +84,7 @@ function planCrew(container,submitting=false){
   const start=get('crewFrom').value,end=get('crewTo').value,unit=get('crewUnit').value;
   get('crewMin').max=unit==='%'?'100':'1000000';
   get('crewWork').querySelector('summary').textContent='Shift & inspection · '+start+'–'+end+' IST';
-  const work={zone:z.code,name:get('trade').value.trim(),days,needs,auto,startDate,start,end,spec:get('crewSpec').value.trim(),metric:get('crewMetric').value.trim(),unit,minimum:get('crewMin').valueAsNumber};
+  const work={zone:z.code,amount:get('crewAmount').value?get('crewAmount').valueAsNumber:null,name:get('trade').value.trim(),days,needs,auto,startDate,start,end,spec:get('crewSpec').value.trim(),metric:get('crewMetric').value.trim(),unit,minimum:get('crewMin').valueAsNumber};
   row.work=work;
   z.only.add(i);
   z.jobs.push({...work,i,site:z.code,endDate,key:row.dataset.key,state:'Unscheduled',vendor:get('company').value.trim(),row});

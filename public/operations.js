@@ -12,7 +12,7 @@ function openActivity(uid,code){
  const target=z||project.zones.find(z=>z.code===code);
  if(!target)return;
  if(sheet.open)sheet.close();
- selectZone(project,target);
+ deskState.tab='work';selectZone(project,target);
  if(role==='Vendor'&&j?.vendorId===account.id)current=j.i;
  if(role==='Inspector'&&j)review=j.i;
  render();
@@ -40,7 +40,7 @@ function operationsPanel(){
    ${req?opButton('reviewDelay','Review extension',j,true):opButton('reassign','Revise or reassign',j,true)}</div>`;
  }).join('');
  box.innerHTML=`<section class="panel crewDesk"><div class="flex between"><h2>Project activity</h2>${opButton('logbook','Daily log ('+updates.reduce((n,j)=>n+j.updates.length,0)+')')}</div>
- <div class="deskStats"><div><small>Forecast finish</small><b>${finish?prettyDate(finish):'Dates needed'}</b></div><div><small>Awaiting acceptance</small><b>${offered}</b></div><div><small>Updated today</small><b>${today} ${today===1?'activity':'activities'}</b></div><div><small>Needs your decision</small><b>${actions.length}</b></div></div>${rows}</section>`;
+ <div class="deskStats"><div><small>Scheduled finish</small><b>${finish?prettyDate(finish):'Dates needed'}</b></div><div><small>Awaiting acceptance</small><b>${offered}</b></div><div><small>Updated today</small><b>${today} ${today===1?'activity':'activities'}</b></div><div><small>Needs your decision</small><b>${actions.length}</b></div></div>${rows}</section>`;
 }
 function openInbox(){
  const feed=project.inbox;
@@ -69,7 +69,7 @@ function activityTrail(j){
  if(!shared)return '';
  const n=(j.updates?.length||0)+(j.extensions?.length||0);
  const req=j.extensions?.at(-1);
- return responsePanel(j)+(req?`<div class="note ${req.status==='Pending'?'warn':'blue'}">Extension · ${req.status} · +${dayText(req.days)}${req.finding?'<p>'+esc(req.finding)+'</p>':''}</div>`:'')+
+ return (j.amount&&role==='Vendor'?'<div class="note blue">Milestone · '+cash(j.amount)+' · '+esc(j.gate||'Pending')+' · Simulated</div>':'')+responsePanel(j)+(req?`<div class="note ${req.status==='Pending'?'warn':'blue'}">Extension · ${req.status} · +${dayText(req.days)}${req.finding?'<p>'+esc(req.finding)+'</p>':''}</div>`:'')+
  (n?opButton('history','Activity history ('+n+')',j):'');
 }
 function vendorControls(j){

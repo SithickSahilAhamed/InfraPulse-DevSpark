@@ -1,8 +1,9 @@
 import community from './community.html?raw';
+import metrics from './metrics.js?raw';
 import sequence from './sequence.js?raw';
 import page from './field.html?raw';
 import { teamApi } from './team.js';
-const app=page.replace('<!-- scheduling -->',()=>'<script type="module">'+sequence+'\nwindow.planSequence=planSequence;</script>');
+const app=page.replace('<!-- scheduling -->',()=>'<script type="module">'+sequence+'\n'+metrics+'\nObject.assign(window,{planSequence,screenEvidence,deliveryModel});</script>');
 export default {
  async fetch(request:Request, env:any) {
   const url=new URL(request.url);

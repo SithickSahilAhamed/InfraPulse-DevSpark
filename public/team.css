@@ -209,3 +209,41 @@
 .card .note{font-size:14px;line-height:1.5}
 @media(max-width:730px){.deskStats{grid-template-columns:repeat(2,minmax(0,1fr))}.deskStats>div{padding:10px}.deskStats b{font-size:16px}.crewDesk{padding:13px}#workspace nav .flex{flex-wrap:wrap}.logLine{padding:12px}.changeBox,.fieldUpload{padding:11px}}
 
+
+#insightNav{display:flex;gap:5px;flex-wrap:wrap;margin:14px 0;scroll-margin-top:72px}
+#insightNav:empty,.showDesk :is(#toolbar,#operations,#weekly,#mapPanel,#view,#audit){display:none!important}
+#insightNav button,.filterSet button{border:1px solid #dce5f1;color:#354f70;background:#fff;border-radius:10px;padding:10px 15px}
+#insightNav [aria-pressed=true],.filterSet [aria-pressed=true]{color:#fff;background:#153c72;border-color:#153c72}
+#insightNav button:hover,.filterSet button:hover{box-shadow:0 0 0 2px #84b1f7}
+#insights .panel,#insights{min-width:0;max-width:100%}
+.deskFilters{margin-bottom:16px}.deskFilters select{width:auto;max-width:100%;min-width:145px}
+.scrollDesk{overflow:auto;margin:18px 0;border-radius:13px;border:1px solid var(--line);background:white}
+table.deskTable{width:100%;border-collapse:collapse;font-size:14px;text-align:left;line-height:1.5}
+.deskTable th,.deskTable td{padding:14px 13px;min-width:102px;text-align:left;border-bottom:1px solid #e4eaf3;vertical-align:middle}
+.deskTable th{background:#f2f6fb;font-size:13px;color:#47617f}.deskTable td:first-child{min-width:174px}
+.deskTable tr:last-child td{border:0}.deskTable tr:hover td{background:#f6faff}
+.deskTable td small,.stageScores small,.diffMini>span{display:block;color:#576981;margin-top:5px}
+.deskTable button{font-size:13px;white-space:nowrap;padding:8px 10px}.deskTable button.text{padding-left:0}
+.deskTable .slip{color:#a0471f}.emptyDesk{padding:32px 10px;text-align:center}
+#insights details,.screenCard details{padding:13px 0;margin-top:6px;border-top:1px solid #d9e4ed}
+#insights summary,.screenCard summary{font-weight:650;cursor:pointer;color:#285687}
+.summaryMoney,.screenCard{border-radius:14px;padding:18px;background:#f3f8fc;margin:16px 0;border:1px solid #d7e4ee;min-width:0}
+.summaryMoney h3{margin:6px 0}.summaryMoney strong{font-size:23px}.fundBar,.zoneTrack>div{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#e4ecf4;margin:16px 0}
+.fundBar span:first-child,.zoneTrack .done{background:#0d9074}.fundBar span:nth-child(2),.zoneTrack .blue{background:#4f82d6}.fundBar span:nth-child(3),.zoneTrack .amber{background:#ecac3a}.zoneTrack .red{background:#dc5d49}
+.forecastHero{display:flex;align-items:center;gap:28px;background:linear-gradient(109deg,#112e55,#154963);color:white;padding:24px 30px;margin:18px 0 25px;border-radius:17px}
+.forecastHero strong{display:block;font-size:clamp(20px,2.6vw,32px);margin:6px 0}
+.forecastHero small,.forecastHero span{color:#d1e7f4;font-size:14px}.forecastHero>div:first-child{margin-right:auto}
+.donut{width:90px;height:90px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#6be1c3 var(--pct),#416580 0);flex:none}
+.donut strong{font-size:19px;display:grid;place-items:center;width:73px;height:73px;border-radius:50%;background:#143e5c}
+.zoneTrack{display:grid;grid-template-columns:1fr 2fr 115px;gap:18px;align-items:center}
+.zoneTrack>div{gap:3px;background:white}.zoneTrack span{flex:1}.zoneTrack small{text-align:right}
+.screenScore{font-size:25px}.screenScore.ok{color:#00715f}.screenScore.attention{color:#aa3c16}
+.stageScores,.changeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+.stageScores>div,.diffMini{border:1px solid #dae6ef;background:white;border-radius:10px;padding:12px;font-size:14px}
+.stageScores progress,.deskTable progress{display:block;height:10px;width:100%;margin:8px 0;accent-color:#087e68}
+.screenCard .reviewFlag{padding:9px 12px;border-left:3px solid #df991c;background:#fff5df;color:#75400d}
+.heat{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;margin-top:10px;max-width:180px}
+.heat span{aspect-ratio:1.4;background:#e1eaf5;border-radius:2px}.heat span.heatOn{background:#ed8228}
+.digest{overflow-wrap:anywhere;font-size:13px}
+@media(max-width:690px){.forecastHero{gap:15px;padding:17px;flex-wrap:wrap}.forecastHero>div:first-child{width:100%}.zoneTrack{grid-template-columns:1fr auto;gap:2px}.zoneTrack>div{grid-area:2/1/3/3;margin:9px 0 16px}.stageScores,.changeGrid{grid-template-columns:1fr;gap:7px}.screenCard{padding:12px}#insightNav button,.filterSet button{padding:9px 11px;font-size:13px}.deskStats b{overflow-wrap:anywhere}.deskFilters select{flex:1;min-width:124px}.deskTable th,.deskTable td{padding:11px}}
+

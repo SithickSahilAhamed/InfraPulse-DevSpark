@@ -118,6 +118,8 @@ function workForm(i,preferred){
  ${prev.length?`<b>Required sign-offs</b><p>Select earlier work that must be verified first.</p>
  <div class="requires">${prev.map(j=>`<label><input type="checkbox" name="needs" value="${j.i}" ${item.needs.includes(j.i)?'checked':''}> ${esc(j.name)} · ${esc(j.vendor)} · ${j.endDate?prettyDate(j.endDate):'Dates unset'}</label>`).join('')}</div>${autoControl(item)}`:'<p>This is the first activity in this zone.</p>'}
  <output class="chainPreview" id="chainPreview" role="status"></output></fieldset>
+ <label>Milestone value (₹)<input type="number" id="workAmount" min="1" step="1" max="100000000000" value="${old?.amount??''}" ${old&&live?'readonly':''} placeholder="Set before settlement"></label>
+ ${old&&live?'<p>Use Payments to change a live contract value.</p>':''}
  <fieldset><legend>Inspection requirements</legend>
  <label>Contract check<input id="workSpec" required maxlength="150" placeholder="e.g. Confirm installed length against the approved drawing" value="${esc(item.spec)}"></label>
  <div class="fields three"><label>Measurement<input id="workMetric" required maxlength="48" value="${esc(item.metric)}"></label>
@@ -144,7 +146,7 @@ function workForm(i,preferred){
   e.preventDefault();
   const list=preview();if(!list)return;
   const value=id=>$('#'+id).value.trim();
-  const work={auto:list[index].auto,vendorId:value('pickVendor'),newVendor:value('newVendorName'),name:value('workName'),spec:value('workSpec'),metric:value('workMetric'),unit:value('workUnit'),minimum:+value('workMin'),...readWindow(index),needs:Array.from(document.querySelectorAll('#workEntry [name=needs]:checked'),x=>+x.value)};
+  const work={amount:value('workAmount')?+value('workAmount'):null,auto:list[index].auto,vendorId:value('pickVendor'),newVendor:value('newVendorName'),name:value('workName'),spec:value('workSpec'),metric:value('workMetric'),unit:value('workUnit'),minimum:+value('workMin'),...readWindow(index),needs:Array.from(document.querySelectorAll('#workEntry [name=needs]:checked'),x=>+x.value)};
   list[index]={...list[index],...work};
   const issue=timingError(list);
   if(issue){$('#planError').textContent=issue;return;}

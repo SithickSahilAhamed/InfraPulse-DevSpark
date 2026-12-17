@@ -10,7 +10,7 @@ function teamBoot(){
   $('#teamTab').setAttribute('aria-pressed',String(!solo));$('#soloTab').setAttribute('aria-pressed',String(solo));
   $('#loginProject').textContent=solo?project.name:'One project for every crew';
   $('#loginZone').textContent=solo?project.road+' · '+siteLabel():'Schedule work, inspect evidence and track every handover on a shared map.';
-  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice in this tab':'Shared workspace · Online');
+  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice in this tab':'Shared workspace · V16 · Online');
  };
  $('#soloTab').onclick=()=>toggle(true);$('#teamTab').onclick=()=>toggle(false);
  toggle(location.hash==='#citizen');
@@ -23,6 +23,7 @@ function teamBoot(){
   const zones=example().zones;
   zones.forEach((z,i)=>Object.assign(z,{lat:18.9384,lon:i?72.834:72.837}));
   const rehearsal=$('#runMode').value==='rehearsal';
+  if($('#startPlan').value==='sample')for(const z of zones)for(const j of z.jobs)j.amount=[120000,240000,45000][j.i];
   if($('#startPlan').value==='blank')for(const z of zones)z.jobs=[];
   else if(!rehearsal)for(const z of zones)fieldDefaults(z);
   const vendors=readVendorRows($('#initialRows'),$('#startPlan').value==='sample'?['Vendor A','Vendor B','Vendor C']:[]);
@@ -80,7 +81,7 @@ async function joinProject(raw,body={op:'read'}){
 function syncLabel(ok){
  if(!shared)return;
  shared.connected=ok;
- if($('#sync')){$('#sync').textContent=ok?'Live · v'+shared.version:'Reconnecting…';$('#sync').className=ok?'live':'bad';}
+ if($('#sync')){$('#sync').textContent=ok?'Live · Revision '+shared.version:'Reconnecting…';$('#sync').className=ok?'live':'bad';}
 }
 function leaveTeam(){
  try{sessionStorage.removeItem(authStorage);}catch{}
@@ -180,7 +181,7 @@ async function pollProject(){
      if(focused)el.focus({preventScroll:true});
     }
    }
-   else {showWeek();civicQueue();operationsPanel();}
+   else {showWeek();civicQueue();operationsPanel();renderDesk();}
   }
   if(!data.unchanged&&!writing)await adopt(data,null,false,true);
   syncLabel(true);
@@ -205,9 +206,14 @@ async function sendTeam(op,extra={}){
  writing=true;
  const body={op,version:shared.version,zone:zone.code,...extra};
  try{
-  if(op==='submit')body.evidence=await shareEvidence(jobs[current].draft);
+  if(zone.strict&&(op==='start'||(['extension','progress'].includes(op)&&body.photo))){
+   try{body.geo=await getFix(zone);}catch(e){throw Object.assign(e,{local:true});}
+  }
+  const sending=op==='submit'?jobs[current]:null;
+  if(sending)body.evidence=await shareEvidence(sending.draft);
   const data=await submitOperation(body);
-  if(['decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
+  if(sending)removeFieldDraft(sending);
+  if(['award','settle','freeze','release','decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
   const addedZone=op==='vendorAdd'&&body.vendors?.find(v=>v.work)?.work.zone;
   await adopt(data,body.plan?.code||addedZone);
   if(op==='seen')openInbox();
@@ -237,10 +243,14 @@ async function shareEvidence(d){
    preview=c.toDataURL('image/jpeg',0.77);
    if(preview.length<250000)break;
   }
+  if(d.previews?.[k]){
+   preview=d.previews[k];const sent=new Image();sent.src=preview;await sent.decode();
+   c.width=sent.width;c.height=sent.height;
+  }
   for(const o of results[k]){o.x*=c.width/im.width;o.r*=c.width/im.width;o.y*=c.height/im.height;o.b*=c.height/im.height;}
   images.push(preview);
  }
- return {consent,sharePublic:$('#publicConsent')?.checked===true,images,results,times:d.times,quality:d.quality,geo:d.geo};
+ return {consent,sharePublic:$('#publicConsent')?.checked===true,images,results,times:d.times,quality:d.quality,geo:d.geo,stamps:d.stamps};
 }
 
 
@@ -254,7 +264,7 @@ function sharedAction(action,i){
  case 'schedule':if(jobs.some(j=>!j.startDate))showDates();else boardSettings(true);break;
  case 'conflict':sendTeam(action);break;
  case 'start':sendTeam(action,{i:current});break;
- case 'settle':sendTeam(action,{i});break;
+ case 'settle':moneyForm(jobs[i],'settle');break;
  default:return false;
  }
  return true;
@@ -269,7 +279,7 @@ function sharedFrame(){
  $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${esc(account.label)}</strong><span id="sync"></span></div><div class="flex">${role!=='Citizen'?'<button id="inbox">Notifications</button>':''}${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
  if($('#invite'))$('#invite').onclick=inviteTeam;
  if(sheet.open&&$('.inviteList')){sheet.close();inviteTeam();}
- syncLabel(shared.connected);showWeek();showMap();civicQueue();operationsPanel();
+ syncLabel(shared.connected);showWeek();showMap();civicQueue();operationsPanel();renderDesk();
 }
 function buildMap(node,center,zoom){
  const m=L.map(node,{scrollWheelZoom:false,attributionControl:false}).setView(center,zoom);

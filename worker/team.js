@@ -1,3 +1,4 @@
+import {screenEvidence} from './metrics.js';
 import {planSequence} from './sequence.js';
 // The browser sends commands. Shared state, role checks and revision numbers live here.
 const roles=['admin','vendora','vendorb','vendorc','inspector','citizen','finance'];
@@ -89,7 +90,7 @@ function activity(input,i,site,v){
  const name=str(input.name,80),metric=str(input.metric,48),unit=input.unit;
  check(units.includes(unit),'Select a measurement unit.');
  const spec=str(input.spec,150);
- return {uid:random(),i,name,short:name,checks:[metric+' confirmed on site','Contract check completed and records reviewed'],
+ return {uid:random(),i,name,amount:rupees(input.amount),short:name,checks:[metric+' confirmed on site','Contract check completed and records reviewed'],
    vendorId:v.id,vendor:v.name,site,...readWindow(input),metric,unit,minimum:number(input.minimum,0.01,unit==='%'?100:1000000),
    needs:[...new Set(needs)],auto:input.auto===true&&needs.length>0,spec,state:'Unscheduled',history:[],paid:false};
 }
@@ -127,7 +128,7 @@ function addCrew(p,rows){
   check(Number.isInteger(w.days)&&w.days>0,'Enter a whole number of days, at least one.');
   const first=parseDay(w.startDate),last=Date.parse(first)+(w.days-1)*86400000;
   check(last<=Date.parse('9999-12-31'),'The end date is outside the supported calendar.');
-  const input={name:w.name,needs:w.needs,auto:w.auto,startDate:first,endDate:new Date(last).toISOString().slice(0,10),
+  const input={name:w.name,amount:w.amount,needs:w.needs,auto:w.auto,startDate:first,endDate:new Date(last).toISOString().slice(0,10),
    start:w.start||'08:00',end:w.end||'17:00',spec:w.spec||'Confirm all assigned work is complete against the contract',
    metric:w.metric||'Completion',minimum:w.minimum??100,unit:w.unit||'%'};
   const j=activity(input,z.jobs.length,z.code,v);
@@ -150,7 +151,7 @@ function addCrew(p,rows){
 }
 function zoneOf(raw,p){
  const code=str(raw.code,4);check(/^[A-Z0-9]+$/.test(code));
- const z={code,name:str(raw.name,32),lat:number(raw.lat,-85,85),lon:number(raw.lon,-180,180),radius:number(raw.radius,5,5000),strict:!!raw.strict,reports:[],jobs:[]};
+ const z={code,name:str(raw.name,32),lat:number(raw.lat,-85,85),lon:number(raw.lon,-180,180),radius:number(raw.radius,5,5000),strict:(p&&!p.rehearsal)||!!raw.strict,reports:[],jobs:[]};
  // The optional starter plan and older clients can include work at creation.
  if(p){
   check(Array.isArray(raw.jobs));
@@ -197,16 +198,11 @@ function evidence(b,j,z,photos){
   const id=random();photos.push({id,slot:j.i,content:src});return id;
  });
  const results=a.results.map(group=>{check(Array.isArray(group)&&group.length<=300);return group.map(safeObservation);});
- const quality=a.quality.map(q=>{check(!q.blank,'Replace blank images.');return {blank:false,note:str(q.note,60)};});
- const times=a.times.map(t=>new Date(t).toISOString());
- let geo=null;
- if(z.strict){
-  const g=a.geo;
-  check(Number.isFinite(g?.metres)&&Number.isFinite(g?.accuracy),'Check your device location first.');
-  check(g?.ok&&g.metres>=0&&g.accuracy>=0&&g.metres+g.accuracy<=z.radius&&Math.abs(Date.now()-Date.parse(g.at))<300000,'Check your device location again.');
-  geo={ok:true,msg:Math.round(g.metres)+' m from zone centre · ±'+Math.ceil(g.accuracy)+' m reported accuracy',at:new Date(g.at).toISOString()};
- }
- return {at:now(),rev:j.history.length+1,vendor:j.vendor,segment:z.code,activity:j.name,images,times,quality,results,geo,outcome:'In review',illustrated:images.includes('illustration')};
+ const quality=a.quality.map(photoMetrics);
+ const geo=z.strict?locationCheck(z,a.geo):null;
+ const times=b.receipts.stamps.length?b.receipts.stamps.map(t=>t.at):a.times.map(t=>new Date(t).toISOString());
+ const screen=screenEvidence(quality,results,images.includes('illustration'));
+ return {at:now(),rev:j.history.length+1,vendor:j.vendor,segment:z.code,activity:j.name,images,times,quality,results,geo,...b.receipts,screen,outcome:'In review',illustrated:images.includes('illustration')};
 }
 const assigned=j=>j.state!=='Unscheduled';
 const occupies=j=>['Active','Rework','In review'].includes(j.state);
@@ -244,7 +240,7 @@ function apply(p,role,b,photos){
   const plan=extensionPlan(p,z,j,b.days);
   const photo=saveFieldPhoto(p,b,photos);
   check(photo,'Add a photo to support the extension.');
-  const req={id:random(),at:now(),status:'Pending',days:b.days,reason:str(b.reason,500),photo,original:j.endDate,target:plan.target};
+  const req={geo:z.strict?locationCheck(z,b.geo):null,id:random(),at:now(),status:'Pending',days:b.days,reason:str(b.reason,500),photo,original:j.endDate,target:plan.target};
   j.extensions??=[];j.extensions.push(req);
   notifyTeam(p,['admin'],z,j,'Extension requested',j.vendor+' · +'+req.days+' days · Review the schedule impact.');
   return audit('Extension requested','Finish requested for '+req.target+' · Pending manager review.');
@@ -303,6 +299,8 @@ function apply(p,role,b,photos){
   if(editing){
    check(!z.reports.some(r=>r.i===j.i&&!r.closed),'Resolve reports before changing the assignment.');
    n.uid=j.uid;
+   if(assigned(j)||input.amount===undefined)n.amount=j.amount;
+   n.terms=j.terms;n.holds=j.holds;n.stop=j.stop;
    if(n.name===j.name&&n.metric===j.metric&&n.unit===j.unit){n.checks=j.checks;n.short=j.short;}
    jobs[j.i]=n;
   }else jobs.push(n);
@@ -325,7 +323,7 @@ function apply(p,role,b,photos){
   return audit('Assignment removed',reason,j);
  }
  case 'plan':{
-  allow('admin');const n=zoneOf(b.plan);dailyHours(p,n);
+  allow('admin');const n=zoneOf(b.plan);if(!p.rehearsal)n.strict=true;dailyHours(p,n);
   if(b.mode==='edit'){
    check(!jobs.some(assigned),'Schedule already active.');
    n.jobs=z.jobs;for(const job of n.jobs)job.site=n.code;
@@ -390,6 +388,7 @@ function apply(p,role,b,photos){
   }
   const other=jobs.find(occupies);
   if(other)return audit('Start refused',other.vendor+' holds '+z.code+' until inspection.');
+  if(z.strict)j.arrival=locationCheck(z,b.geo);
   notifyTeam(p,['admin','inspector'],z,j,'Work started',j.vendor+' · '+windowLabel(j));
   j.startedAt=now();j.state='Active';return audit('Started',j.vendor+' has exclusive access to '+z.code+'.');
  }
@@ -397,7 +396,7 @@ function apply(p,role,b,photos){
   vendor();check(['Active','Rework'].includes(j.state),'Only an active crew can log field progress.');
   const note=str(b.note,400),percent=number(b.percent,0,100);
   check(Number.isInteger(percent),'Use a whole percentage.');
-  const entry={note,percent,at:now(),day:istMinute().slice(0,10),delay:b.delay===true,photo:saveFieldPhoto(p,b,photos)};
+  const entry={geo:z.strict&&b.photo?locationCheck(z,b.geo):null,note,percent,at:now(),day:istMinute().slice(0,10),delay:b.delay===true,photo:saveFieldPhoto(p,b,photos)};
   notifyTeam(p,['admin','inspector'],z,j,entry.delay?'Delay reported':'Daily progress',j.vendor+' · '+percent+'% · '+entry.day);
   j.updates??=[];j.updates.push(entry);
   return audit(entry.delay?'Delay reported':'Field update',percent+'% reported · '+entry.day);
@@ -417,6 +416,9 @@ function apply(p,role,b,photos){
   const r=j.history.at(-1),ok=b.op==='verify';check(r.rev===b.rev,'Revision changed. Review the latest submission.');
   if(ok){
    check(b.checks===true,'Confirm both checks.');
+   check(r.screen?.pass,'Evidence is below the review threshold. Return it for new photos.');
+   check(b.safety===true,'Confirm the on-site safety and evidence checks.');
+   r.safety=true;
    number(b.value,j.minimum,j.unit==='%'?100:1000000);
    r.approvedPublic=!!r.sharePublic&&b.approvedPublic===true;
    r.value=b.value;r.reason=j.checks.join(' · ')+' · '+j.spec+' · '+b.value+' '+j.unit;
@@ -467,11 +469,33 @@ function apply(p,role,b,photos){
   }
   r.closed=now();return audit('Report resolved',r.id+' · '+r.finding,o);
  }
- case 'settle':
+ case 'award':{
+  allow('admin');check(j&&!j.paid,'Settled amounts are locked.');
+  const amount=rupees(b.amount);check(amount,'Enter the milestone value.');
+  const reason=j.amount?str(b.reason,240):'Initial amount';
+  j.terms??=[];j.terms.push({at:now(),prior:j.amount??null,amount,reason});j.amount=amount;
+  notifyTeam(p,['finance',j.vendorId],z,j,'Milestone amount updated','₹'+amount+' · Simulation');
+  return audit('Contract value updated','Amount saved in the project ledger.');
+ }
+ case 'freeze':case 'release':{
+  allow('finance');check(j&&!j.paid,'Only unpaid milestones can be held.');
+  check(!!j.stop===(b.op==='release'),'This hold status has changed.');
+  const note=str(b.reason,240),hold={op:b.op,at:now(),note};
+  j.holds??=[];j.holds.push(hold);j.stop=b.op==='freeze'?hold:null;
+  const text=j.stop?'Finance hold placed':'Finance hold lifted';
+  notifyTeam(p,['admin',j.vendorId],z,j,text,'Check the milestone ledger.');
+  return audit(text,'Finance recorded a reason in the ledger.');
+ }
+ case 'settle':{
   allow('finance');check(j);
-  if(j.paid||held(j).length||j.state!=='Verified'||needs(j))return audit('Settlement refused',j.paid?'Duplicate blocked.':held(j).length?'On hold until investigation is resolved.':'Verification required.');
-  notifyTeam(p,['admin',j.vendorId],z,j,'Simulated settlement recorded','No funds moved.');
-  j.paid=now();return audit('Simulated settlement recorded',j.vendor+' · Revision '+j.history.length+' · No funds moved.');
+  const gate=settlementGate(z,j);
+  if(gate!=='Eligible')return audit('Settlement refused',j.paid?'Duplicate blocked.':gate+' · Resolve the outstanding condition before settlement.');
+  check(b.amount===j.amount,'Amount changed. Reopen the settlement review.',409);
+  j.paid=now();j.receipt={ref:'SIM-'+random().slice(0,12).toUpperCase(),amount:j.amount,at:j.paid,rev:j.history.length};
+  notifyTeam(p,['admin',j.vendorId],z,j,'Simulated settlement recorded',j.receipt.ref+' · ₹'+j.amount+' · No funds moved.');
+  return audit('Simulated settlement recorded',j.vendor+' · Revision '+j.history.length+' · '+j.receipt.ref+' · No funds moved.');
+ }
+
  default:throw Object.assign(new Error('Unknown operation.'),{status:400});
  }
 }
@@ -490,6 +514,7 @@ async function response(p,version,role,message='',secret=null){
  if(role!=='admin'&&!role.startsWith('vendor'))for(const v of p.vendors)delete v.scope;
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
  for(const z of p.zones){
+  if(['admin','finance'].includes(role)||role.startsWith('vendor'))for(const o of z.jobs)if(role===o.vendorId||role==='admin'||role==='finance')o.gate=settlementGate(z,o);
   for(const r of z.reports)if(r.public){
    delete r.digest;delete r.nonce;delete r.ticket;
    if(role!=='inspector'){delete r.photo;delete r.location;}
@@ -499,6 +524,8 @@ async function response(p,version,role,message='',secret=null){
   if(role.startsWith('vendor'))z.reports=[];
   for(const j of z.jobs){
    const own=role===j.vendorId;
+   if(!['admin','finance'].includes(role)){delete j.holds;delete j.terms;delete j.stop;if(!own){delete j.receipt;delete j.amount;}}
+   if(!own&&!['admin','inspector'].includes(role))delete j.arrival;
    j.phase=phase(p,j,p.clock);
    if(!own&&role!=='admin'&&role!=='inspector'){delete j.extensions;delete j.response;}
    if(role==='inspector'&&j.response)delete j.response.reason;
@@ -510,7 +537,8 @@ async function response(p,version,role,message='',secret=null){
    if(role==='citizen'||role.startsWith('vendor'))delete j.paid;
    if(!own&&role!=='inspector'){
     if(role==='citizen'||role.startsWith('vendor')){j.history=[];delete j.correction;}
-    else for(const r of j.history){delete r.images;delete r.quality;delete r.times;}
+    else for(const r of j.history){delete r.images;delete r.quality;
+     if(role!=='admin'){delete r.times;delete r.fingerprints;delete r.stamps;}}
    }
   }
  }
@@ -569,12 +597,18 @@ export async function teamApi(request,db){
    return json({unchanged:true,version:row.version,clock,inbox:role==='citizen'?[]:inbox(p,role),phases:p.zones.map(z=>z.jobs.map(j=>phase(p,j,clock)))});
   }
   if(b.op==='read')return response(p,row.version,role,'',secret);
+  if(b.op==='capture')return await stampStage(p,role,b,JSON.parse(match.access).admin);
   const conflict='Someone else updated this project. Review the latest changes and try again.';
   check(match.version===row.version&&row.version===b.version,conflict,409);
   if(b.op==='impact'){
    const z=p.zones.find(v=>v.code===b.zone),j=z?.jobs[b.i];
    check(j&&(role==='admin'||role===j.vendorId),'Only the manager or assigned vendor can preview this extension.',403);
    return json(extensionPlan(p,z,j,b.days));
+  }
+  if(b.op==='submit'){
+   const z=p.zones.find(z=>z.code===b.zone),j=z?.jobs[b.i];
+   check(j&&role===j.vendorId,'Restricted evidence.',403);
+   b.receipts=await checkBundle(p,z,j,b.evidence,JSON.parse(match.access).admin);
   }
   const before=JSON.parse(row.data);
   const photos=[],message=apply(p,role,b,photos);
@@ -628,7 +662,7 @@ function projection(p,zones,updated){
    code:z.code,name:z.name,lat:z.lat,lon:z.lon,radius:z.radius,qr:z.qr,...lifecycle([z],days),
    jobs:z.jobs.filter(assigned).map(j=>{
     const u=j.updates?.at(-1),latest=j.history.at(-1),passed=j.state==='Verified';
-    const held=z.reports.some(r=>!r.closed&&r.i===j.i&&(!r.public||r.hold||r.repair));
+    const held=!!j.stop||z.reports.some(r=>!r.closed&&r.i===j.i&&(!r.public||r.hold||r.repair));
     return {uid:j.uid,name:j.name,rev:j.history.length,state:j.state,shift:windowLabel(j),daily:!!p.daily,
      percent:passed?100:u?.percent,approved:passed?latest.decision:null,photos:released(j),held:!!held&&!j.paid,
      vendor:contractors?j.vendor:undefined,pay:payment?(j.paid?'Recorded':held?'Held':'Pending'):undefined,
@@ -791,4 +825,76 @@ function saveFieldPhoto(p,b,photos){
  if(b.photo==='illustration'){check(p.rehearsal,'Use a site photo for field projects.');return 'illustration';}
  check(typeof b.photo==='string'&&b.photo.length<250000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(b.photo),'Use a smaller JPEG preview.');
  const id=random();photos.push({id,slot:-2,content:b.photo});return id;
+}
+
+function locationCheck(z,g){
+ check(g&&Number.isFinite(g.lat)&&Number.isFinite(g.lon)&&Number.isFinite(g.accuracy),'Allow location access and get a fresh GPS reading.');
+ const age=Date.now()-Date.parse(g.at);
+ check(age>=-15000&&age<=300000,'GPS reading expired. Check your location again.');
+ const point={lat:number(g.lat,-90,90),lon:number(g.lon,-180,180)};
+ const metresAway=metres(z,point),accuracy=number(g.accuracy,0,100000);
+ check(metresAway+accuracy<=z.radius,'Outside the zone or GPS uncertainty crosses the boundary. Move closer and retry.');
+ return {ok:true,metres:Math.round(metresAway),accuracy:Math.ceil(accuracy),at:new Date(g.at).toISOString(),
+  msg:Math.round(metresAway)+' m from centre · ±'+Math.ceil(accuracy)+' m reported accuracy'};
+}
+async function sealSignature(secret,p,j,side,stamp){
+ const enc=new TextEncoder();
+ const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return hex(await crypto.subtle.sign('HMAC',key,enc.encode(JSON.stringify([p.id,j.uid,j.vendorId,j.history.length+1,side,stamp.digest,stamp.at,stamp.geo]))));
+}
+async function stampStage(p,role,b,secret){
+ const z=p.zones.find(z=>z.code===b.zone),j=z?.jobs[b.i];
+ check(j&&role===j.vendorId&&['Active','Rework'].includes(j.state),'Start your assigned work before capturing evidence.',403);
+ check(z.strict&&[0,1,2].includes(b.side)&&/^[a-f0-9]{64}$/.test(b.digest));
+ const stamp={at:now(),geo:locationCheck(z,b.geo),digest:b.digest};
+ stamp.signature=await sealSignature(secret,p,j,b.side,stamp);
+ return json(stamp);
+}
+async function checkBundle(p,z,j,a,secret){
+ check(Array.isArray(a?.images)&&a.images.length===3&&a.images.every(x=>typeof x==='string'&&x.length<=250000),'Supply three compressed previews.');
+ const hashes=await Promise.all(a.images.map(x=>x==='illustration'?null:hash(x)));
+ check(p.rehearsal||!hashes.includes(null),'Field work needs three site photos.');
+ check(!hashes.includes(null)||hashes.every(x=>x===null),'Use three real photos or the complete rehearsal set.');
+ const previous=new Set();
+ for(const site of p.zones)for(const job of site.jobs)for(const rev of job.history)for(const digest of rev.fingerprints||[])if(digest)previous.add(digest);
+ const seals=[];
+ for(const [i,digest] of hashes.entries()){
+  if(!digest)continue;
+  check(!previous.has(digest),'That photo has already been used in this project. Capture fresh evidence for each stage.');
+  previous.add(digest);
+  if(!z.strict)continue;
+  const s=a.stamps?.[i];
+  check(s&&s.digest===digest&&s.signature===await sealSignature(secret,p,j,i,s),'Photo or location receipt changed. Capture the stage again.');
+  check((!i||s.at>=seals[i-1].at)&&s.at<=now(),'Collect the stages in Before, During, After order.');
+  seals.push({at:s.at,geo:s.geo});
+ }
+ return {fingerprints:hashes,stamps:seals};
+}
+function photoMetrics(q){
+ check(!q.blank,'Replace blank images.');
+ const {mean,contrast,focus,width,height,signature,grid}=q;
+ check(Array.isArray(grid)&&grid.length===64&&grid.every(v=>Number.isInteger(v)&&v>=0&&v<=255)&&typeof signature==='string'&&/^[01]{64}$/.test(signature),'Run the latest image analysis before submitting.');
+ return {blank:false,note:str(q.note,90),mean:number(mean,0,255),contrast:number(contrast,2,255),focus:number(focus,0,2000000),width:number(width,1,100000),height:number(height,1,100000),signature,grid};
+}
+function rupees(value){
+ if(value===null||value===undefined)return null;
+ check(Number.isSafeInteger(value)&&value>0&&value<=100000000000,'Enter a positive whole amount in rupees.');
+ return value;
+}
+function settlementGate(z,j){
+ if(j.paid)return 'Recorded';
+ if(j.stop)return 'Finance hold';
+ const seen=new Set(),stack=[j];
+ while(stack.length){
+  const o=stack.pop();
+  if(seen.has(o.i))continue;seen.add(o.i);
+  if(z.reports.some(r=>r.i===o.i&&!r.closed&&(!r.public||r.hold||r.repair)))return 'Report hold';
+  if(o.state!=='Verified')return o===j?'Awaiting verification':'Prerequisite pending';
+  const r=o.history.at(-1);
+  if(!r||r.outcome!=='Verified'||r.value<o.minimum||!Number.isFinite(r.value)||r.screen&&!r.screen.pass||z.strict&&!r.geo?.ok)return 'Inspection hold';
+  if(o!==j&&o.stop)return 'Prerequisite hold';
+  stack.push(...o.needs.map(n=>z.jobs[n]));
+ }
+ if(!j.amount)return 'Amount needed';
+ return 'Eligible';
 }

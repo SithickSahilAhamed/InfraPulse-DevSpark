@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>InfraPulse · Team DevSpark</title>
+<title>InfraPulse V16 · Team DevSpark</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="assets/leaflet.css">
 <link rel="stylesheet" href="team.css">
 </head>
 <body>
 <header><div class="wrap flex between">
-  <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark</span></div>
+  <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark · V16</span></div>
   <div class="flex"><div class="flex" id="saves"><button class="text" id="loadDemo">Get offline solo demo</button><span id="availability" role="status"></span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Offline solo demo</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Solo demo ZIP</a></div><button data-act="reset" id="reset" hidden>Reset demo</button></div>
 </div></header>
 <main id="loginPage" hidden>
@@ -45,7 +45,7 @@
        </section>
        <label for="runMode">Project mode</label>
        <select id="runMode"><option value="field">Field schedule · IST</option><option value="rehearsal">Team rehearsal</option></select>
-       <p id="modeHelp" class="small" aria-live="polite">Crews start during their scheduled shift. Site photos are required. The mode stays fixed for this project.</p>
+       <p id="modeHelp" class="small" aria-live="polite">Crews start during their shift. Set your actual work zone before scheduling. Live GPS and three site photos are required. The mode stays fixed for this project.</p>
        <button class="primary">Create as Project Manager</button>
       </form>
       <p class="small loginFoot">Two sample zones in Mumbai. Set their locations on the map before scheduling. Use fictional project data only.</p>
@@ -78,7 +78,7 @@
   <div id="toolbar" class="flex between"></div>
   <nav aria-label="Current demo account"></nav>
   <div id="memoryWarning" class="note warn" hidden>Browser storage is unavailable or full. Keep this tab open and export before refreshing.</div>
-  <div id="operations"></div>
+  <div id="insightNav"></div><div id="insights" hidden></div><div id="operations"></div>
   <div id="weekly" hidden></div>
   <section class="panel" id="mapPanel" hidden>
     <div class="flex between"><div><h2>Work zone map</h2><p id="mapLabel"></p></div><div class="flex"><a id="mapCoords" target="_blank" rel="noopener"></a><button id="fit">Show all zones</button><button id="place" data-act="edit">Edit location</button></div></div>
@@ -107,6 +107,8 @@
 <script src="compare.js"></script>
 <script src="civic.js"></script>
 <script src="operations.js"></script>
+<script src="inspection.js"></script>
+<script src="desk.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
