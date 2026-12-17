@@ -220,6 +220,8 @@ function prerequisite(j){
 }
 function status(j){
  if(j.state!=='Scheduled')return j.state;
+ if(shared&&role!=='Citizen'&&j.response?.status==='Declined')return 'Declined';
+ if(shared&&['Planner','Vendor','Inspector'].includes(role)&&(role!=='Vendor'||j.vendorId===account.id)&&!j.response)return 'Awaiting acceptance';
  const phase=gateStatus(j);
  if(['Missed start','Dates needed'].includes(phase))return phase;
  return prerequisite(j)?'Blocked':phase||'Ready';
@@ -244,11 +246,11 @@ function settle(j){
  j.paid=stamp();log('Simulated settlement recorded',j,'Revision '+j.history.length+' verified with no open reports. No funds moved.');
  update('Simulated settlement recorded for '+j.vendor+'. No funds moved.');
 }
-const style=s=>({'Missed start':'bad','Dates needed':'warn',Overdue:'bad',Delayed:'warn','Off shift':'warn',Upcoming:'blue',Verified:'good',Ready:'good',Blocked:'warn',Active:'blue','In review':'blue',Rework:'bad'})[s]||'';
+const style=s=>({'Awaiting acceptance':'blue',Declined:'bad','Extension pending':'warn','Missed start':'bad','Dates needed':'warn',Overdue:'bad',Delayed:'warn','Off shift':'warn',Upcoming:'blue',Verified:'good',Ready:'good',Blocked:'warn',Active:'blue','In review':'blue',Rework:'bad'})[s]||'';
 function cards(publicView=false){
  return '<div class="grid">'+jobs.map((j,i)=>{
   const state=workState(j),need=j.needs.map(k=>jobs[k].vendor).join(' + ');
-  const hint=gateMessage(j)||({Delayed:'Crew reported a delay',Ready:'Ready to request a start',Active:'Crew working on '+zone.code,'In review':'Awaiting inspector decision',Verified:'Inspector signed off',Rework:'Corrections required',
+  const hint=({'Awaiting acceptance':'Waiting for vendor confirmation',Declined:'Revise the offer or choose another vendor','Extension pending':'Manager decision required'})[state]||gateMessage(j)||({Delayed:'Crew reported a delay',Ready:'Ready to request a start',Active:'Crew working on '+zone.code,'In review':'Awaiting inspector decision',Verified:'Inspector signed off',Rework:'Corrections required',
     Blocked:pending(j).length?'Waiting for '+pending(j).map(k=>k.vendor).join(' + '):'Zone occupied'})[state]||(need?'Requires '+need+' sign-off':'No prerequisites');
   return `<article class="card c${i%3}"><div class="flex between"><div class="icon">${icon('ABC'[i%3])}</div>${badge(state,style(state))}</div>
    <h3>${esc(j.vendor)}</h3><div class="activity">${esc(j.name)}</div><div class="clock">${icon('clock')}<span><b>${rangeText(j)}</b><br>${shiftText(j)}</span></div>
@@ -371,9 +373,13 @@ function vendorView(){
  html+=actuals(j);
  if(active(j)&&shared){
   if(gateMessage(j))html+='<div class="note warn">'+esc(gateMessage(j))+'</div>';
-  html+=button('progress','Log field progress','space','clock');
+  html+=vendorControls(j);
  }
  if(['Unscheduled','Scheduled'].includes(j.state)){
+  if(shared&&assigned()&&j.response?.status!=='Accepted'){
+   if(prerequisite(j))html+='<p>'+esc(prerequisite(j))+'</p>';
+   return html+'</section>';
+  }
   const blocker=pending(j)[0]||jobs.find(onSite);
   html+='<p>'+esc(!assigned()?'The Project Manager must schedule the packages.':[gateMessage(j),prerequisite(j)].filter(Boolean).join(' ')||'All prerequisites satisfied.')+'</p><div class="flex space">'+
    (!assigned()?button('Planner','Go to Project Manager'):button('start','Request start','primary','Vendor',fieldMode()&&state!=='Ready'?'disabled':'')+(blocker?button('crew','Open '+esc(blocker.vendor),'','',ref(blocker.i)):''))+'</div>';
@@ -386,7 +392,7 @@ function vendorView(){
   if(shared&&!d.test&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label><label><input type="checkbox" id="publicConsent">Allow public before and after photos if the inspector approves. Avoid faces, identifiers and private details.</label>';
   if(!d.test)html+=zone.strict?'<div class="flex space">'+button('locate','Check device location','','pin')+'<span>'+esc(d.geo?.msg||'Required within five minutes of submission.')+'</span></div>':'<p class="small">GPS check disabled for this zone</p>';
   html+='<div class="flex space">'+button('run',d.busy?'Analyzing…':d.error?'Retry analysis':'Run YOLOv8','primary','',d.busy||!d.images.every(Boolean)?'disabled':'')+
-   button('submit','Submit evidence','','check',!d.results||d.busy||d.test?'disabled':'')+
+   button('submit','Submit evidence','','check',!d.results||d.busy||d.test||(shared&&waitingDelay(j))?'disabled':'')+
    '<span id="aiState" role="status" class="'+(d.error?'bad':'muted')+'">'+esc(d.msg)+'</span></div>'+limits();
  }else{
   html+='<p>'+(state==='Verified'?'Inspector verified revision '+last.rev+'.':'Revision '+last.rev+' is awaiting inspection.')+'</p>'+

@@ -20,7 +20,7 @@ export function planSequence(jobs,options={}){
   if(!j.needs.every(n=>Number.isInteger(n)&&n>=0&&n<i))throw Error('Select only earlier activities in this zone.');
   const duration=(parse(j.endDate)-parse(j.startDate))/day+1;
   if(duration<1)throw Error('Duration must be at least one day.');
-  let start=-Infinity;
+  let start=options.keepLater?parse(j.startDate):-Infinity;
   for(const n of j.needs){
    const before=planned[n];
    if(!before.endDate)throw Error('Set dates for the required work first.');

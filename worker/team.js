@@ -224,6 +224,51 @@ function apply(p,role,b,photos){
  const allow=required=>check(role===required,'This invitation does not authorize that action.',403);
  const vendor=()=>{check(j);allow(j.vendorId);};
  switch(b.op){
+ case 'seen':{
+  check(role!=='citizen','No team inbox.',403);
+  const feed=inbox(p,role);
+  p.seenDays??={};p.seenDays[role]=feed.filter(x=>x.reminder).map(x=>x.id);
+  for(const item of p.notices?.[role]||[])item.read=true;
+  return 'Notifications marked as read.';
+ }
+ case 'accept':case 'decline':{
+  vendor();check(j.state==='Scheduled'&&!j.response,'This assignment is no longer awaiting a response.');
+  const status=b.op==='accept'?'Accepted':'Declined';
+  const reason=b.op==='decline'?str(b.reason,400):'';
+  j.response={status,reason,at:now()};
+  notifyTeam(p,['admin'],z,j,'Assignment '+status.toLowerCase(),j.vendor+' · '+(reason||windowLabel(j)));
+  return audit('Assignment '+status.toLowerCase(),j.vendor+' · '+windowLabel(j));
+ }
+ case 'extension':{
+  vendor();check(!pendingExtension(j),'An extension is already awaiting review.');
+  const plan=extensionPlan(p,z,j,b.days);
+  const photo=saveFieldPhoto(p,b,photos);
+  check(photo,'Add a photo to support the extension.');
+  const req={id:random(),at:now(),status:'Pending',days:b.days,reason:str(b.reason,500),photo,original:j.endDate,target:plan.target};
+  j.extensions??=[];j.extensions.push(req);
+  notifyTeam(p,['admin'],z,j,'Extension requested',j.vendor+' · +'+req.days+' days · Review the schedule impact.');
+  return audit('Extension requested','Finish requested for '+req.target+' · Pending manager review.');
+ }
+ case 'approveDelay':case 'rejectDelay':case 'withdrawDelay':{
+  if(b.op==='withdrawDelay')vendor();else allow('admin');
+  const req=j&&pendingExtension(j);check(req&&req.id===b.requestId,'This request is no longer open.');
+  req.decision=now();
+  req.finding=b.op==='rejectDelay'?str(b.finding,500):b.finding?.trim()?str(b.finding,500):'';
+  if(b.op==='approveDelay'){
+   const plan=extensionPlan(p,z,j,req.days);check(!plan.conflict,plan.conflict);
+   check(JSON.stringify(plan)===JSON.stringify(b.preview),'Schedule changed. Reopen the impact preview.',409);
+   for(const move of plan.moves){
+    const target=jobs[move.i];
+    target.startDate=move.startDate;target.endDate=move.endDate;
+    audit('Schedule extended',move.from+' – '+move.to+' → '+move.startDate+' – '+move.endDate,target);
+   }
+   validateWindows(jobs);req.impact=plan;req.status='Approved';
+   if(j.updates?.at(-1)?.delay)j.updates.at(-1).addressed=req.decision;
+  }else req.status=b.op==='rejectDelay'?'Rejected':'Withdrawn';
+  const summary='Extension '+req.status.toLowerCase();
+  notifyTeam(p,b.op==='withdrawDelay'?['admin']:[j.vendorId,'inspector'],z,j,summary,j.vendor+' · Finish '+j.endDate+(req.finding?' · '+req.finding:''));
+  return audit(summary,j.vendor+' · Finish '+j.endDate+(req.impact?' · Project forecast '+req.impact.forecast:''));
+ }
  case 'vendorAdd':{
   allow('admin');
   const rows=b.vendors??[{name:b.name,scope:b.scope}];
@@ -333,6 +378,7 @@ function apply(p,role,b,photos){
   allow('admin');check(jobs.length>=2&&jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'.',jobs[1]);
  case 'start':{
   vendor();check(j.state==='Scheduled','This package cannot be started now.');
+  check(j.response?.status==='Accepted','Accept this assignment before requesting a start.');
   const gate=phase(p,j,istMinute());
   if(!['Open','Rehearsal'].includes(gate)){
    const reason={Upcoming:'The scheduled start is still ahead.',Expired:'The start window has closed. Ask the Project Manager to reschedule.', 'Off shift':'Outside daily working hours.', 'Dates needed':'Ask the Project Manager to set dates.'};
@@ -344,22 +390,26 @@ function apply(p,role,b,photos){
   }
   const other=jobs.find(occupies);
   if(other)return audit('Start refused',other.vendor+' holds '+z.code+' until inspection.');
+  notifyTeam(p,['admin','inspector'],z,j,'Work started',j.vendor+' · '+windowLabel(j));
   j.startedAt=now();j.state='Active';return audit('Started',j.vendor+' has exclusive access to '+z.code+'.');
  }
  case 'progress':{
   vendor();check(['Active','Rework'].includes(j.state),'Only an active crew can log field progress.');
   const note=str(b.note,400),percent=number(b.percent,0,100);
   check(Number.isInteger(percent),'Use a whole percentage.');
-  const entry={note,percent,at:now(),delay:b.delay===true};
+  const entry={note,percent,at:now(),day:istMinute().slice(0,10),delay:b.delay===true,photo:saveFieldPhoto(p,b,photos)};
+  notifyTeam(p,['admin','inspector'],z,j,entry.delay?'Delay reported':'Daily progress',j.vendor+' · '+percent+'% · '+entry.day);
   j.updates??=[];j.updates.push(entry);
-  return audit(entry.delay?'Delay reported':'Field update',percent+'% reported · '+note);
+  return audit(entry.delay?'Delay reported':'Field update',percent+'% reported · '+entry.day);
  }
  case 'submit':{
   vendor();check(['Active','Rework'].includes(j.state),'Start the activity first.');
+  check(!pendingExtension(j),'Withdraw the pending extension or wait for the Project Manager before submitting evidence.');
   const r=evidence(b,j,z,photos);r.scene=j.i%3;r.sharePublic=b.evidence.sharePublic===true||r.images.every(i=>i==='illustration');
   if(p.daily&&!p.rehearsal)check(!r.illustrated,'Field projects need three site photos. Use a rehearsal project for illustrations.');
   r.late=phase(p,j,istMinute())==='Expired';
   j.history.push(r);j.state='In review';
+  notifyTeam(p,['admin','inspector'],z,j,'Inspection requested',j.vendor+' · Revision '+r.rev);
   return audit(r.late?'Evidence submitted late':'Evidence submitted','Revision '+r.rev+' sent to the inspector with three analyzed stages.');
  }
  case 'verify':case 'return':{
@@ -391,6 +441,8 @@ function apply(p,role,b,photos){
    }
   }
   if(ok)for(const report of held(j).filter(x=>x.repair)){report.closed=now();audit('Report resolved',report.id+' · Reinspection passed.');}
+  notifyTeam(p,[j.vendorId,'admin',ok?'finance':null],z,j,ok?'Inspection passed':'Rework required',ok?'Revision '+r.rev+' verified.':r.reason);
+  if(ok)for(const o of jobs)if(o.state==='Scheduled'&&o.needs.includes(j.i)&&o.needs.every(k=>jobs[k].state==='Verified'))notifyTeam(p,[o.vendorId],z,o,'Prerequisites signed off','Check your assignment and current shift before starting.');
   return audit(r.outcome,j.vendor+' revision '+r.rev+' · '+r.reason);
  }
  case 'report':{
@@ -418,6 +470,7 @@ function apply(p,role,b,photos){
  case 'settle':
   allow('finance');check(j);
   if(j.paid||held(j).length||j.state!=='Verified'||needs(j))return audit('Settlement refused',j.paid?'Duplicate blocked.':held(j).length?'On hold until investigation is resolved.':'Verification required.');
+  notifyTeam(p,['admin',j.vendorId],z,j,'Simulated settlement recorded','No funds moved.');
   j.paid=now();return audit('Simulated settlement recorded',j.vendor+' · Revision '+j.history.length+' · No funds moved.');
  default:throw Object.assign(new Error('Unknown operation.'),{status:400});
  }
@@ -430,6 +483,8 @@ async function tokens(p,secret){
 }
 async function response(p,version,role,message='',secret=null){
  p.clock=istMinute();
+ p.inbox=role==='citizen'?[]:inbox(p,role);
+ delete p.seenDays;delete p.notices;
  if(role==='citizen')p.vendors=[];
  if(role.startsWith('vendor'))p.vendors=p.vendors.filter(v=>v.id===role);
  if(role!=='admin'&&!role.startsWith('vendor'))for(const v of p.vendors)delete v.scope;
@@ -445,6 +500,8 @@ async function response(p,version,role,message='',secret=null){
   for(const j of z.jobs){
    const own=role===j.vendorId;
    j.phase=phase(p,j,p.clock);
+   if(!own&&role!=='admin'&&role!=='inspector'){delete j.extensions;delete j.response;}
+   if(role==='inspector'&&j.response)delete j.response.reason;
    if(!own&&!['admin','inspector'].includes(role))delete j.updates;
    if(role==='citizen'){
     j.reportable=j.state==='Verified'&&!j.paid;
@@ -484,6 +541,15 @@ export async function teamApi(request,db){
   check(/^[a-f0-9]{32}\.(?:[a-z]{5,12}|vendor[a-f0-9]{16})\.[a-f0-9]{32}$/.test(key)&&(roles.includes(role)||/^vendor[a-f0-9]{16}$/.test(role)),denied,401);
   const match=await db.prepare('SELECT access,version FROM ip_team WHERE id=?').bind(id).first();
   check(match&&JSON.parse(match.access)[role]===await hash(key),denied,401);
+  if(b.op==='fieldPhoto'){
+   const row=await db.prepare('SELECT data FROM ip_team WHERE id=?').bind(id).first();
+   const project=normalize(JSON.parse(row.data)),image=str(b.image,32);
+   const allowed=project.zones.some(z=>z.jobs.some(j=>(role==='admin'||role==='inspector'||role===j.vendorId)&&[...(j.extensions||[]),...(j.updates||[])].some(r=>r.photo===image)));
+   check(allowed,'Restricted field photo.',403);
+   const photo=await db.prepare('SELECT content FROM ip_photo WHERE id=? AND team=? AND slot=-2').bind(image,id).first();
+   check(photo,'Restricted field photo.',403);
+   return json({content:photo.content});
+  }
   if(b.op==='photo'){
    check(role==='inspector'||role.startsWith('vendor'),'Restricted evidence.',403);
    const photo=await db.prepare('SELECT slot,content FROM ip_photo WHERE id=? AND team=?').bind(str(b.image,32),id).first();
@@ -500,12 +566,20 @@ export async function teamApi(request,db){
   if(role.startsWith('vendor'))check(p.vendors.some(v=>v.id===role),denied,401);
   if(b.op==='read'&&row.version===b.version){
    const clock=istMinute();
-   return json({unchanged:true,version:row.version,clock,phases:p.zones.map(z=>z.jobs.map(j=>phase(p,j,clock)))});
+   return json({unchanged:true,version:row.version,clock,inbox:role==='citizen'?[]:inbox(p,role),phases:p.zones.map(z=>z.jobs.map(j=>phase(p,j,clock)))});
   }
   if(b.op==='read')return response(p,row.version,role,'',secret);
   const conflict='Someone else updated this project. Review the latest changes and try again.';
   check(match.version===row.version&&row.version===b.version,conflict,409);
-  const photos=[],message=apply(p,role,b,photos),data=JSON.stringify(p);
+  if(b.op==='impact'){
+   const z=p.zones.find(v=>v.code===b.zone),j=z?.jobs[b.i];
+   check(j&&(role==='admin'||role===j.vendorId),'Only the manager or assigned vendor can preview this extension.',403);
+   return json(extensionPlan(p,z,j,b.days));
+  }
+  const before=JSON.parse(row.data);
+  const photos=[],message=apply(p,role,b,photos);
+  if(['approveDelay','assign','unassign','vendorAdd','schedule','dates','verify'].includes(b.op))assignmentChanges(p,normalize(before),b);
+  const data=JSON.stringify(p);
   check(new TextEncoder().encode(data).length<1800000,'Demo project capacity reached. Export the audit log.');
   const rosterChange=role==='admin'&&['vendorAdd','vendorRemove','assign'].includes(b.op);
   const access=JSON.parse(match.access);
@@ -558,7 +632,7 @@ function projection(p,zones,updated){
     return {uid:j.uid,name:j.name,rev:j.history.length,state:j.state,shift:windowLabel(j),daily:!!p.daily,
      percent:passed?100:u?.percent,approved:passed?latest.decision:null,photos:released(j),held:!!held&&!j.paid,
      vendor:contractors?j.vendor:undefined,pay:payment?(j.paid?'Recorded':held?'Held':'Pending'):undefined,
-     delay:passed?'':u?.delay?'Crew delay':phase(p,j,istMinute())==='Expired'?'Past scheduled end':
+     delay:passed?'':pendingExtension(j)||(u?.delay&&!u.addressed)?'Crew delay':phase(p,j,istMinute())==='Expired'?'Past scheduled end':
        j.needs.some(k=>z.jobs[k].state!=='Verified')?'Waiting for sign-off':''};
    })
   }))};
@@ -617,6 +691,7 @@ async function communityApi(db,b){
   r.location={distance:Math.round(d),accuracy:Math.ceil(a),near:d+a<=z.radius};
  }
  z.reports.push(r);
+ notifyTeam(p,['admin','inspector'],z,j,'Citizen report',r.id+' · '+category+' · Review requested.');
  p.events.push({stage:'Citizen report',at:r.at,actor:'Public QR',scope:z.code+' · '+j.name,reason:r.id+' · '+category+' · Awaiting inspector review'});
  const data=JSON.stringify(p);
  check(new TextEncoder().encode(data).length<1700000,'Project capacity reached.',413);
@@ -625,4 +700,95 @@ async function communityApi(db,b){
  const [write]=await db.batch(queries);
  check(write.meta.changes===1,'Project changed. Please submit again.',409);
  return json({id:r.id,ticket});
+}
+
+// Per-role activity and date reminders. All dates come from the project clock.
+function notifyTeam(p,recipients,z,j,title,detail=''){
+ p.notices??={};
+ for(const role of new Set(recipients.filter(Boolean))){
+  const list=p.notices[role]??=[];
+  list.unshift({id:random(),at:now(),zone:z.code,uid:j?.uid,label:j?.name||z.name,title,detail});
+  if(list.length>80)list.length=80;
+ }
+}
+function inbox(p,role){
+ const today=istMinute().slice(0,10),tomorrow=new Date(Date.parse(today)+86400000).toISOString().slice(0,10);
+ const seen=p.seenDays?.[role]||[];
+ const items=[];
+ for(const z of p.zones)for(const j of z.jobs){
+  if(role!==j.vendorId&&role!=='admin')continue;
+  const accepted=j.response?.status==='Accepted';
+  let title='';
+  if(j.state==='Scheduled'&&!j.response)title='Awaiting vendor acceptance';
+  else if(j.state==='Scheduled'&&accepted&&!p.rehearsal&&j.startDate===tomorrow)title='Starts tomorrow';
+  else if(j.state==='Scheduled'&&accepted&&!p.rehearsal&&j.startDate===today)title='Scheduled today';
+  else if(j.state==='Scheduled'&&accepted&&!p.rehearsal&&j.endDate<today)title='Start window missed';
+  else if(['Active','Rework'].includes(j.state)&&j.updates?.at(-1)?.day!==today)title='Daily update due';
+  if(!title)continue;
+  const id=[today,j.uid,title,j.startDate].join('/');
+  items.push({id,zone:z.code,uid:j.uid,label:j.name,title,detail:j.vendor+' · '+windowLabel(j),read:seen.includes(id),reminder:true});
+ }
+ const alerts=p.notices?.[role]||[];
+ return [...items.filter(o=>!alerts.some(a=>a.uid===o.uid&&['Assignment offered','Revised assignment'].includes(a.title)&&new Date(Date.parse(a.at)+19800000).toISOString().slice(0,10)===today&&o.title==='Awaiting vendor acceptance')),...alerts];
+}
+function assignmentChanges(p,before,b){
+ const current=new Map(p.zones.flatMap(z=>z.jobs.map(j=>[j.uid,{j,z}])));
+ for(const z of before.zones)for(const old of z.jobs){
+  const next=current.get(old.uid)?.j;
+  if(old.state==='Scheduled'&&next?.vendorId!==old.vendorId)
+   notifyTeam(p,[old.vendorId],z,old,'Assignment removed','This work is no longer assigned to you.');
+ }
+ const previous=new Map(before.zones.flatMap(z=>z.jobs.map(j=>[j.uid,j])));
+ for(const {z,j} of current.values()){
+  const old=previous.get(j.uid);
+  if(j.state!=='Scheduled')continue;
+  const offer=old?.state!=='Scheduled'||old.vendorId!==j.vendorId;
+  const edit=b.op==='assign'&&b.zone===z.code&&b.i===j.i;
+  if(offer||edit||windowLabel(old)!==windowLabel(j)){
+   delete j.response;
+   notifyTeam(p,[j.vendorId],z,j,offer?'Assignment offered':'Revised assignment',windowLabel(j)+' · Please confirm this work.');
+  }
+ }
+}
+function completionDate(p,zone,revised){
+ return p.zones.flatMap(z=>(z===zone?revised:z.jobs).filter(assigned).map(j=>j.endDate)).filter(Boolean).sort().at(-1)||null;
+}
+function pendingExtension(j){return j.extensions?.find(x=>x.status==='Pending');}
+function extensionPlan(p,z,j,days){
+ check(j&&['Active','Rework'].includes(j.state)&&j.endDate,'Choose active work with a finish date.');
+ check(Number.isInteger(days)&&days>=1&&days<=365,'Request 1 to 365 whole calendar days.');
+ const t=Date.parse(j.endDate)+days*86400000;
+ check(t<=Date.parse('9999-12-31'),'Finish date is outside the calendar.');
+ const target=new Date(t).toISOString().slice(0,10);
+ const affected=new Set([j.i]),only=new Set();
+ const work=z.jobs.map(o=>{
+  const copy={...o};
+  if(o===j)copy.endDate=target;
+  else if(o.state==='Scheduled'&&o.needs.some(n=>affected.has(n))){
+   affected.add(o.i);only.add(o.i);copy.auto=true;
+  }
+  return copy;
+ });
+ const original=completionDate(p,z,z.jobs);
+ let result;
+ try{
+  result=planSequence(work,{only,field:!p.rehearsal,clock:istMinute(),keepLater:true});
+  validateWindows(result);
+ }catch(e){
+  return {original,target,conflict:'The extension conflicts with an existing booking. Adjust the conflicting dates first. '+e.message,moves:[]};
+ }
+ const moves=[];
+ for(const [i,o] of result.entries()){
+  const old=z.jobs[i];
+  if(o.startDate!==old.startDate||o.endDate!==old.endDate)moves.push({i,uid:o.uid,vendor:o.vendor,name:o.name,from:old.startDate,to:old.endDate,startDate:o.startDate,endDate:o.endDate});
+ }
+ const conflict=!p.rehearsal&&target+'T'+j.end<=istMinute()?'The proposed finish has already passed. Request more days.':'';
+ return {target,original,forecast:completionDate(p,z,result),moves,conflict};
+}
+function saveFieldPhoto(p,b,photos){
+ if(!b.photo)return null;
+ check(b.consent===true,'Confirm photo sharing with the manager and inspector.');
+ if(b.photo==='illustration'){check(p.rehearsal,'Use a site photo for field projects.');return 'illustration';}
+ check(typeof b.photo==='string'&&b.photo.length<250000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(b.photo),'Use a smaller JPEG preview.');
+ const id=random();photos.push({id,slot:-2,content:b.photo});return id;
 }

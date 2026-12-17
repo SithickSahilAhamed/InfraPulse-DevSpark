@@ -30,9 +30,10 @@ function gateMessage(j){
  return '';
 }
 function workState(j){
+ if(shared&&waitingDelay(j))return 'Extension pending';
  if(!fieldMode())return status(j);
  if(active(j)&&j.phase==='Expired')return 'Overdue';
- if(active(j)&&j.updates?.at(-1)?.delay)return 'Delayed';
+ if(active(j)&&j.updates?.at(-1)?.delay&&!j.updates.at(-1).addressed)return 'Delayed';
  return status(j);
 }
 function actuals(j){
@@ -43,24 +44,8 @@ function actuals(j){
  if(entry)rows.push((entry.delay?'Delay reported':'Crew update')+' · '+entry.percent+'% · '+istDate(entry.at));
  if(r)rows.push((r.late?'Submitted late':'Submitted')+' '+istDate(r.at));
  if(r?.decision)rows.push((r.outcome==='Verified'?'Verified':'Returned')+' '+istDate(r.decision));
- if(!rows.length)return '';
- return '<div class="actuals">'+rows.map(s=>'<div>'+esc(s)+'</div>').join('')+(entry?'<p>'+esc(entry.note)+'</p>':'')+'</div>';
-}
-function progressForm(){
- const j=jobs[current];
- if(role!=='Vendor'||!active(j))return;
- openSheet('Log field progress',`<form id="progressForm"><p>${esc(j.vendor)} · ${scope()} · ${esc(j.name)}</p>
- <label>Work completed (%)<input type="number" id="pct" min="0" max="100" step="1" required value="${j.updates?.at(-1)?.percent??''}"></label>
- <label>Site update<textarea id="workNote" required maxlength="400" placeholder="Record quantities completed, blockers and the next task."></textarea></label>
- <label><input type="checkbox" id="delay"> Report a delay to the Project Manager</label>
- <p>This is a crew estimate. Inspection is still required to complete the milestone.</p><p id="planError" role="alert"></p>
- <button type="submit" class="primary space">Share update</button></form>`);
- $('#progressForm').onsubmit=e=>{
-  e.preventDefault();
-  const note=$('#workNote').value.trim();
-  if(!note){$('#planError').textContent='Describe the progress or delay.';return;}
-  sendTeam('progress',{i:j.i,note,percent:$('#pct').valueAsNumber,delay:$('#delay').checked});
- };
+ if(!rows.length)return activityTrail(j);
+ return activityTrail(j)+'<div class="actuals">'+rows.map(s=>'<div>'+esc(s)+'</div>').join('')+(entry?'<p>'+esc(entry.note)+'</p>':'')+'</div>';
 }
 let viewWeek=null,weekKey='';
 function showWeek(){
@@ -84,7 +69,7 @@ function showWeek(){
   const state=workState(j);
   const entry=j.updates?.at(-1);
   const own=role==='Vendor'&&current===j.i;
-  const extra=entry&&active(j)?' · '+entry.percent+'% reported':'';
+  const extra=j.state==='Scheduled'&&j.response?' · '+j.response.status:entry&&active(j)?' · '+entry.percent+'% reported':'';
   const shift=days.map((day,i)=>{
    const on=j.startDate&&day>=j.startDate&&day<=j.endDate;
    return `<div class="wday ${day===today?'wToday':''}" title="${esc(j.name+' · '+prettyDate(day)+(on?' · '+shiftText(j):' · Unassigned'))}">

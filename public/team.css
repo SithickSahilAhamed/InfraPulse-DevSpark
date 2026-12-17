@@ -181,3 +181,31 @@
 #newCrewRows:empty,#initialRows:empty{padding:0}
 @media(max-width:550px){#newCrewRows .crewEntry{padding:10px}.crewEntry input[type=date]{max-width:100%;min-width:0}#initialRows .fields,#newCrewRows .fields{grid-template-columns:minmax(0,1fr)}}
 
+
+#inbox.hasUnread{background:#e9f1ff;border-color:#b1ccff;color:#124baf}
+.crewDesk{margin:0 0 14px;padding:18px}
+.deskStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px;gap:1px;border:1px solid #dae5ee;background:#dae5ee;border-radius:12px;overflow:hidden}
+.deskStats>div{background:#f6f9fc;padding:12px 16px}
+.deskStats small,.logLine small,.moveLine small,.changeBox small{display:block;color:#516984;font-size:13px;line-height:1.55}
+.deskStats b{display:block;font-size:18px;margin-top:6px}
+.reviewLine{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 15px;background:#fff5e6;border:1px solid #f4ddb4;margin-top:10px;border-radius:12px}
+.reviewLine>div{flex:1 1 240px;min-width:0}
+.reviewLine p,.logLine p,.changeBox p{margin:6px 0;white-space:pre-wrap}
+.reviewLine,.logLine,.changeBox,#delayReview,.actuals{overflow-wrap:anywhere}
+.activityLog{margin:14px 0}
+.logLine{padding:16px 14px;border-top:1px solid #d8e3ef}
+.logLine.unread{background:#f3f8ff;border-left:4px solid #246cd3}
+.logLine h3{margin:5px 0 9px}
+.logLine b,.moveLine b{font-size:14px}
+.logLine progress{accent-color:#087763;display:block;width:100%;height:9px;margin:9px 0}
+.logLine button,#fieldPreview button{margin-top:8px}
+.changeBox,.fieldUpload{margin:14px 0;background:#f4f8fc;border:1px solid #dae4f1;border-radius:12px;padding:14px}
+.moveLine{padding:10px 0;border-top:1px solid #dae4f1}
+.moveLine strong{color:#10594f}
+.dayEvidence img,#fieldPreview img{display:block;width:100%;max-height:280px;border-radius:12px;object-fit:contain;background:#e7eef5;margin-top:10px}
+#dayFile{display:block;padding:10px;max-width:100%;width:100%;font:inherit}
+#fieldPreview:empty,.fieldUpload p:empty{display:none}
+#view [data-op=history]{margin:10px 0}
+.card .note{font-size:14px;line-height:1.5}
+@media(max-width:730px){.deskStats{grid-template-columns:repeat(2,minmax(0,1fr))}.deskStats>div{padding:10px}.deskStats b{font-size:16px}.crewDesk{padding:13px}#workspace nav .flex{flex-wrap:wrap}.logLine{padding:12px}.changeBox,.fieldUpload{padding:11px}}
+

@@ -164,6 +164,7 @@ async function pollProject(){
  try{
   const data=await requestTeam({op:'read',version:shared.version,clock:project.clock});
   if(data.unchanged&&data.phases&&data.version===shared.version&&!writing&&!sheet.open&&!jobs[current]?.draft.busy&&data.clock>project.clock&&data.phases.length===project.zones.length){
+   if(data.inbox)project.inbox=data.inbox;
    project.clock=data.clock;
    let changed=false;
    project.zones.forEach((z,k)=>z.jobs.forEach((j,i)=>{
@@ -179,12 +180,25 @@ async function pollProject(){
      if(focused)el.focus({preventScroll:true});
     }
    }
-   else {showWeek();civicQueue();}
+   else {showWeek();civicQueue();operationsPanel();}
   }
   if(!data.unchanged&&!writing)await adopt(data,null,false,true);
   syncLabel(true);
  }catch(e){syncLabel(false);if(e.status===401){try{sessionStorage.removeItem(authStorage);}catch{}location.replace(location.pathname);}}
  finally{syncing=false;}
+}
+// A teammate can read an alert or change another activity while a form is open.
+// Retry once only when the exact work package and its decisions are unchanged.
+async function submitOperation(body){
+ try{return await requestTeam(body);}
+ catch(e){
+  if(e.status!==409||!['progress','extension','impact','accept','decline','approveDelay','rejectDelay','withdrawDelay'].includes(body.op))throw e;
+  const currentJob=p=>p.zones.find(z=>z.code===body.zone)?.jobs[body.i];
+  const before=currentJob(project),snapshot=await requestTeam({op:'read',version:0}),after=currentJob(snapshot.project);
+  const signature=j=>JSON.stringify([j.uid,j.vendorId,j.vendor,j.name,j.state,j.startDate,j.endDate,j.start,j.end,j.needs,j.spec,j.metric,j.minimum,j.unit,j.response,j.extensions,j.updates,j.history.length]);
+  if(!before||!after||snapshot.version===body.version||signature(before)!==signature(after))throw e;
+  return requestTeam({...body,version:snapshot.version});
+ }
 }
 async function sendTeam(op,extra={}){
  if(writing)return;
@@ -192,10 +206,11 @@ async function sendTeam(op,extra={}){
  const body={op,version:shared.version,zone:zone.code,...extra};
  try{
   if(op==='submit')body.evidence=await shareEvidence(jobs[current].draft);
-  const data=await requestTeam(body);
-  if(['schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
+  const data=await submitOperation(body);
+  if(['decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
   const addedZone=op==='vendorAdd'&&body.vendors?.find(v=>v.work)?.work.zone;
   await adopt(data,body.plan?.code||addedZone);
+  if(op==='seen')openInbox();
   if(['schedule','publish'].includes(op))sharedQR();
   if(['vendorAdd','vendorRename','vendorRemove'].includes(op)&&!addedZone)roster();
  }catch(e){
@@ -251,10 +266,10 @@ function sharedFrame(){
   if(['switchUser','crew','new','import',...roles].includes(el.dataset.act))el.remove();
  }
  if(role==='Citizen')$('#view details')?.remove();
- $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${esc(account.label)}</strong><span id="sync"></span></div><div class="flex">${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
+ $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${esc(account.label)}</strong><span id="sync"></span></div><div class="flex">${role!=='Citizen'?'<button id="inbox">Notifications</button>':''}${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
  if($('#invite'))$('#invite').onclick=inviteTeam;
  if(sheet.open&&$('.inviteList')){sheet.close();inviteTeam();}
- syncLabel(shared.connected);showWeek();showMap();civicQueue();
+ syncLabel(shared.connected);showWeek();showMap();civicQueue();operationsPanel();
 }
 function buildMap(node,center,zoom){
  const m=L.map(node,{scrollWheelZoom:false,attributionControl:false}).setView(center,zoom);
