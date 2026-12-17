@@ -11,7 +11,7 @@ async function send(r,op,data={},status=200){
  const obj=await res.json();assert.equal(res.status,status,[op,r,obj.error].join(' '));if(obj.version)version=obj.version;return obj;
 }
 const zone={code:'A1',name:'Test zone',lat:10,lon:70,radius:75,jobs:[0,1,2].map(i=>({startDate:'2026-12-17',endDate:'2026-12-17',start:'1'+i+':00',end:'1'+(i+1)+':00',vendor:'Company '+i,needs:i?[i-1]:[],minimum:10,spec:'Test check'}))};
-const created=await send('','create',{pin:'400001',name:'test',road:'test',zones:[zone]});
+const created=await send('','create',{rehearsal:true,pin:'400001',name:'test',road:'test',zones:[zone]});
 keys=created.links;
 for(const r of Object.keys(keys)){
  const obj=await send(r,'read',{version:0});
@@ -64,3 +64,51 @@ assert.match((await send('finance','settle',{i:0})).message,/No funds/);
 assert.match((await send('finance','settle',{i:0})).message,/Duplicate/);
 assert.match((await send('vendorb','start',{i:1})).message,/exclusive access/);
 console.log('PASS all 7 roles, missing or wrong access, map conflict, stale writes, concurrent start, photo permissions and consent, measurements, complaint hold, settlement and handover')
+
+// Exercise actual gates using a fixed server clock. The request never supplies the clock.
+const realNow=Date.now;
+const setClock=ist=>{Date.now=()=>Date.parse(ist+':00+05:30');};
+try{
+ setClock('2026-12-16T11:00');
+ const liveZone=structuredClone(zone);
+ for(const [i,j] of liveZone.jobs.entries()){
+  j.start='08:00';j.end='17:00';
+  j.startDate=['2026-12-17','2026-12-20','2026-12-21'][i];
+  j.endDate=['2026-12-19','2026-12-20','2026-12-21'][i];
+ }
+ const live=await send('','create',{pin:'400001',name:'Field test',road:'test',zones:[liveZone]});
+ keys=live.links;
+ assert.equal(live.project.rehearsal,false);
+ assert.equal(live.project.zones[0].jobs[0].phase,'Upcoming');
+ await send('admin','schedule');
+ const early=await send('vendora','start',{i:0,rehearsal:true,clock:'2026-12-17T10:00'});
+ assert.equal(early.project.zones[0].jobs[0].state,'Scheduled');
+ assert.match(early.message,/still ahead/);
+ setClock('2026-12-17T17:00');
+ assert.match((await send('vendora','start',{i:0})).message,/Outside daily/);
+ setClock('2026-12-18T08:00');
+ assert.equal((await send('vendora','read')).phases[0][0],'Open');
+ assert.equal((await send('vendora','start',{i:0})).project.zones[0].jobs[0].state,'Active');
+ await send('vendorb','progress',{i:0,note:'Example',percent:50},403);
+ await send('vendora','progress',{i:0,note:'Example',percent:101},400);
+ await send('vendora','progress',{i:0,note:'Waiting on clearance',delay:true,percent:60});
+ const seen=await send('admin','read',{version:0});
+ assert.equal(seen.project.zones[0].jobs[0].updates[0].delay,true);
+ assert.equal((await send('citizen','read',{version:0})).project.zones[0].jobs[0].updates,undefined);
+ await send('vendora','submit',{i:0,evidence:{...evidence,images:Array(3).fill('illustration')}},400);
+ setClock('2026-12-19T17:00');
+ assert.equal((await send('vendora','submit',{i:0,evidence})).project.zones[0].jobs[0].history[0].late,true);
+ setClock('2026-12-20T09:00');
+ assert.match((await send('vendorb','start',{i:1})).message,/inspector/);
+ await send('inspector','verify',{i:0,rev:1,checks:true,value:11});
+ setClock('2026-12-20T17:00');
+ assert.match((await send('vendorb','start',{i:1})).message,/closed/);
+ const revised=[null,{...liveZone.jobs[1],end:'18:00'},liveZone.jobs[2]];
+ await send('admin','dates',{windows:revised},400);
+ await send('admin','dates',{windows:revised,reason:'Delayed site handover'});
+ assert.match((await send('vendorb','start',{i:1})).message,/exclusive access/);
+ const late=await send('','create',{pin:'400001',name:'Late test',road:'test',zones:[liveZone]});
+ keys=late.links;
+ await send('admin','schedule',{},400);
+ console.log('PASS IST boundaries, spoofed clock ignored, shifts, delay logs, photo policy, late evidence, expired starts and reschedule.');
+}finally{Date.now=realNow;}

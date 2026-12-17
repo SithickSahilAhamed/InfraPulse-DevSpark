@@ -15,11 +15,15 @@ function teamBoot(){
  $('#soloTab').onclick=()=>toggle(true);$('#teamTab').onclick=()=>toggle(false);
  toggle(location.hash==='#citizen');
  $('#joinForm').onsubmit=e=>{e.preventDefault();joinProject($('#joinKey').value);};
+ const fieldHelp=$('#modeHelp').textContent;
+ $('#runMode').onchange=()=>{$('#modeHelp').textContent=$('#runMode').value==='field'?fieldHelp:'Practice the full sequence now with illustrated evidence. Inspection and handover rules still apply.';};
  $('#createForm').onsubmit=e=>{
   e.preventDefault();
   const zones=example().zones;
   zones.forEach((z,i)=>Object.assign(z,{lat:18.9384,lon:i?72.834:72.837}));
-  joinProject('',{op:'create',name:$('#teamName').value,road:$('#teamRoad').value,pin:$('#teamPin').value,zones});
+  const rehearsal=$('#runMode').value==='rehearsal';
+  if(!rehearsal)for(const z of zones)fieldDefaults(z);
+  joinProject('',{op:'create',rehearsal,name:$('#teamName').value,road:$('#teamRoad').value,pin:$('#teamPin').value,zones});
  };
  let saved='';
  try{saved=sessionStorage.getItem(authStorage)||'';}catch{}
@@ -133,14 +137,32 @@ async function adopt(data,preferred,first=false,passive=false){
   if(o.focus)el.focus({preventScroll:true});
  }
  const last=p.events.at(-1);
- if(data.message)notice(data.message,last?.stage?.includes('refused')||data.message.includes('cannot start')||data.message.includes('holds '));
+ if(data.message)notice(data.message,last?.stage?.includes('refused')||['The scheduled start','The start window','Outside daily','Ask the Project Manager'].some(s=>data.message.startsWith(s))||data.message.includes('cannot start')||data.message.includes('holds '));
  else if(passive)notice(last?last.actor+' · '+last.stage+' · '+last.scope:'Team update received. Check the latest work status.');
 }
 async function pollProject(){
  if(!shared||!account||syncing||writing||joinRunning||document.hidden||(sheet.open&&!$('.inviteList'))||jobs[current]?.draft.busy)return;
  syncing=true;
  try{
-  const data=await requestTeam({op:'read',version:shared.version});
+  const data=await requestTeam({op:'read',version:shared.version,clock:project.clock});
+  if(data.unchanged&&data.phases&&data.version===shared.version&&!writing&&!sheet.open&&!jobs[current]?.draft.busy&&data.clock>project.clock&&data.phases.length===project.zones.length){
+   project.clock=data.clock;
+   let changed=false;
+   project.zones.forEach((z,k)=>z.jobs.forEach((j,i)=>{
+    if(j.phase!==data.phases[k][i])changed=true;
+    j.phase=data.phases[k][i];
+   }));
+   if(changed&&(role==='Planner'||role==='Vendor'||role==='Citizen')){
+    const saved=[...document.querySelectorAll('#view input[id],#view textarea[id],#view select[id]')].map(el=>[el.id,el.value,el.checked,document.activeElement===el]);
+    render();
+    for(const [id,val,flag,focused] of saved){
+     const el=document.getElementById(id);if(!el)continue;
+     el.value=val;if(el.type==='checkbox')el.checked=flag;
+     if(focused)el.focus({preventScroll:true});
+    }
+   }
+   else showWeek();
+  }
   if(!data.unchanged&&!writing)await adopt(data,null,false,true);
   syncLabel(true);
  }catch(e){syncLabel(false);if(e.status===401)notice(e.message,true);}
@@ -153,7 +175,7 @@ async function sendTeam(op,extra={}){
  try{
   if(op==='submit')body.evidence=await shareEvidence(jobs[current].draft);
   const data=await requestTeam(body);
-  if(op==='plan'||op==='dates')sheet.close();
+  if(op==='plan'||op==='dates'||op==='progress')sheet.close();
   await adopt(data,body.plan?.code);
  }catch(e){
   if(e.status===409){sheet.close();writing=false;await pollProject();}
@@ -191,6 +213,7 @@ function sharedAction(action,i){
  if(['switchUser','crew','new','reset','clear','import',...roles].includes(action))return true;
  if(writing&&action!=='dismiss'){notice('Saving your change…');return true;}
  switch(action){
+ case 'progress':progressForm();break;
  case 'qr':sharedQR();break;
  case 'schedule':if(jobs.some(j=>!j.startDate))showDates();else sendTeam(action);break;
  case 'conflict':sendTeam(action);break;
@@ -209,7 +232,7 @@ function sharedFrame(){
  if(role==='Citizen')$('#view details')?.remove();
  $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${account.label}</strong><span id="sync"></span></div><div class="flex">${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
  if($('#invite'))$('#invite').onclick=inviteTeam;
- syncLabel(shared.connected);showMap();
+ syncLabel(shared.connected);showWeek();showMap();
 }
 function buildMap(node,center,zoom){
  const m=L.map(node,{scrollWheelZoom:false,attributionControl:false}).setView(center,zoom);

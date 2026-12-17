@@ -36,6 +36,9 @@
        <label>Project name<input id="teamName" value="DevSpark Road Restoration" required maxlength="64"></label>
        <div class="fields"><label>Road or corridor<input id="teamRoad" value="Main Road" required maxlength="48"></label>
        <label>PIN code<input id="teamPin" value="400001" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label></div>
+       <label for="runMode">Project mode</label>
+       <select id="runMode"><option value="field">Field schedule · IST</option><option value="rehearsal">Team rehearsal</option></select>
+       <p id="modeHelp" class="small" aria-live="polite">Crews start during their scheduled shift. Site photos are required. The mode stays fixed for this project.</p>
        <button class="primary">Create as Project Manager</button>
       </form>
       <p class="small loginFoot">Two sample zones in Mumbai. Set their locations on the map before scheduling. Use fictional project data only.</p>
@@ -68,6 +71,7 @@
   <div id="toolbar" class="flex between"></div>
   <nav aria-label="Current demo account"></nav>
   <div id="memoryWarning" class="note warn" hidden>Browser storage is unavailable or full. Keep this tab open and export before refreshing.</div>
+  <div id="weekly" hidden></div>
   <section class="panel" id="mapPanel" hidden>
     <div class="flex between"><div><h2>Work zone map</h2><p id="mapLabel"></p></div><div class="flex"><a id="mapCoords" target="_blank" rel="noopener"></a><button id="fit">Show all zones</button><button id="place" data-act="edit">Edit location</button></div></div>
     <div id="workMap" aria-label="Interactive project map"></div><p hidden>Street tiles unavailable. Zone circles remain active. Select the coordinates to open the street map.</p>
@@ -88,6 +92,7 @@
 <script src="assets/leaflet.js"></script>
 <script src="calendar.js"></script>
 <script src="team.js"></script>
+<script src="field.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

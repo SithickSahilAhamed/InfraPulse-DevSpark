@@ -48,3 +48,63 @@
  .datesGrid{display:flex;flex-direction:column;align-items:stretch}
 }
 
+
+#runMode{display:block;width:100%;border:1px solid #c6d4e6;border-radius:8px;margin:6px 0;padding:10px;background:white;font-size:15px}
+#modeHelp{font-size:14px;margin-top:5px}
+#weekly{margin:0 0 18px}
+.shiftPanel{margin:0;padding:20px}
+.shiftPanel h2{font-size:20px;letter-spacing:-.3px}
+.shiftPanel h2 span{font-weight:500;color:#516681}
+.shiftPanel p{font-size:14px}
+.weekNav{display:flex;align-items:center}
+.weekNav button{border-radius:0;min-height:36px;padding:5px 13px}
+.weekNav button+button{margin-left:-1px}
+.weekNav button:first-child,.weekNav button:last-child{font-size:22px;line-height:1;border-radius:9px 0 0 9px}
+.weekNav button:last-child{border-radius:0 9px 9px 0}
+.weekRange{font-size:14px;color:#314763}
+.weekScroll{margin:16px 0 10px;overflow:auto;border:1px solid #dce4ee;border-radius:11px}
+.weekTable{min-width:770px}
+.weekRow{display:grid;grid-template-columns:minmax(166px,1.95fr) repeat(var(--cols),minmax(60px,1fr)) minmax(145px,1.6fr);align-items:stretch;--bar:#3779df}
+.weekRow+.weekRow{border-top:1px solid #e3eaf2}
+.weekHeader{background:#f5f8fc;font-size:14px;font-weight:610;color:#3e5675}
+.weekHeader strong,.weekState,.who{align-self:center;padding:9px 14px}
+.weekHeader>div{text-align:center;padding:6px 0}
+.weekHeader small,.weekState small,.who span{display:block;font-size:12px;color:#546a84;font-weight:510}
+.wday,.weekHeader>div,.weekState{border-left:1px solid #e7edf4}
+.weekRow>.wToday{background-color:#eaf3ff;color:#0d57cd}
+.weekHeader>.wToday{box-shadow:inset 0 3px #236ce0}
+.wday,.weekState{display:flex;align-items:center}
+.weekState{align-items:start;flex-direction:column;justify-content:center;align-self:stretch;gap:2px}
+.weekState .badge{font-size:13px;white-space:nowrap}
+.who{min-width:0;overflow-wrap:anywhere}
+.who b{font-size:15px;font-weight:650}
+.workBar{display:block;width:calc(100% + 2px);margin:0 -1px;height:16px;background:var(--bar);box-shadow:inset 0 -2px #0b295412}
+.workBar.capL{margin-left:5px;border-top-left-radius:5px;border-bottom-left-radius:5px}
+.workBar.capR{margin-right:5px;border-top-right-radius:5px;border-bottom-right-radius:5px}
+.weekRow.green{--bar:#088567}.weekRow.gray{--bar:#92a8c2}.weekRow.violet{--bar:#8363cd}.weekRow.amber{--bar:#d37521}
+.weekRow.mine .who{box-shadow:inset 4px 0 #2569cc}
+.weekHint{font-size:14px;color:#3e5675;padding:4px 0 0}
+.weekHint.attention{color:#954506;background:#fff5e7;padding:10px;border-radius:8px}
+.actuals{font-size:14px;line-height:1.65;color:#384f69;margin:14px 0;border-left:3px solid #bccee5;padding-left:12px;overflow-wrap:anywhere}
+.actuals p{color:#263e60;margin-top:3px;white-space:pre-wrap}
+#progressForm textarea{min-height:106px}
+#progressForm label{font-size:15px}
+@media(max-width:760px){
+ .shiftPanel{padding:14px}
+ .weekRange{font-size:13px}
+ .weekNav button{padding:4px 10px}
+ .weekTable{min-width:680px}
+ .weekRow{grid-template-columns:133px repeat(var(--cols),minmax(56px,1fr)) minmax(140px,1fr)}
+ .weekHeader strong:first-child,.who{position:sticky;left:0;background:white;z-index:1;padding:7px 8px;align-self:stretch;box-shadow:2px 0 5px #1234560d}
+ .weekHeader strong:first-child{background:#f5f8fc}
+ .weekHeader>div{font-size:13px}
+ .weekState{padding:5px 8px}
+ .who b{font-size:14px}
+}
+
+
+.movePlan{display:flex;gap:12px;flex-wrap:wrap;align-items:end;padding:12px 16px;border:1px solid #c9ddfd;border-radius:12px;background:#eff6ff;margin:9px 0 18px}
+.movePlan label{width:120px;margin:0;font-weight:600}
+.movePlan span{font-size:14px;color:#365672;flex:1 1 220px;align-self:center}
+.movePlan button{color:#1251bc}
+

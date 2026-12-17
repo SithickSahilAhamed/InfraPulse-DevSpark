@@ -13,7 +13,7 @@ const prettyDate=day=>new Date(day+'T00:00Z').toLocaleDateString('en-GB',{day:'n
 const starts=j=>(j.startDate||'')+'T'+j.start;
 const finishes=j=>(j.endDate||'')+'T'+j.end;
 const rangeText=j=>!j.startDate?'Dates unset':prettyDate(j.startDate)+(j.startDate===j.endDate?'':' – '+prettyDate(j.endDate))+' · '+dayText(dayCount(j.startDate,j.endDate));
-const shiftText=j=>j.start+' – '+j.end+' IST';
+const shiftText=j=>j.start+' – '+j.end+' IST'+(dailyMode()?' daily':'');
 const slot=j=>rangeText(j)+' · '+shiftText(j);
 function overlapping(a,b){
  return a.site===b.site&&!!a.startDate===!!b.startDate&&starts(a)<finishes(b)&&starts(b)<finishes(a);
@@ -22,6 +22,7 @@ function timingError(list){
  for(const [i,j] of list.entries()){
   if(!j.startDate&&!j.endDate&&j.state&&!['Scheduled','Unscheduled'].includes(j.state))continue;
   if(!j.startDate||!j.endDate||!j.start||!j.end||finishes(j)<=starts(j))return 'Set an end after the start for '+j.name+'.';
+  if(dailyMode()&&j.start>=j.end)return 'Daily shifts must end after the start time for '+j.name+'.';
   const prev=list.slice(0,i).find(o=>overlapping(o,j));
   if(prev)return j.name+' overlaps '+prev.name+'. Change the dates or times, or arrange consecutive days.';
   if(j.needs.some(n=>list[n].endDate&&finishes(list[n])>starts(j)))return 'Move '+j.name+' after its prerequisites.';
@@ -39,7 +40,7 @@ function scheduleInputs(j,i){
   ${time('start','Start time',j.start)}${time('end','End time',j.end)}
   <output id="span${i}" aria-live="polite"></output></div>`;
 }
-const timingIntro=()=>`<p>Days include the start and end dates. Use the start time on the first day and the end time on the last day. All times are in IST.</p>
+const timingIntro=()=>`<p>${dailyMode()?'Each day uses the same IST shift, including weekends. The zone stays reserved through inspection.':'Days include both dates. Work runs from the first start to the last end, in IST.'}</p>
  <button type="button" class="text" id="consecutive">Arrange consecutive days</button>`;
 function readWindow(i){
  return Object.fromEntries(['startDate','endDate','start','end'].map(k=>[k,$('#'+k+i).value]));
@@ -86,15 +87,28 @@ function wireDates(list){
 function showDates(){
  if(role!=='Planner'||!jobs.some(canMove))return;
  openSheet('Vendor schedule · '+scope(),`<form id="calendar">${timingIntro()}
+ ${fieldMode()?`<div class="movePlan"><label>Delay in days<input type="number" id="delayDays" min="1" step="1" value="1"></label>
+ <button type="button" id="pushDays">Move remaining work</button><span id="moveResult" role="status">Only unstarted work will move. Review dates before saving.</span></div>`:''}
  ${jobs.map((j,i)=>`<fieldset><legend>${esc(j.vendor)} · ${j.name}</legend>${canMove(j)?scheduleInputs(j,i):'<p>'+j.state+' · '+slot(j)+' · Locked</p>'}</fieldset>`).join('')}
+ ${fieldMode()&&assigned()?'<label>Reason for schedule change<textarea id="changeReason" maxlength="300" required placeholder="For example, access delayed by utility clearance"></textarea></label>':''}
  <p id="planError" role="alert"></p><button class="primary space" type="submit">Save schedule</button></form>`);
  wireDates(jobs);
+ if($('#pushDays'))$('#pushDays').onclick=()=>{
+  const offset=$('#delayDays').valueAsNumber,feedback=$('#moveResult');
+  if(!Number.isSafeInteger(offset)||offset<1){feedback.textContent='Enter a positive whole number of days.';return;}
+  const fields=jobs.filter(canMove).flatMap(j=>[$('#startDate'+j.i),$('#endDate'+j.i)]);
+  const dates=fields.map(el=>datePlus(el.value,offset));
+  if(dates.some(d=>!d)){feedback.textContent='Check each date and the number of days.';return;}
+  fields.forEach((el,i)=>{el.value=dates[i];});
+  for(const j of jobs.filter(canMove))$('#endDate'+j.i).dispatchEvent(new Event('input'));
+  feedback.textContent='Moved '+jobs.filter(canMove).length+' assignment(s) by '+dayText(offset)+'. Save to share the change.';
+ };
  $('#calendar').onsubmit=e=>{
   e.preventDefault();
   const windows=jobs.map((j,i)=>canMove(j)?readWindow(i):null);
   const err=timingError(jobs.map((j,i)=>({...j,...windows[i]})));
   if(err){$('#planError').textContent=err;return;}
-  if(shared)return sendTeam('dates',{windows});
+  if(shared)return sendTeam('dates',{windows,reason:$('#changeReason')?.value.trim()});
   for(const j of jobs)if(canMove(j)){Object.assign(j,windows[j.i]);log('Schedule updated',j,slot(j));}
   sheet.close();update('Vendor dates saved.'+(assigned()?'':' Schedule the vendors to activate the work.'));
  };

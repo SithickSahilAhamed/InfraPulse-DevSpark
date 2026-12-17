@@ -26,6 +26,26 @@ function readWindow(j){
 }
 const begin=j=>j.startDate+'T'+j.start;
 const finish=j=>j.endDate+'T'+j.end;
+const istMinute=()=>new Date(Date.now()+19800000).toISOString().slice(0,16);
+function phase(p,j,t){
+ if(p.rehearsal)return 'Rehearsal';
+ if(!j.startDate)return 'Dates needed';
+ if(t<begin(j))return 'Upcoming';
+ if(t>=finish(j))return 'Expired';
+ if(p.daily&&(t.slice(11)<j.start||t.slice(11)>=j.end))return 'Off shift';
+ return 'Open';
+}
+function validateRelease(p,jobs,t,only=null){
+ if(p.rehearsal)return;
+ for(const j of jobs){
+  if(only&&!only.has(j.i))continue;
+  if(!['Scheduled','Unscheduled'].includes(j.state))continue;
+  check(phase(p,j,t)!=='Expired',j.name+' has already ended. Choose a current or future shift.');
+ }
+}
+function dailyHours(p,z){
+ if(p.daily)check(z.jobs.every(j=>!j.startDate||j.start<j.end),'Daily shifts must end after the start time on the same day.');
+}
 function validateWindows(jobs){
  for(const [i,j] of jobs.entries()){
   if(!j.startDate&&!['Scheduled','Unscheduled'].includes(j.state))continue; // Legacy work already under way
@@ -110,7 +130,7 @@ function apply(p,role,b,photos){
  const vendor=()=>{check(j);allow('vendor'+'abc'[j.i]);};
  switch(b.op){
  case 'plan':{
-  allow('admin');const n=zoneOf(b.plan);
+  allow('admin');const n=zoneOf(b.plan);dailyHours(p,n);
   if(b.mode==='edit'){
    check(!jobs.some(assigned),'Schedule already active.');
    separated(p.zones,n,z);p.zones[p.zones.indexOf(z)]=n;
@@ -124,6 +144,9 @@ function apply(p,role,b,photos){
   allow('admin');
   check(Array.isArray(b.windows)&&b.windows.length===jobs.length);
   let changed=0;
+  const revised=new Set();
+  if(jobs.some(assigned)&&!p.rehearsal)check(typeof b.reason==='string'&&b.reason.trim(),'Enter the reason for changing the work schedule.');
+  const explanation=jobs.some(assigned)&&!p.rehearsal?str(b.reason,300):'';
   for(const o of jobs){
    const w=b.windows[o.i];
    if(!['Scheduled','Unscheduled'].includes(o.state)){
@@ -131,21 +154,29 @@ function apply(p,role,b,photos){
    }
    const old=windowLabel(o);
    Object.assign(o,readWindow(w));
-   if(windowLabel(o)!==old){audit('Schedule updated',old+' → '+windowLabel(o),o);changed++;}
+   if(windowLabel(o)!==old){
+    revised.add(o.i);audit('Schedule updated',old+' → '+windowLabel(o)+(explanation?' · '+explanation:''),o);changed++;
+   }
   }
-  validateWindows(jobs);
+  validateWindows(jobs);dailyHours(p,z);
+  if(jobs.some(assigned))validateRelease(p,jobs,istMinute(),revised);
   check(jobs.some(o=>['Scheduled','Unscheduled'].includes(o.state)),'All work has started.');
   return (changed?'Vendor dates saved.':'Schedule unchanged.')+(jobs.some(assigned)?'':' Schedule the vendors to activate the work.');
  }
  case 'schedule':
   allow('admin');check(!jobs.some(assigned),'Zone already scheduled.');
-  validateWindows(jobs);
+  validateWindows(jobs);dailyHours(p,z);validateRelease(p,jobs,istMinute());
   for(const o of jobs){o.state='Scheduled';audit('Allocated',windowLabel(o)+' · '+z.name,o);}
   return 'All three crews scheduled on '+z.code+'.';
  case 'conflict':
   allow('admin');check(jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'.',jobs[1]);
  case 'start':{
   vendor();check(j.state==='Scheduled','This package cannot be started now.');
+  const gate=phase(p,j,istMinute());
+  if(!['Open','Rehearsal'].includes(gate)){
+   const reason={Upcoming:'The scheduled start is still ahead.',Expired:'The start window has closed. Ask the Project Manager to reschedule.', 'Off shift':'Outside daily working hours.', 'Dates needed':'Ask the Project Manager to set dates.'};
+   return audit('Start refused',reason[gate]+' '+windowLabel(j));
+  }
   if(needs(j)){
    const first=j.needs.map(n=>jobs[n]).find(o=>o.state!=='Verified'||needs(o));
    return audit('Start refused',j.vendor+' cannot start on '+z.code+' until the inspector clears '+first.vendor+'’s '+first.short+' and prerequisites.');
@@ -154,10 +185,21 @@ function apply(p,role,b,photos){
   if(other)return audit('Start refused',other.vendor+' holds '+z.code+' until inspection.');
   j.startedAt=now();j.state='Active';return audit('Started',j.vendor+' has exclusive access to '+z.code+'.');
  }
+ case 'progress':{
+  vendor();check(['Active','Rework'].includes(j.state),'Only an active crew can log field progress.');
+  const note=str(b.note,400),percent=number(b.percent,0,100);
+  check(Number.isInteger(percent),'Use a whole percentage.');
+  const entry={note,percent,at:now(),delay:b.delay===true};
+  j.updates??=[];j.updates.push(entry);
+  return audit(entry.delay?'Delay reported':'Field update',percent+'% reported · '+note);
+ }
  case 'submit':{
   vendor();check(['Active','Rework'].includes(j.state),'Start the activity first.');
-  const r=evidence(b,j,z,photos);j.history.push(r);j.state='In review';
-  return audit('Evidence submitted','Revision '+r.rev+' sent to the inspector with three analyzed stages.');
+  const r=evidence(b,j,z,photos);
+  if(p.daily&&!p.rehearsal)check(!r.illustrated,'Field projects need three site photos. Use a rehearsal project for illustrations.');
+  r.late=phase(p,j,istMinute())==='Expired';
+  j.history.push(r);j.state='In review';
+  return audit(r.late?'Evidence submitted late':'Evidence submitted','Revision '+r.rev+' sent to the inspector with three analyzed stages.');
  }
  case 'verify':case 'return':{
   allow('inspector');check(j?.state==='In review','No pending inspection.');
@@ -202,12 +244,15 @@ async function tokens(id,secret){
  return Object.fromEntries(await Promise.all(roles.map(async r=>[r,id+'.'+r+'.'+await keyFor(secret,r)])));
 }
 async function response(p,version,role,message='',secret=null){
+ p.clock=istMinute();
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
  for(const z of p.zones){
   if(role==='citizen')z.reports=z.reports.map(({id,i,closed,repair,reason})=>({id,i,closed,repair,reason}));
   if(role.startsWith('vendor'))z.reports=[];
   for(const j of z.jobs){
    const own=role==='vendor'+'abc'[j.i];
+   j.phase=phase(p,j,p.clock);
+   if(!own&&!['admin','inspector'].includes(role))delete j.updates;
    if(role==='citizen'){
     j.reportable=j.state==='Verified'&&!j.paid;
     j.vendor='Vendor '+'ABC'[j.i];delete j.spec;delete j.minimum;
@@ -228,9 +273,9 @@ export async function teamApi(request,db){
   const b=await request.json();
   if(b.op==='create'){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
-   const id=random(),secret=random(),p={id,...projectFields(b),zones:[],events:[]};
-   for(const input of b.zones){const z=zoneOf(input);separated(p.zones,z);p.zones.push(z);}
-   p.events.push({at:now(),stage:'Project created',scope:p.pin,actor:labels[0],reason:p.road+' · '+p.zones.length+' work zones'});
+   const id=random(),secret=random(),p={id,...projectFields(b),rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,zones:[],events:[]};
+   for(const input of b.zones){const z=zoneOf(input);dailyHours(p,z);separated(p.zones,z);p.zones.push(z);}
+   p.events.push({at:now(),stage:'Project created',scope:p.pin,actor:labels[0],reason:p.road+' · '+p.zones.length+' work zones · '+(p.rehearsal?'Rehearsal':'Field schedule · IST')});
    const keys=await tokens(id,secret),access={};
    for(const r of roles)access[r]=await hash(keys[r]);
    await db.prepare('INSERT INTO ip_team (id,version,access,data,updated_at) VALUES (?,1,?,?,?)').bind(id,JSON.stringify(access),JSON.stringify(p),now()).run();
@@ -247,8 +292,12 @@ export async function teamApi(request,db){
    check(photo&&(role==='inspector'||role==='vendor'+'abc'[photo.slot]),'Restricted evidence.',403);
    return json({content:photo.content});
   }
-  if(b.op==='read'&&match.version===b.version)return json({unchanged:true});
+  if(b.op==='read'&&match.version===b.version&&b.clock===istMinute())return json({unchanged:true});
   const row=await db.prepare('SELECT data,version FROM ip_team WHERE id=?').bind(id).first(),p=JSON.parse(row.data);
+  if(b.op==='read'&&row.version===b.version){
+   const clock=istMinute();
+   return json({unchanged:true,version:row.version,clock,phases:p.zones.map(z=>z.jobs.map(j=>phase(p,j,clock)))});
+  }
   if(b.op==='read')return response(p,row.version,role,'',b.version?null:secret);
   const conflict='Someone else updated this project. Review the latest changes and try again.';
   check(row.version===b.version,conflict,409);
