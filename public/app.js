@@ -113,12 +113,12 @@ const allowed={
  Finance:['reportPrint','cert','settle','export']
 };
 function permitted(action){
- return account && account.role===role && (role!=='Vendor'||account.slot===current) &&
+ return account && account.role===role && (role!=='Vendor'||(shared?(current<0?['zone','logout','dismiss','closeSheet'].includes(action):jobs[current]?.vendorId===account.id):account.slot===current)) &&
   (['closeSheet','zone','print','dismiss','switchUser','logout','crew',...roles].includes(action)||allowed[role].includes(action));
 }
 
 const sessionKey='InfraPulse.FieldDemo.v2';
-const assigned=()=>jobs[0].state!=='Unscheduled';
+const assigned=()=>jobs.some(j=>j.state!=='Unscheduled');
 const active=j=>['Active','Rework'].includes(j.state);
 const actor=()=>account?account.label+' (@'+account.id+')':'Demo';
 const ref=(i)=>'data-id="'+i+'"';
@@ -137,6 +137,10 @@ function example(){
 function selectZone(p,z){
  project=p;zone=z;jobs=z.jobs;reports=z.reports;events=p.events;
  current=account?.slot??0;review=0;role=account?.role??'Planner';
+ if(shared&&role==='Vendor'){
+  const mine=jobs.filter(j=>j.vendorId===account.id);
+  current=(mine.find(j=>active(j))||mine.find(j=>j.state!=='Verified')||mine[0])?.i??-1;
+ }
 }
 function reset(){
  projects=[example()];selectZone(projects[0],projects[0].zones[0]);
@@ -197,13 +201,12 @@ function conflict(){
  if(holder)refuse('Allocation refused',attempt,attempt.vendor+' cannot book '+zone.code+'. '+holder.vendor+' holds '+slot(holder)+'. Choose another window or zone.');
 }
 function pending(j){
- const unresolved=[];
- for(const n of j.needs){
-  const predecessor=jobs[n];
-  if(predecessor.state!=='Verified')unresolved.push(predecessor);
-  else unresolved.push(...pending(predecessor));
+ const unresolved=[],seen=new Set(),remaining=[...j.needs];
+ while(remaining.length){
+  const n=remaining.pop();if(seen.has(n))continue;seen.add(n);
+  const o=jobs[n];if(o.state!=='Verified')unresolved.push(o);else for(const id of o.needs)remaining.push(id);
  }
- return [...new Set(unresolved)];
+ return unresolved;
 }
 const openReports=j=>reports.filter(r=>r.i===j.i&&!r.closed);
 
@@ -247,10 +250,10 @@ function cards(publicView=false){
   const state=workState(j),need=j.needs.map(k=>jobs[k].vendor).join(' + ');
   const hint=gateMessage(j)||({Delayed:'Crew reported a delay',Ready:'Ready to request a start',Active:'Crew working on '+zone.code,'In review':'Awaiting inspector decision',Verified:'Inspector signed off',Rework:'Corrections required',
     Blocked:pending(j).length?'Waiting for '+pending(j).map(k=>k.vendor).join(' + '):'Zone occupied'})[state]||(need?'Requires '+need+' sign-off':'No prerequisites');
-  return `<article class="card c${i}"><div class="flex between"><div class="icon">${icon('ABC'[i])}</div>${badge(state,style(state))}</div>
-   <h3>${esc(j.vendor)}</h3><div class="activity">${j.name}</div><div class="clock">${icon('clock')}<span><b>${rangeText(j)}</b><br>${shiftText(j)}</span></div>
+  return `<article class="card c${i%3}"><div class="flex between"><div class="icon">${icon('ABC'[i%3])}</div>${badge(state,style(state))}</div>
+   <h3>${esc(j.vendor)}</h3><div class="activity">${esc(j.name)}</div><div class="clock">${icon('clock')}<span><b>${rangeText(j)}</b><br>${shiftText(j)}</span></div>
    <div class="hint">${icon(state==='Verified'?'check':state==='Blocked'||(need&&state==='Unscheduled')?'lock':'info')}${esc(hint)}</div>
-   ${!publicView?actuals(j):''}${!publicView&&assigned()?button('crew','Open '+esc(j.vendor),'text space','',ref(i)):''}</article>`;
+   ${!publicView?actuals(j):''}${shared&&!publicView&&canMove(j)?`<button class="text space" data-fleet="assign" data-i="${j.i}">Edit assignment</button>`:''}${!publicView&&assigned()?button('crew','Open '+esc(j.vendor),'text space','',ref(i)):''}</article>`;
  }).join('')+'</div>';
 }
 function plannerView(){
@@ -265,13 +268,13 @@ function plannerView(){
  const open=reports.filter(r=>!r.closed).length;
  return title('Work sequence','Exclusive access on '+zone.code+' · Planned dates in IST',
    (!shared&&jobs.some(canMove)?button('dates','Edit schedule','','clock'):'')+
-   (assigned()?button('planSummary','View plan')+(fieldMode()?'':button('conflict','Try conflicting allocation','','conflict')):button('edit','Edit plan','','Planner'))+action)+
+   (assigned()?button('planSummary','View plan')+(fieldMode()||jobs.length<2?'':button('conflict','Try conflicting allocation','','conflict')):button('edit',shared?'Edit zone':'Edit plan','','Planner'))+action)+
    (open?'<div class="note warn flex between">'+open+' unresolved citizen report(s) on '+zone.code+button('Inspector','Investigate')+'</div>':'')+cards()+
    '<section class="panel overview">'+title('Project overview',esc(project.road)+' · PIN '+project.pin,button('reportPrint','Print progress report','','download'))+
-   project.zones.map((z,i)=>`<div class="flex between line"><b>${esc(z.code+' · '+z.name)}</b><span>${z.jobs.filter(j=>j.state==='Verified').length}/3 verified</span><span>${esc(z.jobs.find(onSite)?.vendor||'No crew on site')}</span>${button('zone',z===zone?'Selected':'Open zone','text','',ref(i)+(z===zone?' disabled':''))}</div>`).join('')+'</section>';
+   project.zones.map((z,i)=>`<div class="flex between line"><b>${esc(z.code+' · '+z.name)}</b><span>${z.jobs.filter(j=>j.state==='Verified').length}/${z.jobs.length} verified</span><span>${esc(z.jobs.find(onSite)?.vendor||'No crew on site')}</span>${button('zone',z===zone?'Selected':'Open zone','text','',ref(i)+(z===zone?' disabled':''))}</div>`).join('')+'</section>';
 }
 function tabs(action,value){
- return '<div class="tabs flex">'+jobs.map(j=>button(action,esc(j.vendor),'','',`aria-pressed="${j.i===value}" data-id="${j.i}"`)).join('')+'</div>';
+ return '<div class="tabs flex">'+jobs.map(j=>button(action,esc(j.vendor+(shared?' · '+j.name:'')),'','',`aria-pressed="${j.i===value}" data-id="${j.i}"`)).join('')+'</div>';
 }
 
 
@@ -284,7 +287,7 @@ function showSetup(mode){
  const fresh=mode==='new',adding=mode==='add', z=mode==='edit'?zone:makeZone(fresh?'A1':'A'+(project.zones.length+1),fresh?'East Lane':'');
  if(adding&&dailyMode())fieldDefaults(z);
  const field=(id,label,value,attrs='required maxlength="48"')=>`<label>${label}<input id="${id}" value="${esc(value??'')}" ${attrs}></label>`;
- openSheet(fresh?'Register project':adding?'Add work zone':'Edit work plan',`<form id="plan" data-mode="${mode}">
+ openSheet(fresh?'Register project':adding?'Add work zone':shared?'Edit work zone':'Edit work plan',`<form id="plan" data-mode="${mode}">
  <p>Use fictional names. Each work zone has an independent schedule and inspection history.</p>
  ${fresh?field('pname','Project name','', 'required maxlength="64"')+'<div class="fields">'+field('roadName','Road or corridor','')+field('pinCode','PIN code','','required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6"')+'</div>':''}
  <div class="fields">${field('zoneCode','Zone ID',z.code,'required pattern="[A-Za-z0-9]{1,4}" maxlength="4"') }${field('zoneName','Lane or section',z.name,'required maxlength="32"')}</div>
@@ -293,15 +296,16 @@ function showSetup(mode){
  <p>When enabled, each submission requires a fresh device reading inside the circle. The reading cannot authenticate uploaded photos.</p>
  <label><input type="checkbox" id="strict" ${z.strict?'checked':''}>Require location check</label>
  <div class="fields three">${field('lat','Latitude',z.lat,'type="number" min="-85" max="85" step="any"') }${field('lon','Longitude',z.lon,'type="number" min="-180" max="180" step="any"') }${field('radius','Radius (m)',z.radius,'type="number" min="5" max="5000"')}</div></details>
- <h3 class="space">Activities and prerequisites</h3><p>Choose earlier activities that need sign-off. Work windows cannot overlap in this zone.</p>${timingIntro()}
- ${z.jobs.map((j,i)=>`<fieldset><legend>${i+1} · ${j.name}</legend>
+${shared?'<p>Use Assign work on the schedule to manage contractors and their activities.</p>':` <h3 class="space">Activities and prerequisites</h3><p>Choose earlier activities that need sign-off. Work windows cannot overlap in this zone.</p>${timingIntro()}
+ ${z.jobs.map((j,i)=>`<fieldset><legend>${i+1} · ${esc(j.name)}</legend>
  ${field('vendor'+i,'Contractor',j.vendor,'required maxlength="28"')}
  ${scheduleInputs(j,i)}
  ${field('min'+i,'Minimum '+metrics[i][0].toLowerCase()+' ('+metrics[i][1]+')',j.minimum,'type="number" min="0.01" step="any" required '+(i===1?'max="100"':''))}
  ${field('spec'+i,'Contract check',j.spec,'required maxlength="150"')}
  ${i?'<div class="flex"><b>Requires</b>'+z.jobs.slice(0,i).map(v=>`<label><input type="checkbox" data-needs="${i}" value="${v.i}" ${j.needs.includes(v.i)?'checked':''}>${v.name}</label>`).join('')+'</div>':''}</fieldset>`).join('')}
+`}
  <p id="planError" role="alert"></p><div class="flex space"><button class="primary" type="submit">${fresh?'Create project':adding?'Create zone':'Save work plan'}</button></div></form>`);
- wireDates(z.jobs);
+ if(!shared)wireDates(z.jobs);
  mapEditor(z,mode);
 }
 function applySetup(form){
@@ -316,6 +320,7 @@ function applySetup(form){
   Object.assign(z,{strict:$('#strict').checked,lat:+val('lat'),lon:+val('lon'),radius:+val('radius')});
   if(!fresh&&project.zones.some(o=>!(editing&&o===zone)&&o.strict&&distance(o,z)<o.radius+z.radius))return fail('Location circles overlap. Use distinct zones or a shared work plan.');
  }
+ if(shared)return sendTeam('plan',{mode,plan:{...z,jobs:[]}});
  for(const j of z.jobs){
   const i=j.i;
   j.minimum=+val('min'+i);j.vendor=val('vendor'+i);j.spec=val('spec'+i);Object.assign(j,readWindow(i));
@@ -324,7 +329,6 @@ function applySetup(form){
  }
  const issue=timingError(z.jobs);if(issue)return fail(issue);
  if(new Set(z.jobs.map(j=>j.vendor.toLowerCase())).size<2)return fail('Use at least two independent contractors.');
- if(shared)return sendTeam('plan',{mode,plan:z});
  if(fresh){
   projects.push({id:uid(),name:val('pname'),road:val('roadName'),pin:val('pinCode'),zones:[z],events:[]});
   selectZone(projects.at(-1),z);
@@ -361,8 +365,8 @@ function locate(){
 const stages=d=>d.test?['BEFORE','AFTER']:['BEFORE','DURING','AFTER'];
 function vendorView(){
  const j=jobs[current],d=j.draft,state=workState(j),last=j.history.at(-1);
- let html=title('Vendor workspace','Signed in for '+j.name.toLowerCase()+' on '+zone.code+'.');
- html+='<section class="panel">'+title(esc(j.vendor)+' · '+j.name,scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(state,style(state)))+
+ let html=title('Vendor workspace','Signed in for '+esc(j.name.toLowerCase())+' on '+zone.code+'.');
+ html+='<section class="panel">'+title(esc(j.vendor)+' · '+esc(j.name),scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(state,style(state)))+
    '<div class="note blue"><b>Contract check</b> · '+esc(j.spec)+' · '+measurement(j)+'</div>';
  html+=actuals(j);
  if(active(j)&&shared){
@@ -425,7 +429,7 @@ function usePair(test) {
   const d=j.draft=draft();
   d.test=test; d.illustrated=!test;
   d.images=test?['bus','sport'].map(key=>'data:image/jpeg;base64,'+localAssets[key]):
-    [0,.5,1].map(n=>roadScene(j.i+n,j.state==='Rework'));
+    [0,.5,1].map(n=>roadScene(j.i%3+n,j.state==='Rework'));
   d.times=d.images.map(stamp);
   update();
 }
@@ -516,22 +520,22 @@ function submit(){
  update('Revision '+r.rev+' submitted. Switch to Inspector for independent review.');
 }
 const metrics=[['Trench depth','mm',900],['Compaction','%',95],['Line width','mm',100]];
-const measurement=j=>metrics[j.i][0]+' ≥ '+j.minimum+' '+metrics[j.i][1];
+const measurement=j=>esc(j.metric||metrics[j.i][0])+' ≥ '+j.minimum+' '+esc(j.unit||metrics[j.i][1]);
 function inspectorView(){
  const j=jobs[review],r=j.history.at(-1);
  let html=title('Inspector review','Confirm physical measurements independently of the AI.',tabs('review',review));
- html+=reports.filter(r=>!r.closed).map(r=>`<section class="panel"><h3>Investigate ${r.id} · ${jobs[r.i].name}</h3>
+ html+=reports.filter(r=>!r.closed).map(r=>`<section class="panel"><h3>Investigate ${r.id} · ${esc(jobs[r.i].name)}</h3>
   <p>${esc(r.reason)}</p>${r.repair?'<div class="note warn">Correction ordered · '+esc(r.finding)+'. Hold remains until a new revision passes inspection.</div>'+button('crew','Open contractor','text','',ref(r.i)):
   `<label>Investigation finding<textarea id="finding${r.n}" required maxlength="600"></textarea></label>
   <div class="flex">${button('fix','Confirm defect & request correction','danger','',ref(r.n))}${button('resolve','Resolve without rework','','',ref(r.n))}</div>`}</section>`).join('');
- html+='<section class="panel">'+title(esc(j.vendor)+' · '+j.name,scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(status(j),style(status(j))));
+ html+='<section class="panel">'+title(esc(j.vendor)+' · '+esc(j.name),scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(status(j),style(status(j))));
  html+=actuals(j);
  if(!r)return html+'<p>No submission yet. The contractor must start and submit evidence.</p></section>';
  html+='<b>Revision '+r.rev+' · Submitted '+local(r.at)+'</b><p>'+(r.illustrated?'Includes rehearsal illustrations':shared?'Shared previews':'Local photos')+' · '+esc(r.geo?.msg||'Location unverified')+'</p>'+photos(r)+limits();
  if(j.state==='In review'){
   html+='<h3 class="space">Inspector checklist</h3><p>'+esc(j.spec)+'</p>'+
-   '<div class="note blue"><b>Contract minimum · '+measurement(j)+'</b><label>Recorded measurement ('+metrics[j.i][1]+')<input type="number" min="0" step="any" id="measured" placeholder="Enter site record"></label><span class="small">Enter the site record. YOLOv8 cannot measure this.</span></div>'+
-   j.checks.map((check,i)=>'<label><input type="checkbox" id="check'+i+'">'+check+'</label>').join('')+
+   '<div class="note blue"><b>Contract minimum · '+measurement(j)+'</b><label>Recorded measurement ('+esc(j.unit||metrics[j.i][1])+')<input type="number" min="0" step="any" id="measured" placeholder="Enter site record"></label><span class="small">Enter the site record. YOLOv8 cannot measure this.</span></div>'+
+   j.checks.map((check,i)=>'<label><input type="checkbox" id="check'+i+'">'+esc(check)+'</label>').join('')+
    '<label>Reason for rework<textarea maxlength="600" id="reason" placeholder="Required when returning work"></textarea></label><div class="flex">'+button('return','Return for rework','danger')+button('verify','Verify milestone','primary','check')+'</div>';
  }else if(j.state==='Verified')html+='<div class="flex">'+nextAction()+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
  else html+=button('crew','Back to '+esc(j.vendor),'primary space','','data-id="'+review+'"');
@@ -543,7 +547,7 @@ function decide(verify){
  const reason=$('#reason').value.trim(),value=$('#measured').valueAsNumber;
  if(!verify&&!reason)return refuse('Return refused',j,'Enter the reason for rework.');
  if(verify&&!j.checks.every((_,i)=>$('#check'+i).checked))return refuse('Verification refused',j,'Confirm both inspector checks for revision '+r.rev+'.');
- if(verify&&(!Number.isFinite(value)||value<j.minimum||j.i===1&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
+ if(verify&&(!Number.isFinite(value)||value<j.minimum||(j.unit||metrics[j.i][1])==='%'&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
  if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,checks:verify});
  r.reason=verify?j.checks.join(' · ')+' · '+j.spec+' · '+metrics[j.i][0]+' '+value+' '+metrics[j.i][1]:reason;
  r.outcome=verify?'Verified':'Returned for rework';r.decision=stamp();r.by=actor();r.value=value;
@@ -559,11 +563,11 @@ function citizenView(){
  const choices=jobs.filter(j=>shared?j.reportable:j.state==='Verified'&&!j.paid);
  let html=title('Community progress',esc(project.road)+' · '+scope(),button('qr','Site QR code','','pin'))+cards(true);
  html+='<section class="panel"><h2>Report a discrepancy</h2>';
- if(choices.length)html+='<label>Verified milestone &nbsp;<select id="target">'+choices.map(j=>'<option value="'+j.i+'">'+j.name+'</option>').join('')+'</select></label>'+
+ if(choices.length)html+='<label>Verified milestone &nbsp;<select id="target">'+choices.map(j=>'<option value="'+j.i+'">'+esc(j.name)+'</option>').join('')+'</select></label>'+
   '<label>What did you observe on '+zone.code+'?<textarea maxlength="600" id="report" placeholder="Describe the location and issue" required></textarea></label>'+button('report','File report','primary')+
   '<details><summary>Import a report from a QR visitor</summary><label>Paste the visitor’s report code<textarea id="remote" maxlength="4000"></textarea></label>'+button('import','Import report')+'</details>';
  else html+='<p>No verified milestone is open for reporting.</p>';
- return html+reports.map(r=>`<div class="row space"><div><b>${r.id} · ${jobs[r.i].name}</b><p>${esc(r.reason)}</p></div>${badge(r.closed?'Resolved':r.repair?'Correction required':'Open',r.closed?'good':'warn')}</div>`).join('')+'</section>';
+ return html+reports.map(r=>`<div class="row space"><div><b>${r.id} · ${esc(jobs[r.i].name)}</b><p>${esc(r.reason)}</p></div>${badge(r.closed?'Resolved':r.repair?'Correction required':'Open',r.closed?'good':'warn')}</div>`).join('')+'</section>';
 }
 function fileReport(fromQR=false){
  if(role!=='Citizen')return;
@@ -603,7 +607,7 @@ function resolveReport(n,fix){
 function financeView(){
  return title('Settlement eligibility','Simulation only. No payments are sent.',button('reportPrint','Print progress report','','download'))+'<div class="grid">'+jobs.map(j=>{
   const state=finance(j);
-  return `<article class="card"><h3>${esc(j.vendor)}</h3><p>${zone.code} · ${j.name}</p><p>${slot(j)}</p><div class="space">${badge(state,j.paid?'blue':state==='Eligible'?'good':state==='On hold'?'warn':'')}</div>
+  return `<article class="card"><h3>${esc(j.vendor)}</h3><p>${zone.code} · ${esc(j.name)}</p><p>${slot(j)}</p><div class="space">${badge(state,j.paid?'blue':state==='Eligible'?'good':state==='On hold'?'warn':'')}</div>
   <p>${j.paid?local(j.paid):state==='On hold'?'Investigation required · '+openReports(j).map(r=>r.id).join(', '):state==='Eligible'?'Verified with no open reports.':'Awaiting verification.'}</p>
   ${button('settle',j.paid?'Test duplicate prevention':'Record simulated settlement',state==='Eligible'?'primary space':'space','','data-id="'+j.i+'"')}
   ${j.state==='Verified'?button('cert','Print certificate','text space','download',ref(j.i)):''}</article>`;
@@ -672,7 +676,7 @@ function exportAudit(){
  link.download='InfraPulse-'+project.pin+'-audit.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
 }
 function planSummary(){
- const detail=jobs.map(j=>'<section class="record"><h3>'+esc(j.vendor)+' · '+j.name+'</h3><p>'+slot(j)+' · Requires '+(j.needs.map(i=>esc(jobs[i].name)).join(' + ')||'no earlier work')+'</p><p>'+esc(j.spec)+' · '+measurement(j)+'</p></section>').join('');
+ const detail=jobs.map(j=>'<section class="record"><h3>'+esc(j.vendor)+' · '+esc(j.name)+'</h3><p>'+slot(j)+' · Requires '+(j.needs.map(i=>esc(jobs[i].name)).join(' + ')||'no earlier work')+'</p><p>'+esc(j.spec)+' · '+measurement(j)+'</p></section>').join('');
  openSheet('Work plan · '+scope(),'<p>'+esc(project.name)+' · PIN '+project.pin+'</p><p class="note blue">'+(zone.strict?'Device location required within '+zone.radius+' m of the configured centre.':'Location check disabled for this simulation.')+'</p>'+detail);
 }
 function render(){
@@ -682,7 +686,9 @@ function render(){
  $('#road').src=roadScene(-1,false,zone.code);
  $('#road').alt='Schematic of '+siteLabel();
  $('#location').innerHTML=icon('pin')+esc(project.road)+' <b>·</b> '+scope()+' <b>·</b> PIN '+project.pin;
- $('#count').textContent=count+' of 3 milestones verified';
+ $('#count').textContent=jobs.length?count+' of '+jobs.length+' milestones verified':'No assignments yet';
+ $('#meter').hidden=!jobs.length;
+ $('#meter').style.gap=jobs.length>25?'1px':'5px';
  $('#meter').innerHTML=jobs.map(j=>'<span class="'+(j.state==='Verified'?'done':'')+'"></span>').join('');
  $('#reset').hidden=role!=='Planner';
  $('#toolbar').innerHTML=`<div class="flex tabs">${projects.length>1?'<select aria-label="Project" id="projectSelect">'+projects.map((p,i)=>'<option value="'+i+'" '+(p===project?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>':''}
@@ -690,9 +696,11 @@ function render(){
  ${role==='Planner'?button('add','+ Zone','text'):''}</div>
  <div class="flex">${role==='Planner'?button('qr','Site QR')+button('new','New project','','Planner'):''}</div>`;
  $('nav').innerHTML=accountBar();
- $('#view').innerHTML=({Planner:plannerView,Vendor:vendorView,Inspector:inspectorView,Citizen:citizenView,Finance:financeView})[role]();
- if(role==='Inspector')paintBoxes(jobs[review].history.at(-1));
- if(role==='Vendor')paintBoxes(jobs[current].draft);
+ const empty=shared&&role!=='Planner'&&(!jobs.length||role==='Vendor'&&current<0);
+ const intro=shared&&role==='Vendor'?vendorSelector():'';
+ $('#view').innerHTML=intro+(empty?'<section class="panel"><h2>No assignments in '+zone.code+'</h2><p>Choose another zone or wait for the Project Manager to assign work.</p></section>':({Planner:plannerView,Vendor:vendorView,Inspector:inspectorView,Citizen:citizenView,Finance:financeView})[role]());
+ if(role==='Inspector'&&jobs[review])paintBoxes(jobs[review].history.at(-1));
+ if(role==='Vendor'&&jobs[current])paintBoxes(jobs[current].draft);
  renderAudit();
  if(shared)sharedFrame();else $('#weekly').hidden=true;
 }

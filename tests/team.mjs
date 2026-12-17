@@ -112,3 +112,77 @@ try{
  await send('admin','schedule',{},400);
  console.log('PASS IST boundaries, spoofed clock ignored, shifts, delay logs, photo policy, late evidence, expired starts and reschedule.');
 }finally{Date.now=realNow;}
+
+// Variable-length roster. No credential values appear in test output.
+const emptyZone={...zone,jobs:[]};
+const newTeam=await send('','create',{pin:'400001',name:'New project',road:'Test',rehearsal:true,zones:[emptyZone,{...emptyZone,code:'A2',lat:9}]});
+keys=newTeam.links;
+assert.equal(Object.keys(keys).length,4);
+await send('admin','schedule',{},400);
+const makeWork=(i,vendorId)=>({vendorId,name:'Activity '+i,needs:[],spec:'Verify measurement',minimum:125,metric:'Installed length',unit:'m',startDate:new Date(Date.UTC(2027,0,1+i)).toISOString().slice(0,10),endDate:new Date(Date.UTC(2027,0,1+i)).toISOString().slice(0,10),start:'08:00',end:'17:00'});
+const vendorIds=[];
+for(let i=0;i<9;i++){
+ const result=await send('admin','assign',{work:{...makeWork(i),newVendor:'Crew '+i}});
+ const v=result.project.vendors.at(-1);
+ assert.equal(result.project.zones[0].jobs.length,i+1);
+ assert.equal(result.project.zones[0].jobs[i].vendorId,v.id);
+ vendorIds.push(v.id);
+ if(i>0)assert.equal(keys[vendorIds[0]],result.links[vendorIds[0]]);
+ keys=result.links;
+}
+const fourth=vendorIds[3],fifth=vendorIds[4];
+await send('admin','vendorAdd',{name:'CREW 0'},400);
+const spare=await send('admin','vendorAdd',{name:'Spare crew'});
+const spareId=spare.project.vendors.at(-1).id;
+keys=spare.links;
+await send('admin','vendorRemove',{vendorId:spareId});
+await send(spareId,'read',{version:0},401);
+await send('admin','vendorRemove',{vendorId:fourth},400);
+await send(fourth,'assign',{work:makeWork(10,fourth)},403);
+await send('admin','assign',{work:makeWork(2,fourth)},400);
+await send('admin','assign',{work:{...makeWork(9,fourth),needs:[3,8]}});
+await send('admin','assign',{zone:'A2',work:makeWork(0,fourth)});
+await send('admin','unassign',{i:8},400);
+await send('admin','schedule');
+await send('admin','assign',{i:4,work:makeWork(4,fourth),reason:'Crew availability'});
+await send(fifth,'start',{i:4},403);
+await send('admin','assign',{work:makeWork(11,fourth)});
+const start4=await send(fourth,'start',{i:4});
+assert.equal(start4.project.zones[0].jobs[10].state,'Scheduled');
+assert.equal(start4.project.zones[1].jobs[0].vendorId,fourth);
+await send('admin','unassign',{i:4,reason:'test'},400);
+await send('admin','assign',{i:4,work:makeWork(4,fifth),reason:'test'},400);
+const evidence4=await send(fourth,'submit',{i:4,evidence});
+const img4=evidence4.project.zones[0].jobs[4].history[0].images[1];
+await send(fifth,'photo',{image:img4},403);
+await send(fourth,'photo',{image:img4});
+await send('admin','unassign',{i:0,reason:'Scope change'});
+await send(fourth,'photo',{image:img4});
+await send(vendorIds[2],'photo',{image:img4},403);
+const verified4=await send('inspector','verify',{i:3,rev:1,checks:true,value:130});
+assert.match(verified4.project.zones[0].jobs[3].history[0].reason,/130 m/);
+assert.equal((await send('citizen','read',{version:0})).project.vendors.length,0);
+await send('citizen','report',{i:3,reason:'Inspect'});
+assert.match((await send('finance','settle',{i:3})).message,/hold/);
+await send('inspector','resolve',{n:0,finding:'Cleared'});
+await send('finance','settle',{i:3});
+console.log('PASS blank project, 9+ vendors, 11 assignments, multiple zones, reused links, reassignment, access revocation, photo isolation, custom measurement, reports and finance.');
+// Old three-slot records should retain the same seven existing invitations.
+const starter=await send('','create',{pin:'400001',name:'Migration',road:'Test',rehearsal:true,zones:[zone]});
+keys=starter.links;
+const before=db.prepare('SELECT data FROM ip_team WHERE id=?').get(starter.project.id);
+const legacy=JSON.parse(before.data);delete legacy.vendors;
+for(const j of legacy.zones[0].jobs){delete j.uid;delete j.vendorId;delete j.unit;delete j.metric;}
+db.prepare('UPDATE ip_team SET data=? WHERE id=?').run(JSON.stringify(legacy),legacy.id);
+const upgraded=await send('admin','read',{version:0});
+assert.ok(Object.keys(keys).every(id=>keys[id]===upgraded.links[id]));
+assert.equal(upgraded.project.vendors.length,3);
+await send('admin','assign',{work:{...makeWork(20),newVendor:'Fourth crew'}});
+await send('admin','schedule');
+await send('vendora','start',{i:0});
+console.log('PASS legacy credentials and roster migration.');
+
+const rename=await send('admin','vendorRename',{vendorId:'vendora',name:'Named supplier'});
+assert.equal(rename.project.zones[0].jobs[0].vendor,'Named supplier');
+assert.equal((await send('vendora','read',{version:0})).project.vendors[0].name,'Named supplier');
+console.log('PASS renamed vendor keeps existing access.');

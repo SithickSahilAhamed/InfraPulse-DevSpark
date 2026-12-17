@@ -36,6 +36,8 @@
        <label>Project name<input id="teamName" value="DevSpark Road Restoration" required maxlength="64"></label>
        <div class="fields"><label>Road or corridor<input id="teamRoad" value="Main Road" required maxlength="48"></label>
        <label>PIN code<input id="teamPin" value="400001" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label></div>
+       <label for="startPlan">Starting plan</label>
+       <select id="startPlan"><option value="blank">Blank plan · Add your own vendors</option><option value="sample">Roadwork example · Editable assignments</option></select>
        <label for="runMode">Project mode</label>
        <select id="runMode"><option value="field">Field schedule · IST</option><option value="rehearsal">Team rehearsal</option></select>
        <p id="modeHelp" class="small" aria-live="polite">Crews start during their scheduled shift. Site photos are required. The mode stays fixed for this project.</p>
@@ -43,7 +45,7 @@
       </form>
       <p class="small loginFoot">Two sample zones in Mumbai. Set their locations on the map before scheduling. Use fictional project data only.</p>
       </div>
-      <div id="solo" hidden><p>Choose a demo account to fill in its login details.</p>
+      <div id="solo" hidden><p>Practice with three sample vendors here. To manage your own vendors, choose Shared project and select Team rehearsal or Field schedule.</p>
       <div id="accountChoices" role="group" aria-label="Demo accounts"></div>
       <p id="accountHint" aria-live="polite"></p>
       <form id="loginForm" autocomplete="off">
@@ -93,6 +95,7 @@
 <script src="calendar.js"></script>
 <script src="team.js"></script>
 <script src="field.js"></script>
+<script src="vendors.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

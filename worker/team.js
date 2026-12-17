@@ -59,19 +59,56 @@ function windowLabel(j){
  const days=1+(Date.parse(j.endDate)-Date.parse(j.startDate))/86400000;
  return j.startDate+' '+j.start+' – '+j.endDate+' '+j.end+' IST · '+days+(days===1?' day':' days');
 }
-function zoneOf(raw){
- const code=str(raw.code,4);
- check(/^[A-Z0-9]+$/.test(code));
- const z={code,name:str(raw.name,32),lat:number(raw.lat,-85,85),lon:number(raw.lon,-180,180),radius:number(raw.radius,5,5000),strict:!!raw.strict,reports:[],jobs:[]};
- check(Array.isArray(raw.jobs)&&raw.jobs.length===3);
- for(let i=0;i<3;i++){
-  const j=raw.jobs[i];
-  check(Array.isArray(j.needs)&&j.needs.length<=i&&j.needs.every(n=>Number.isInteger(n)&&n>=0&&n<i),'Invalid prerequisites.');
-  z.jobs.push({i,name:work[i],short:['trenching','resurfacing','markings'][i],checks:checks[i],vendor:str(j.vendor,28),site:code,...readWindow(j),
-   minimum:number(j.minimum,0.01,i===1?100:1000000),needs:[...new Set(j.needs)],spec:str(j.spec,150),state:'Unscheduled',history:[],paid:false});
+const coreRoles=['admin','inspector','citizen','finance'];
+const legacyId=i=>'vendor'+'abc'[i];
+const vendorKey=()=> 'vendor'+random().slice(0,16);
+const units=['%','mm','cm','m','km','m²','m³','kg','t','MPa','units','points'];
+const legacyMetric=i=>['Trench depth','Compaction','Line width'][i];
+const keyList=p=>[...coreRoles,...p.vendors.map(v=>v.id)];
+function normalize(p){
+ if(p.vendors)return p;
+ p.vendors=[];
+ for(const zone of p.zones)for(const j of zone.jobs){
+  for(const r of j.history)r.scene=j.i%3;
+  j.vendorId=legacyId(j.i);j.uid=zone.code+'-'+j.i;
+  j.metric=legacyMetric(j.i);j.unit=j.i===1?'%':'mm';
+  if(!p.vendors.some(v=>v.id===j.vendorId))p.vendors.push({id:j.vendorId,name:j.vendor});
  }
- validateWindows(z.jobs);
- check(new Set(z.jobs.map(j=>j.vendor.toLowerCase())).size>=2,'Two independent vendors are required.');
+ return p;
+}
+function addVendor(p,name){
+ const clean=str(name,64);
+ check(!p.vendors.some(v=>v.name.toLowerCase()===clean.toLowerCase()),'That vendor already exists. Choose it from the list.');
+ const v={id:vendorKey(),name:clean};p.vendors.push(v);return v;
+}
+function activity(input,i,site,v){
+ const needs=input.needs;
+ check(Array.isArray(needs)&&needs.length<=i&&needs.every(n=>Number.isInteger(n)&&n>=0&&n<i),'Choose prerequisites from earlier assignments.');
+ const name=str(input.name,80),metric=str(input.metric,48),unit=input.unit;
+ check(units.includes(unit),'Select a measurement unit.');
+ const spec=str(input.spec,150);
+ return {uid:random(),i,name,short:name,checks:[metric+' confirmed on site','Contract check completed and records reviewed'],
+   vendorId:v.id,vendor:v.name,site,...readWindow(input),metric,unit,minimum:number(input.minimum,0.01,unit==='%'?100:1000000),
+   needs:[...new Set(needs)],spec,state:'Unscheduled',history:[],paid:false};
+}
+function zoneOf(raw,p){
+ const code=str(raw.code,4);check(/^[A-Z0-9]+$/.test(code));
+ const z={code,name:str(raw.name,32),lat:number(raw.lat,-85,85),lon:number(raw.lon,-180,180),radius:number(raw.radius,5,5000),strict:!!raw.strict,reports:[],jobs:[]};
+ // The optional starter plan and older clients can include work at creation.
+ if(p){
+  check(Array.isArray(raw.jobs));
+  for(const [i,input] of raw.jobs.entries()){
+   const name=str(input.vendor,64);
+   let v=p.vendors.find(v=>v.name.toLowerCase()===name.toLowerCase());
+   if(!v){
+    v={id:i<3&&!p.vendors.some(v=>v.id===legacyId(i))?legacyId(i):vendorKey(),name};p.vendors.push(v);
+   }
+   const j=activity({...input,name:input.name||work[i],metric:input.metric||legacyMetric(i)||'Completion',unit:input.unit||(i===1?'%':'mm')},i,code,v);
+   if(work[i]===j.name){j.checks=checks[i];j.short=['trenching','resurfacing','markings'][i];}
+   z.jobs.push(j);
+  }
+  validateWindows(z.jobs);
+ }
  return z;
 }
 const projectFields=b=>{
@@ -120,19 +157,67 @@ function apply(p,role,b,photos){
  const z=p.zones.find(o=>o.code===b.zone);check(z,'Choose an existing zone.');
  const jobs=z.jobs,j=Number.isInteger(b.i)?jobs[b.i]:null;
  const held=o=>z.reports.filter(r=>r.i===o.i&&!r.closed);
- const needs=o=>o.needs.some(k=>jobs[k].state!=='Verified'||needs(jobs[k]));
- const actor=labels[roles.indexOf(role)];
+ const pending=[];for(const o of jobs)pending[o.i]=o.needs.some(k=>jobs[k].state!=='Verified'||pending[k]);
+ const needs=o=>pending[o.i];
+ const actor=p.vendors.find(v=>v.id===role)?.name||labels[roles.indexOf(role)];
  function audit(stage,reason,target=j){
   p.events.push({stage,at:now(),actor,scope:z.code+(target?' · '+target.vendor+' · '+target.name:''),reason});
   return reason;
  }
  const allow=required=>check(role===required,'This invitation does not authorize that action.',403);
- const vendor=()=>{check(j);allow('vendor'+'abc'[j.i]);};
+ const vendor=()=>{check(j);allow(j.vendorId);};
  switch(b.op){
+ case 'vendorAdd':{
+  allow('admin');const v=addVendor(p,b.name);return audit('Vendor added',v.name+' added to the project.',null);
+ }
+ case 'vendorRename':{
+  allow('admin');const v=p.vendors.find(o=>o.id===b.vendorId),name=str(b.name,64);
+  check(v,'Choose an existing vendor.');
+  check(!p.vendors.some(o=>o!==v&&o.name.toLowerCase()===name.toLowerCase()),'This name belongs to another vendor.');
+  const old=v.name;v.name=name;
+  for(const zone of p.zones)for(const job of zone.jobs)if(job.vendorId===v.id)job.vendor=name;
+  return audit('Vendor renamed',old+' → '+name,null);
+ }
+ case 'vendorRemove':{
+  allow('admin');const v=p.vendors.find(o=>o.id===b.vendorId);
+  check(v&&!p.zones.some(a=>a.jobs.some(o=>o.vendorId===v.id)),'Remove or reassign this vendor’s work first.');
+  p.vendors=p.vendors.filter(o=>o!==v);return audit('Vendor removed',v.name+' removed. Previous link revoked.',null);
+ }
+ case 'assign':{
+  allow('admin');
+  const editing=b.i!==undefined;
+  if(editing)check(j&&['Unscheduled','Scheduled'].includes(j.state),'Started work cannot be reassigned.');
+  const input=b.work;
+  const v=input.vendorId?p.vendors.find(v=>v.id===input.vendorId):addVendor(p,input.newVendor);
+  check(v,'Select an existing vendor or enter a new one.');
+  const n=activity(input,editing?j.i:jobs.length,z.code,v);
+  const published=jobs.some(assigned);
+  if(published)n.state='Scheduled';
+  if(editing){
+   n.uid=j.uid;
+   if(n.name===j.name&&n.metric===j.metric&&n.unit===j.unit){n.checks=j.checks;n.short=j.short;}
+   jobs[j.i]=n;
+  }else jobs.push(n);
+  validateWindows(jobs);dailyHours(p,z);
+  if(published)validateRelease(p,jobs,istMinute(),new Set([n.i]));
+  const reason=editing&&published?str(b.reason,300):'';
+  const previous=editing?j.vendor+' · '+j.name+' · '+windowLabel(j)+' → ':'';
+  return audit(editing?'Assignment updated':published?'Allocated':'Assignment added',previous+n.vendor+' · '+n.name+' · '+windowLabel(n)+(reason?' · '+reason:''),n);
+ }
+ case 'unassign':{
+  allow('admin');check(j&&['Scheduled','Unscheduled'].includes(j.state),'Started work cannot be removed.');
+  check(!jobs.some(o=>o.needs.includes(j.i)),'Edit the tasks that depend on this work before removing it.');
+  const reason=assigned(j)?str(b.reason,300):'Draft removed';
+  jobs.splice(j.i,1);
+  for(const [idx,o] of jobs.entries()){o.i=idx;o.needs=o.needs.map(n=>n>j.i?n-1:n);}
+  for(const r of z.reports)if(r.i>j.i)r.i--;
+  return audit('Assignment removed',reason,j);
+ }
  case 'plan':{
   allow('admin');const n=zoneOf(b.plan);dailyHours(p,n);
   if(b.mode==='edit'){
    check(!jobs.some(assigned),'Schedule already active.');
+   n.jobs=z.jobs;for(const job of n.jobs)job.site=n.code;
    separated(p.zones,n,z);p.zones[p.zones.indexOf(z)]=n;
   }else{
    check(b.mode==='add'&&p.zones.length<20,'This demo supports up to 20 zones.');
@@ -164,12 +249,12 @@ function apply(p,role,b,photos){
   return (changed?'Vendor dates saved.':'Schedule unchanged.')+(jobs.some(assigned)?'':' Schedule the vendors to activate the work.');
  }
  case 'schedule':
-  allow('admin');check(!jobs.some(assigned),'Zone already scheduled.');
+  allow('admin');check(jobs.length,'Assign work before scheduling.');check(!jobs.some(assigned),'Zone already scheduled.');
   validateWindows(jobs);dailyHours(p,z);validateRelease(p,jobs,istMinute());
   for(const o of jobs){o.state='Scheduled';audit('Allocated',windowLabel(o)+' · '+z.name,o);}
-  return 'All three crews scheduled on '+z.code+'.';
+  return jobs.length+' assignment'+(jobs.length===1?'':'s')+' scheduled on '+z.code+'.';
  case 'conflict':
-  allow('admin');check(jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'.',jobs[1]);
+  allow('admin');check(jobs.length>=2&&jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'.',jobs[1]);
  case 'start':{
   vendor();check(j.state==='Scheduled','This package cannot be started now.');
   const gate=phase(p,j,istMinute());
@@ -195,7 +280,7 @@ function apply(p,role,b,photos){
  }
  case 'submit':{
   vendor();check(['Active','Rework'].includes(j.state),'Start the activity first.');
-  const r=evidence(b,j,z,photos);
+  const r=evidence(b,j,z,photos);r.scene=j.i%3;
   if(p.daily&&!p.rehearsal)check(!r.illustrated,'Field projects need three site photos. Use a rehearsal project for illustrations.');
   r.late=phase(p,j,istMinute())==='Expired';
   j.history.push(r);j.state='In review';
@@ -206,8 +291,8 @@ function apply(p,role,b,photos){
   const r=j.history.at(-1),ok=b.op==='verify';check(r.rev===b.rev,'Revision changed. Review the latest submission.');
   if(ok){
    check(b.checks===true,'Confirm both checks.');
-   number(b.value,j.minimum,j.i===1?100:1000000);
-   r.value=b.value;r.reason=j.checks.join(' · ')+' · '+j.spec+' · '+b.value+[' mm','%',' mm'][j.i];
+   number(b.value,j.minimum,j.unit==='%'?100:1000000);
+   r.value=b.value;r.reason=j.checks.join(' · ')+' · '+j.spec+' · '+b.value+' '+j.unit;
   }else r.reason=str(b.reason,600);
   j.state=ok?'Verified':'Rework';j.correction=ok?'':r.reason;
   r.decision=now();r.by=actor;r.outcome=ok?'Verified':'Returned for rework';
@@ -240,22 +325,25 @@ function apply(p,role,b,photos){
 }
 
 
-async function tokens(id,secret){
- return Object.fromEntries(await Promise.all(roles.map(async r=>[r,id+'.'+r+'.'+await keyFor(secret,r)])));
+async function tokens(p,secret){
+ const id=p.id;
+ return Object.fromEntries(await Promise.all(keyList(p).map(async r=>[r,id+'.'+r+'.'+await keyFor(secret,r)])));
 }
 async function response(p,version,role,message='',secret=null){
  p.clock=istMinute();
+ if(role==='citizen')p.vendors=[];
+ if(role.startsWith('vendor'))p.vendors=p.vendors.filter(v=>v.id===role);
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
  for(const z of p.zones){
   if(role==='citizen')z.reports=z.reports.map(({id,i,closed,repair,reason})=>({id,i,closed,repair,reason}));
   if(role.startsWith('vendor'))z.reports=[];
   for(const j of z.jobs){
-   const own=role==='vendor'+'abc'[j.i];
+   const own=role===j.vendorId;
    j.phase=phase(p,j,p.clock);
    if(!own&&!['admin','inspector'].includes(role))delete j.updates;
    if(role==='citizen'){
     j.reportable=j.state==='Verified'&&!j.paid;
-    j.vendor='Vendor '+'ABC'[j.i];delete j.spec;delete j.minimum;
+    j.vendor='Work '+(j.i+1);delete j.vendorId;delete j.spec;delete j.minimum;
    }
    if(role==='citizen'||role.startsWith('vendor'))delete j.paid;
    if(!own&&role!=='inspector'){
@@ -264,7 +352,7 @@ async function response(p,version,role,message='',secret=null){
    }
   }
  }
- return json({project:p,version,role,message,links:role==='admin'&&secret?await tokens(p.id,secret):undefined});
+ return json({project:p,version,role,message,links:role==='admin'&&secret?await tokens(p,secret):undefined});
 }
 export async function teamApi(request,db){
  try{
@@ -273,41 +361,54 @@ export async function teamApi(request,db){
   const b=await request.json();
   if(b.op==='create'){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
-   const id=random(),secret=random(),p={id,...projectFields(b),rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,zones:[],events:[]};
-   for(const input of b.zones){const z=zoneOf(input);dailyHours(p,z);separated(p.zones,z);p.zones.push(z);}
+   const id=random(),secret=random(),p={id,...projectFields(b),rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
+   for(const input of b.zones){const z=zoneOf(input,p);dailyHours(p,z);separated(p.zones,z);p.zones.push(z);}
    p.events.push({at:now(),stage:'Project created',scope:p.pin,actor:labels[0],reason:p.road+' · '+p.zones.length+' work zones · '+(p.rehearsal?'Rehearsal':'Field schedule · IST')});
-   const keys=await tokens(id,secret),access={};
-   for(const r of roles)access[r]=await hash(keys[r]);
+   const keys=await tokens(p,secret),access={};
+   for(const r of keyList(p))access[r]=await hash(keys[r]);
    await db.prepare('INSERT INTO ip_team (id,version,access,data,updated_at) VALUES (?,1,?,?,?)').bind(id,JSON.stringify(access),JSON.stringify(p),now()).run();
    return response(p,1,'admin','Save your Project Manager link before signing out.',secret);
   }
   const key=request.headers.get('x-infra-key')||'', [id,role,secret]=key.split('.');
   const denied='Invalid project invitation. Ask the Project Manager for your role link.';
-  check(/^[a-f0-9]{32}\.[a-z]{5,12}\.[a-f0-9]{32}$/.test(key)&&roles.includes(role),denied,401);
+  check(/^[a-f0-9]{32}\.(?:[a-z]{5,12}|vendor[a-f0-9]{16})\.[a-f0-9]{32}$/.test(key)&&(roles.includes(role)||/^vendor[a-f0-9]{16}$/.test(role)),denied,401);
   const match=await db.prepare('SELECT access,version FROM ip_team WHERE id=?').bind(id).first();
   check(match&&JSON.parse(match.access)[role]===await hash(key),denied,401);
   if(b.op==='photo'){
    check(role==='inspector'||role.startsWith('vendor'),'Restricted evidence.',403);
    const photo=await db.prepare('SELECT slot,content FROM ip_photo WHERE id=? AND team=?').bind(str(b.image,32),id).first();
-   check(photo&&(role==='inspector'||role==='vendor'+'abc'[photo.slot]),'Restricted evidence.',403);
+   check(photo,'Restricted evidence.',403);
+   if(role!=='inspector'){
+    const row=await db.prepare('SELECT data,version FROM ip_team WHERE id=?').bind(id).first();
+    const owns=normalize(JSON.parse(row.data)).zones.some(z=>z.jobs.some(j=>j.vendorId===role&&j.history.some(r=>r.images.includes(b.image))));
+    check(owns,'Restricted evidence.',403);
+   }
    return json({content:photo.content});
   }
   if(b.op==='read'&&match.version===b.version&&b.clock===istMinute())return json({unchanged:true});
-  const row=await db.prepare('SELECT data,version FROM ip_team WHERE id=?').bind(id).first(),p=JSON.parse(row.data);
+  const row=await db.prepare('SELECT data,version FROM ip_team WHERE id=?').bind(id).first(),p=normalize(JSON.parse(row.data));
+  if(role.startsWith('vendor'))check(p.vendors.some(v=>v.id===role),denied,401);
   if(b.op==='read'&&row.version===b.version){
    const clock=istMinute();
    return json({unchanged:true,version:row.version,clock,phases:p.zones.map(z=>z.jobs.map(j=>phase(p,j,clock)))});
   }
-  if(b.op==='read')return response(p,row.version,role,'',b.version?null:secret);
+  if(b.op==='read')return response(p,row.version,role,'',secret);
   const conflict='Someone else updated this project. Review the latest changes and try again.';
-  check(row.version===b.version,conflict,409);
+  check(match.version===row.version&&row.version===b.version,conflict,409);
   const photos=[],message=apply(p,role,b,photos),data=JSON.stringify(p);
   check(new TextEncoder().encode(data).length<1800000,'Demo project capacity reached. Export the audit log.');
-  const writes=[db.prepare('UPDATE ip_team SET data=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(data,now(),id,row.version)];
+  const rosterChange=role==='admin'&&['vendorAdd','vendorRemove','assign'].includes(b.op);
+  const access=JSON.parse(match.access);
+  if(rosterChange){
+   const keys=await tokens(p,secret);
+   for(const id of Object.keys(access))if(!keys[id])delete access[id];
+   for(const [id,k] of Object.entries(keys))if(!access[id])access[id]=await hash(k);
+  }
+  const writes=[db.prepare('UPDATE ip_team SET data=?,access=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(data,JSON.stringify(access),now(),id,row.version)];
   for(const f of photos)writes.push(db.prepare('INSERT INTO ip_photo (id,team,slot,content) SELECT ?,?,?,? WHERE changes()=1').bind(f.id,id,f.slot,f.content));
   const [changed]=await db.batch(writes);
   check(changed.meta.changes===1,conflict,409);
-  return response(p,row.version+1,role,message);
+  return response(p,row.version+1,role,message,rosterChange?secret:null);
  }catch(e){
   if(e.status)return json({error:e.message},e.status);
   if(e instanceof TypeError||e instanceof SyntaxError||e instanceof RangeError)return json({error:'Invalid request. Check the project fields and try again.'},400);

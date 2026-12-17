@@ -108,3 +108,31 @@
 .movePlan span{font-size:14px;color:#365672;flex:1 1 220px;align-self:center}
 .movePlan button{color:#1251bc}
 
+
+#startPlan,#workEntry select,.workPicker select{display:block;width:100%;max-width:100%;min-width:0;border:1px solid #c6d4e6;border-radius:8px;background:white;padding:10px 12px;font-size:15px;margin:5px 0;height:44px}
+#startPlan{margin-bottom:10px}
+#workEntry .fields label{min-width:0}
+#workEntry fieldset{margin:12px 0}
+#workEntry .requires{max-height:190px;overflow:auto}
+#workEntry .requires label{margin:7px 0;font-weight:500}
+#workEntry .fields input{height:44px}
+.peopleTools{margin-top:12px}
+.flex>.peopleTools{margin:0}
+.vendorRows{margin-top:14px}
+.vendorRow{display:flex;align-items:center;justify-content:space-between;padding:14px 0;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line)}
+.vendorRow>div:first-child{flex:1 1 230px;overflow-wrap:anywhere}
+.vendorRow p{font-size:14px}
+.inviteRow>div:first-child{min-width:0;overflow-wrap:anywhere}
+.workPicker{margin:15px 0}
+.workPicker select{max-width:640px}
+.who button.rowEdit{padding:0;font-weight:650;font-size:15px;min-height:auto;text-align:left;overflow-wrap:anywhere}
+.weekScroll{max-height:510px}
+.weekHeader{position:sticky;top:0;z-index:2}
+.weekRow .who{overflow-wrap:anywhere}
+#workspace:has(#mapPanel:not([hidden])) .card:after{display:none}
+#workspace:has(#mapPanel:not([hidden])) .grid{grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr))}
+#workspace .activity,#workspace .card,#workspace .hint{overflow-wrap:anywhere}
+#meter{overflow:hidden}
+#meter span{min-width:0}
+@media(max-width:580px){.peopleTools{gap:6px}.peopleTools button{font-size:13px;padding:8px 9px}.inviteRow{flex-wrap:wrap}.inviteRow .flex{flex-direction:row}.vendorRow .flex{width:100%}}
+

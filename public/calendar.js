@@ -89,7 +89,7 @@ function showDates(){
  openSheet('Vendor schedule · '+scope(),`<form id="calendar">${timingIntro()}
  ${fieldMode()?`<div class="movePlan"><label>Delay in days<input type="number" id="delayDays" min="1" step="1" value="1"></label>
  <button type="button" id="pushDays">Move remaining work</button><span id="moveResult" role="status">Only unstarted work will move. Review dates before saving.</span></div>`:''}
- ${jobs.map((j,i)=>`<fieldset><legend>${esc(j.vendor)} · ${j.name}</legend>${canMove(j)?scheduleInputs(j,i):'<p>'+j.state+' · '+slot(j)+' · Locked</p>'}</fieldset>`).join('')}
+ ${jobs.map((j,i)=>`<fieldset><legend>${esc(j.vendor)} · ${esc(j.name)}</legend>${canMove(j)?scheduleInputs(j,i):'<p>'+j.state+' · '+slot(j)+' · Locked</p>'}</fieldset>`).join('')}
  ${fieldMode()&&assigned()?'<label>Reason for schedule change<textarea id="changeReason" maxlength="300" required placeholder="For example, access delayed by utility clearance"></textarea></label>':''}
  <p id="planError" role="alert"></p><button class="primary space" type="submit">Save schedule</button></form>`);
  wireDates(jobs);

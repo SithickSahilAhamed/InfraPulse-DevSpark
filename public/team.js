@@ -22,7 +22,8 @@ function teamBoot(){
   const zones=example().zones;
   zones.forEach((z,i)=>Object.assign(z,{lat:18.9384,lon:i?72.834:72.837}));
   const rehearsal=$('#runMode').value==='rehearsal';
-  if(!rehearsal)for(const z of zones)fieldDefaults(z);
+  if($('#startPlan').value==='blank')for(const z of zones)z.jobs=[];
+  else if(!rehearsal)for(const z of zones)fieldDefaults(z);
   joinProject('',{op:'create',rehearsal,name:$('#teamName').value,road:$('#teamRoad').value,pin:$('#teamPin').value,zones});
  };
  let saved='';
@@ -46,7 +47,7 @@ const friendlyError=e=>e.status||e.local?e.message:'Connection interrupted. Chec
 async function joinProject(raw,body={op:'read'}){
  if(joinRunning||account)return;
  const [key,preferred]=raw.trim().split('#join=').at(-1).split('~');
- if(body.op==='read'&&!/^[a-f0-9]{32}\.[a-z]{5,12}\.[a-f0-9]{32}$/.test(key)){
+ if(body.op==='read'&&!/^[a-f0-9]{32}\.(?:[a-z]{5,12}|vendor[a-f0-9]{16})\.[a-f0-9]{32}$/.test(key)){
   $('#joinError').textContent='Paste your complete private invitation link.';return;
  }
  joinRunning=true;
@@ -58,7 +59,7 @@ async function joinProject(raw,body={op:'read'}){
   shared={key:token,links:data.links,version:0,connected:true};
   try{sessionStorage.setItem(authStorage,token);}catch{}
   $('#joinKey').value='';$('#joinError').textContent='';
-  account=accounts.find(a=>a.id===data.role);
+  account=teamAccount(data.role,data.project);
   if(account.role==='Vendor')loadBundle();
   $('#loginPage').hidden=true;$('#workspace').hidden=false;
   await adopt(data,preferred,true);
@@ -82,18 +83,29 @@ function leaveTeam(){
  try{sessionStorage.removeItem(authStorage);}catch{}
  location.replace(location.pathname);
 }
-const invitation=r=>location.origin+'/#join='+(shared.links?.[r]||shared.key)+'~'+zone.code;
+function invitation(r){
+ const token=r===account.id?shared.key:shared.links?.[r];
+ if(!token)return '';
+ const destination=r.startsWith('vendor')&&!zone.jobs.some(j=>j.vendorId===r)?workFor(r)[0]?.site||zone.code:zone.code;
+ return location.origin+'/#join='+token+'~'+destination;
+}
 function inviteTeam(){
  if(!shared?.links)return;
- openSheet('Invite your team',`<p>Save your Project Manager link to return on another device. Send each teammate only their own link. Anyone with a link can act as that role.</p>
- <div class="inviteList">${['admin','vendora','vendorb','vendorc','inspector','finance','citizen'].map(id=>{
- const a=accounts.find(a=>a.id===id);
- return `<div class="inviteRow"><div><b>${a.label}</b><p class="small">${id==='admin'?'Your private access':a.role==='Vendor'?jobs[a.slot].name+' · '+esc(jobs[a.slot].vendor):a.description}</p></div><div class="flex"><a target="_blank" rel="noopener noreferrer" aria-label="Open as ${a.label}" href="${invitation(id)}">Open</a><button data-copy="${id}" aria-label="Copy ${a.label} link">Copy link</button></div></div>`;
+ const ids=['admin',...project.vendors.map(v=>v.id),'inspector','finance','citizen'];
+ openSheet('Invite your team',`<p>Save your Project Manager link. Share each private link only with its intended recipient. Anyone with the link can act in that role.</p>
+ <div class="flex space"><button data-fleet="addVendor">+ Add vendor</button><button class="primary" data-fleet="assign">+ Assign work</button></div>
+ <div class="inviteList">${ids.map(id=>{
+  const a=teamAccount(id),list=workFor(id);
+  const description=id==='admin'?'Your private access':a.role==='Vendor'?'Vendor · '+(list.map(j=>j.site+' · '+j.name).join(' / ')||'No assignments yet'):a.description;
+  if(!invitation(id))return '';
+  return `<div class="inviteRow"><div><b>${esc(a.label)}</b><p class="small">${esc(description)}</p></div><div class="flex"><a target="_blank" rel="noopener noreferrer" aria-label="Open as ${esc(a.label)}" href="${invitation(id)}">Open</a><button data-copy="${id}" aria-label="Copy ${esc(a.label)} link">Copy link</button></div></div>`;
  }).join('')}</div><div id="copyResult" role="status"></div>
- <p>Links open ${scope()} first and cover all project zones. Vendor access follows the activity in each zone. Keep test data fictional.</p>`);
+ <p>Vendors use the same link for all their assignments. They can see project schedules and act only on their own work.</p>`);
+ searchableRows('.inviteRow');
  for(const b of sheet.querySelectorAll('[data-copy]'))b.onclick=async()=>{
   const link=invitation(b.dataset.copy);
-  try{await navigator.clipboard.writeText(link);$('#copyResult').textContent='Private link copied for '+accounts.find(a=>a.id===b.dataset.copy).label+'.';}
+  if(!link)return;
+  try{await navigator.clipboard.writeText(link);$('#copyResult').textContent='Private link copied for '+teamAccount(b.dataset.copy).label+'.';}
   catch{$('#copyResult').innerHTML='<label>Copy this private link<input readonly></label>';const field=$('#copyResult input');field.value=link;field.select();}
  };
 }
@@ -103,11 +115,11 @@ function sharedQR(){
 }
 async function hydrateTeam(p){
  for(const z of p.zones)for(const j of z.jobs){
-  const prev=shared.version&&project?.zones.find(o=>o.code===z.code)?.jobs[j.i];
+  const prev=shared.version&&project?.zones.find(o=>o.code===z.code)?.jobs.find(o=>o.uid===j.uid&&o.vendorId===j.vendorId);
   j.draft=prev&&prev.state===j.state&&prev.history.length===j.history.length?prev.draft:draft();
   for(const r of j.history)if(r.images){
    r.images=await Promise.all(r.images.map(async (id,k)=>{
-    if(id==='illustration')return roadScene(j.i+k*.5,r.rev>1);
+    if(id==='illustration')return roadScene((r.scene??j.i%3)+k*.5,r.rev>1);
     if(!cacheImages.has(id))cacheImages.set(id,(await requestTeam({op:'photo',image:id})).content);
     return cacheImages.get(id);
    }));
@@ -119,19 +131,26 @@ async function adopt(data,preferred,first=false,passive=false){
  await hydrateTeam(data.project);
  if(data.version<=shared.version||passive&&(writing||(sheet.open&&!$('.inviteList'))||jobs[current]?.draft.busy))return;
  const remember=passive?[...document.querySelectorAll('#view input[id],#view textarea[id],#view select[id]')].map(el=>({id:el.id,value:el.value,checked:el.checked,focus:document.activeElement===el})): [];
+ const chosen=jobs?.[current]?.uid,oldJob=jobs?.[review]?.uid;
  const oldReview=review,oldRev=jobs?.[review]?.history.length;
  const p=data.project,z=p.zones.find(o=>o.code===(first?preferred:preferred||zone.code))||p.zones[0];
+ if(data.links)shared.links=data.links;
+ account=teamAccount(data.role,p);
  projects=[p];selectZone(p,z);
+ if(role==='Vendor'){
+  const selected=jobs.find(j=>j.uid===chosen&&j.vendorId===account.id);
+  if(selected)current=selected.i;
+ }
  if(role==='Inspector'){
   const pending=jobs.find(j=>j.state==='In review');
-  review=first?pending?.i??0:oldReview;
+  review=jobs.find(j=>j.uid===oldJob)?.i??pending?.i??0;
   if(passive&&pending&&jobs[review].state!=='In review'&&!remember.some(o=>o.focus))review=pending.i;
  }
  shared.version=data.version;
  render();syncLabel(true);
  for(const o of remember){
   const el=document.getElementById(o.id);
-  if(!el||el.id==='target'&&![...el.options].some(opt=>opt.value===o.value))continue;
+  if(!el||el.id==='myWork'||el.id==='target'&&![...el.options].some(opt=>opt.value===o.value))continue;
   if(role==='Inspector'&&!o.id.startsWith('finding')&&(review!==oldReview||oldRev!==jobs[review]?.history.length))continue;
   el.value=o.value;if(el.type==='checkbox')el.checked=o.checked;
   if(o.focus)el.focus({preventScroll:true});
@@ -165,7 +184,7 @@ async function pollProject(){
   }
   if(!data.unchanged&&!writing)await adopt(data,null,false,true);
   syncLabel(true);
- }catch(e){syncLabel(false);if(e.status===401)notice(e.message,true);}
+ }catch(e){syncLabel(false);if(e.status===401){try{sessionStorage.removeItem(authStorage);}catch{}location.replace(location.pathname);}}
  finally{syncing=false;}
 }
 async function sendTeam(op,extra={}){
@@ -175,8 +194,9 @@ async function sendTeam(op,extra={}){
  try{
   if(op==='submit')body.evidence=await shareEvidence(jobs[current].draft);
   const data=await requestTeam(body);
-  if(op==='plan'||op==='dates'||op==='progress')sheet.close();
+  if(['plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
   await adopt(data,body.plan?.code);
+  if(['vendorAdd','vendorRename','vendorRemove'].includes(op))roster();
  }catch(e){
   if(e.status===409){sheet.close();writing=false;await pollProject();}
   if(!e.status&&!e.local)syncLabel(false);
@@ -230,8 +250,9 @@ function sharedFrame(){
   if(['switchUser','crew','new','import',...roles].includes(el.dataset.act))el.remove();
  }
  if(role==='Citizen')$('#view details')?.remove();
- $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${account.label}</strong><span id="sync"></span></div><div class="flex">${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
+ $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${esc(account.label)}</strong><span id="sync"></span></div><div class="flex">${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
  if($('#invite'))$('#invite').onclick=inviteTeam;
+ if(sheet.open&&$('.inviteList')){sheet.close();inviteTeam();}
  syncLabel(shared.connected);showWeek();showMap();
 }
 function buildMap(node,center,zoom){
@@ -258,7 +279,7 @@ function showMap(){
  }
  const {map,layer}=liveMap;layer.clearLayers();
  project.zones.forEach((z,i)=>{
-  const focus=z===zone,pos=[z.lat,z.lon],state=z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.some(onSite)?'Occupied':z.jobs[0].state==='Unscheduled'?'Unscheduled':'Scheduled';
+  const focus=z===zone,pos=[z.lat,z.lon],state=!z.jobs.length?'No work':z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.some(onSite)?'Occupied':z.jobs[0].state==='Unscheduled'?'Unscheduled':'Scheduled';
   const color=state==='Verified'?'#047354':state==='Occupied'?'#a64608':focus?'#155ee7':'#43566e';
   const choose=()=>{if(!focus&&!writing){selectZone(project,z);changeRole(role);}};
   L.circle(pos,{radius:z.radius,color,weight:focus?3:2,fillOpacity:.16}).addTo(layer).on('click',choose);
@@ -268,7 +289,7 @@ function showMap(){
  if(liveMap.signature!==signature)$('#fit').click();
  else if(zone.code!==liveMap.code)map.panTo(center);
  liveMap.signature=signature;liveMap.code=zone.code;
- $('#zoneList').innerHTML=project.zones.map((z,i)=>button('zone',esc(z.code)+' · '+(z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.find(onSite)?.state||z.jobs[0].state),'','',ref(i)+' aria-pressed="'+(z===zone)+'"')).join('');
+ $('#zoneList').innerHTML=project.zones.map((z,i)=>button('zone',esc(z.code)+' · '+(!z.jobs.length?'No work':z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.find(onSite)?.state||z.jobs[0].state),'','',ref(i)+' aria-pressed="'+(z===zone)+'"')).join('');
 }
 function mapEditor(z,mode){
  if(!shared)return;

@@ -49,7 +49,7 @@ function actuals(j){
 function progressForm(){
  const j=jobs[current];
  if(role!=='Vendor'||!active(j))return;
- openSheet('Log field progress',`<form id="progressForm"><p>${esc(j.vendor)} · ${scope()} · ${j.name}</p>
+ openSheet('Log field progress',`<form id="progressForm"><p>${esc(j.vendor)} · ${scope()} · ${esc(j.name)}</p>
  <label>Work completed (%)<input type="number" id="pct" min="0" max="100" step="1" required value="${j.updates?.at(-1)?.percent??''}"></label>
  <label>Site update<textarea id="workNote" required maxlength="400" placeholder="Record quantities completed, blockers and the next task."></textarea></label>
  <label><input type="checkbox" id="delay"> Report a delay to the Project Manager</label>
@@ -67,6 +67,12 @@ function showWeek(){
  const box=$('#weekly');
  if(!shared||!account||role==='Citizen'||role==='Finance'){box.hidden=true;return;}
  box.hidden=false;
+ const tools=role==='Planner'?managerTools():'';
+ if(!jobs.length){
+  box.innerHTML=`<section class="panel shiftPanel"><div class="flex between"><h2>Work schedule · ${scope()}</h2>${tools}</div>
+   <p class="space">${role==='Planner'?'Add a contractor or assign the first activity. Each vendor can handle multiple assignments.':'The project manager has not added work in this zone yet.'}</p></section>`;
+  return;
+ }
  const today=todayIST(),anchor=jobs.find(j=>j.state!=='Verified'&&j.startDate)?.startDate||jobs[0].startDate||today;
  const key=project.id+':'+zone.code;
  if(key!==weekKey){weekKey=key;viewWeek=null;}
@@ -85,21 +91,21 @@ function showWeek(){
     ${on?`<span class="workBar ${day===j.startDate||!i?'capL':''} ${day===j.endDate||i===days.length-1?'capR':''}"></span>`:''}</div>`;
   }).join('');
   const tint=['Missed start','Overdue','Delayed','Rework'].includes(state)?'amber':state==='Verified'?'green':j.state==='Unscheduled'?'gray':j.state==='In review'?'violet':'bluebar';
-  return `<div class="weekRow ${tint} ${own?'mine':''}"><div class="who"><b>${esc(j.vendor)}</b><span>${j.name}</span></div>${shift}<div class="weekState">${badge(state,style(state))}<small>${esc(extra.slice(3))}</small></div></div>`;
+  return `<div class="weekRow ${tint} ${own?'mine':''}"><div class="who">${role==='Planner'&&canMove(j)?`<button class="text rowEdit" title="Edit assignment" data-fleet="assign" data-i="${j.i}">${esc(j.vendor)}</button>`:`<b>${esc(j.vendor)}</b>`}<span>${esc(j.name)}</span></div>${shift}<div class="weekState">${badge(state,style(state))}<small>${esc(extra.slice(3))}</small></div></div>`;
  }).join('');
  const warn=jobs.find(j=>['Missed start','Overdue','Delayed','Dates needed'].includes(workState(j)));
  const next=jobs.find(onSite)||jobs.find(j=>j.state==='Scheduled')||jobs[0];
- const issue=role==='Vendor'?jobs[current]:warn||next;
+ const issue=role==='Vendor'&&current>=0?jobs[current]:warn||next;
  const message=(issue.state==='Scheduled'&&issue.phase!=='Expired'&&prerequisite(issue))||gateMessage(issue)||((issue.updates?.at(-1)?.delay&&active(issue))?'Delay reported. Review the crew update.':'')||
- (issue.state==='In review'?'Evidence is awaiting inspection.':issue.state==='Verified'?(jobs.every(j=>j.state==='Verified')?'All three milestones verified.':'Inspection passed.'):issue.state==='Unscheduled'?'Draft schedule. Review the shifts before assigning work.':active(issue)?'Work is in progress. The zone is reserved.':prerequisite(issue)||'The crew can request a start.');
+ (issue.state==='In review'?'Evidence is awaiting inspection.':issue.state==='Verified'?(jobs.every(j=>j.state==='Verified')?'All milestones verified.':'Inspection passed.'):issue.state==='Unscheduled'?'Draft schedule. Review the shifts before assigning work.':active(issue)?'Work is in progress. The zone is reserved.':prerequisite(issue)||'The crew can request a start.');
  const upcoming=jobs.filter(canMove).length>0;
  const nav=`<div class="weekNav"><button type="button" aria-label="Previous seven days" id="backWeek">‹</button><button type="button" id="todayWeek">Today</button><button type="button" aria-label="Next seven days" id="nextWeek">›</button></div>`;
  box.innerHTML=`<section class="panel shiftPanel">
  <div class="flex between"><div><h2>Work schedule <span>· ${esc(zone.code)}</span></h2><p>${fieldMode()?'Field schedule':'Team rehearsal'} · ${prettyDate(today)} · ${time} IST</p></div>
  <div class="flex"><strong class="weekRange">${short(first)} – ${short(days.at(-1))}</strong>${nav}
  ${role==='Planner'&&upcoming?button('dates','Edit schedule','','clock'):''}
- ${role==='Planner'&&!assigned()?button('schedule','Schedule all three vendors','primary','Planner'):''}</div></div>
- <div class="weekScroll"><div class="weekTable" style="--cols:${days.length}">
+ ${role==='Planner'&&!assigned()?button('schedule','Schedule work','primary','Planner'):''}</div></div>
+ ${tools}<div class="weekScroll"><div class="weekTable" style="--cols:${days.length}">
  <div class="weekRow weekHeader"><strong>Contractor</strong>${days.map(d=>`<div class="${d===today?'wToday':''}"><small>${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(d).getUTCDay()]}</small>${short(d)}</div>`).join('')}<strong>Status</strong></div>
  ${timeline}</div></div>
  <div class="weekHint ${warn===issue?'attention':''}"><b>${esc(issue.vendor)}</b> · ${esc(message)}</div>
