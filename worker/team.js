@@ -602,7 +602,8 @@ export async function teamApi(request,db){
  try{
   check(request.method==='POST'&&request.headers.get('content-type')?.startsWith('application/json'),'Use JSON POST.',405);
   check(+request.headers.get('content-length')<1024000,'Upload is too large.',413);
-  const b=await request.json();
+  let b=await request.json();
+  const demo=b.op==='fortDemo';if(demo)b={...fortPlan(),op:'create'};
   if(typeof b.op==='string'&&b.op.startsWith('public'))return await communityApi(db,b);
   if(b.op==='create'){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
@@ -612,6 +613,7 @@ export async function teamApi(request,db){
    if(b.vendors!==undefined){
     check(Array.isArray(b.vendors));addCrew(p,b.vendors);
    }
+   if(demo)fillFort(p);
    check(new TextEncoder().encode(JSON.stringify(p)).length<1700000,'Demo project capacity reached.');
    const keys=await tokens(p,secret),access={};
    for(const r of keyList(p))access[r]=await hash(keys[r]);
@@ -1058,4 +1060,28 @@ function offlinePosition(z,b){
  const g=b.geo;
  check(g&&Math.abs(Date.parse(g.at)-time)<=300000,'Offline reading does not match capture time.');
  return {...locationCheck(z,{...g,at:now()}),at:new Date(g.at).toISOString(),offline:true};
+}
+
+// Rehearsal-only seed. Never grant a start or an inspection decision on a field job.
+function fortPlan(){
+ const day=n=>new Date(Date.parse(istMinute().slice(0,10))+n*DAY).toISOString().slice(0,10);
+ const item=(vendor,name,metric,unit,minimum,spec,amount,start,end,needs=[])=>({vendor,name,metric,unit,minimum,spec,amount,startDate:day(start),endDate:day(end),start:'08:00',end:'17:00',needs,auto:!!needs.length});
+ const jobs=[
+  item('Harbour Roads · Demo','Road resurfacing','Compaction','%',95,'Review asphalt finish and compaction test results',240000,0,2),
+  item('Clear Line · Demo','Road markings','Line width','mm',100,'Inspect alignment, width and visibility',45000,3,3,[0]),
+  item('Fort Civil · Demo','Footpath reinstatement','Completion','%',100,'Check accessible edges and remove barriers after inspection',75000,4,5,[1])
+ ];
+ return {name:'Fort Road Renewal · Demo',pin:'400001',road:'Fort, Mumbai',rehearsal:true,zones:[
+  {code:'A1',name:'Saint George Road',lat:18.93892,lon:72.83721,radius:75,jobs},
+  {code:'A2',name:'Bora Bazaar Street',lat:18.93768,lon:72.83528,radius:60,jobs:[]}
+ ]};
+}
+function fillFort(p){
+ p.referenceDemo=true;
+ const z=p.zones[0],first=z.jobs[0],args={zone:z.code,i:0};
+ apply(p,'admin',{...args,op:'schedule',settings:{department:'Streets · Rehearsal',budget:400000,days:365}},[]);
+ apply(p,first.vendorId,{...args,op:'accept'},[]);
+ apply(p,first.vendorId,{...args,op:'start'},[]);
+ apply(p,first.vendorId,{...args,op:'progress',percent:60,note:'Rehearsal · 60 m of the planned 100 m resurfaced. Compaction check pending. The photo is a training reference from a different site.'},[]);
+ first.updates[0].photo='reference';
 }

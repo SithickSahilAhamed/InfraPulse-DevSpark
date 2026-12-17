@@ -83,13 +83,18 @@ const Vision = (() => {
     const font=Math.max(10,Math.round(canvas.width/30));
     ctx.font='600 '+font+'px Arial';
     ctx.lineWidth=Math.max(2,font/8);
-    for (const o of boxes.slice().reverse()) {
+    const labels=[];
+    for (const o of boxes.slice().sort((a,b)=>b.score-a.score)) {
       const x=o.x*scale,y=o.y*scale;
       ctx.strokeStyle='#2fffe0';
       ctx.strokeRect(x,y,(o.r-o.x)*scale,(o.b-o.y)*scale);
       const label=o.label+' '+Math.round(o.score*100)+'%';
       const width=ctx.measureText(label).width+12;
-      const tx=Math.max(0,Math.min(x,canvas.width-width)),ty=Math.max(font*1.3,y);
+      const tx=Math.max(0,Math.min(x,canvas.width-width)),height=font*1.3;
+      const choices=[Math.max(height,y),o.b*scale+height,y+height,o.b*scale,y-height-3];
+      const ty=choices.find(t=>t>=height&&t<=canvas.height&&!labels.some(l=>tx<l.end+2&&tx+width>l.x-2&&Math.abs(t-l.t)<height+2));
+      if(ty==null)continue;
+      labels.push({x:tx,end:tx+width,t:ty});
       ctx.fillStyle='#063d49'; ctx.fillRect(tx,ty-font*1.3,width,font*1.3);
       ctx.fillStyle='white'; ctx.fillText(label,tx+6,ty-font*.25);
     }

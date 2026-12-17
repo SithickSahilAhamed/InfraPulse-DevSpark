@@ -10,7 +10,7 @@ function teamBoot(){
   $('#teamTab').setAttribute('aria-pressed',String(!solo));$('#soloTab').setAttribute('aria-pressed',String(solo));
   $('#loginProject').textContent=solo?project.name:'One corridor. One shared plan.';
   $('#loginZone').textContent=solo?project.road+' · '+siteLabel():'Coordinate crews, review site photos and sign off each handover.';
-  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice in this tab':'Shared workspace · V25 · Online');
+  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice in this tab':'Shared workspace · V26 · Online');
  };
  $('#soloTab').onclick=()=>toggle(true);$('#teamTab').onclick=()=>toggle(false);
  toggle(location.hash==='#citizen');
@@ -23,6 +23,7 @@ function teamBoot(){
   e.currentTarget.setAttribute('aria-expanded',String(!field.hidden));e.currentTarget.textContent=field.hidden?'Create a custom project':'Hide project setup';
   if(!field.hidden)$('#teamName').focus();
  };
+ $('#openFort').onclick=()=>joinProject('',{op:'fortDemo'});
  $('#runSample').onclick=()=>{
   const zones=example().zones;
   zones.forEach((z,i)=>{Object.assign(z,{lat:18.9384,lon:i?72.834:72.837});for(const j of z.jobs)j.amount=[120000,240000,45000][j.i];});
@@ -76,6 +77,7 @@ async function joinProject(raw,body={op:'read'}){
   account=teamAccount(data.role,data.project);
   if(account.role==='Vendor')loadBundle();
   $('#loginPage').hidden=true;$('#workspace').hidden=false;
+  if(body.op==='fortDemo')deskState.tab='map';
   await adopt(data,preferred,true);
   window.scrollTo(0,0);
   if(body.op==='create'){$('#initialRows').replaceChildren();$('#startPlan').onchange();inviteTeam();}
@@ -295,15 +297,12 @@ function sharedFrame(){
 function buildMap(node,center,zoom){
  const m=L.map(node,{scrollWheelZoom:false,attributionControl:false}).setView(center,zoom);
  L.control.attribution({prefix:false}).addTo(m);
- const layer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'}).addTo(m);
- let ready=false;
- layer.on('tileload',()=>{ready=true;node.nextElementSibling.hidden=true;});
- layer.on('tileerror',()=>{if(!ready)node.nextElementSibling.hidden=false;});
+ InfraStreets.attach(m);
  L.control.scale({imperial:false}).addTo(m);
  return m;
 }
 function showMap(){
- $('#mapPanel').hidden=false;
+ $('#mapPanel').hidden=false;sampleRibbon();
  const center=[zone.lat,zone.lon],signature=JSON.stringify(project.zones.map(z=>[z.code,z.lat,z.lon,z.radius]));
  $('#mapLabel').textContent=siteLabel()+' · '+zone.radius+' m radius · '+(zone.strict?'GPS required':'GPS off');
  $('#mapCoords').textContent=zone.lat.toFixed(5)+', '+zone.lon.toFixed(5);
@@ -312,7 +311,7 @@ function showMap(){
  if(!liveMap){
   const map=buildMap($('#workMap'),center,16);
   liveMap={map,layer:L.layerGroup().addTo(map)};
-  $('#fit').onclick=()=>map.fitBounds(project.zones.reduce((bounds,z)=>bounds.extend(L.latLng(z.lat,z.lon).toBounds(2*z.radius)),L.latLngBounds([])),{padding:[45,45],maxZoom:16});
+  $('#fit').onclick=()=>map.fitBounds(project.zones.reduce((bounds,z)=>bounds.extend(L.latLng(z.lat,z.lon).toBounds(2*z.radius)),L.latLngBounds([])),{padding:[45,45],maxZoom:17,animate:false});
  }
  const {map,layer}=liveMap;layer.clearLayers();
  project.zones.forEach((z,i)=>{
@@ -323,7 +322,7 @@ function showMap(){
   const marker=L.divIcon({className:'sitePin',html:`<span style="background:${color}">${esc(z.code)}</span>`,iconSize:[48,30],iconAnchor:[24,15]});
   L.marker(pos,{icon:marker,title:z.name+' · '+state,zIndexOffset:focus?500:0}).bindTooltip(esc(z.name)+' · '+state).addTo(layer).on('click',choose);
  });
- if(liveMap.signature!==signature)$('#fit').click();
+ if(liveMap.signature!==signature){liveMap.fitOnOpen=true;if($('#workMap').offsetWidth)$('#fit').click();}
  else if(zone.code!==liveMap.code)map.panTo(center);
  liveMap.signature=signature;liveMap.code=zone.code;
  $('#zoneList').innerHTML=project.zones.map((z,i)=>button('zone',esc(z.code)+' · '+(!z.jobs.length?'No work':z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.find(onSite)?.state||z.jobs[0].state),'','',ref(i)+' aria-pressed="'+(z===zone)+'"')).join('');

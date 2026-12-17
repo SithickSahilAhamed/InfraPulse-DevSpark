@@ -135,9 +135,10 @@ function connectPhoto(required){
 async function displayFieldPhoto(id,node){
  try{
   const img=new Image();img.alt='Field evidence';
-  img.src=id==='illustration'?roadScene(.5):(await requestTeam({op:'fieldPhoto',image:id})).content;
+  img.src=id==='reference'?referencePhoto:id==='illustration'?roadScene(.5):(await requestTeam({op:'fieldPhoto',image:id})).content;
   await img.decode();node.replaceChildren(img);
   if(id==='illustration')node.append('Rehearsal illustration');
+  if(id==='reference')node.insertAdjacentHTML('beforeend','<p>Training reference from a different site.</p><button data-desk="photo">Compare original and AI</button>');
  }catch{node.textContent='Could not open this photo. Close and retry.';}
 }
 function dailyHistory(single){

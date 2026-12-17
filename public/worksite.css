@@ -85,3 +85,27 @@ body.projector #workspace.wrap{display:block;max-width:1250px;width:94%}
 }
 @media(min-width:1051px) and (max-height:780px){.team25 #workspace #insightNav{max-height:calc(100vh - 35px);flex-wrap:nowrap;overflow-y:auto}.team25 #insightNav button{flex:none}}
 
+
+#runSample{margin-top:9px}
+#sampleStrip{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:14px 0;border:1px solid #d2e2ef;border-radius:13px;background:#f4f9fc;padding:12px 14px}
+#sampleStrip img{width:86px;height:59px;object-fit:cover;border-radius:8px}
+#sampleStrip>div{flex:1;min-width:190px}
+#sampleStrip p,.sourceLine{font-size:14px;color:#49637c}
+.ipAtlas{max-width:none!important;max-height:none!important}
+.photoPage>p{margin:14px 0}.photoPage .flex>div:first-child{flex:1;min-width:min(100%,275px)}
+.photoPage .flex p{font-size:15px;color:#49627a;margin:4px 0}
+.reviewImages{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.reviewImages figure{border-radius:14px;margin:0;background:#122e49;overflow:hidden;color:white;border:1px solid #122e49}
+.reviewImages figure:last-child{background:#0c605e;border-color:#0c605e}
+.reviewImages figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;padding:10px 14px;font-size:15px}
+.reviewImages figcaption span{font-size:13px;color:#d3e8ea}
+.reviewImages figure>div{background:#102237;display:grid;place-items:center;min-height:140px}
+.reviewImages img,.reviewImages canvas{width:100%;max-height:59vh;object-fit:contain;display:block}
+.photoModes{display:flex;gap:5px;margin:9px 0}.photoModes button{flex:1;padding:7px;min-height:35px}
+.photoModes [aria-pressed=true]{background:#183e5e;color:white;border-color:#183e5e}
+.objectsFound{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.objectsFound span{padding:6px 12px;border-radius:8px;background:#e5f4f2;color:#0c5d55;text-transform:capitalize}
+#photostatus{color:#21566e;font-size:14px}.sourceLine{margin:12px 0 22px;overflow-wrap:anywhere}
+#workMap,.leaflet-container{font-family:Inter,Arial,sans-serif}
+@media(max-width:740px){.reviewImages{grid-template-columns:1fr}.photoModes{flex-wrap:wrap}#sampleStrip img{width:64px;height:48px}#sampleStrip button{flex:1}#workMap .ipMapStatus{max-width:136px}}
+

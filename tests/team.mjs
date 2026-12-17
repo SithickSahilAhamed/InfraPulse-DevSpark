@@ -601,3 +601,37 @@ await send(added.vendorId,'accept',{i:3});
  assert.match(ctx.surfaceName('Road',features[0]),/crack/);
  console.log('PASS CPM float and crew collisions, uniform image abstention and synthetic linear contrast regions.');
 }
+
+{
+ const fort=await send('','fortDemo');keys=fort.links;
+ const a=fort.project.zones[0];assert.equal(a.jobs.length,3);assert.ok(a.qr);
+ assert.equal(a.jobs[0].state,'Active');assert.equal(a.jobs[0].updates[0].percent,60);
+ assert.equal(a.jobs[0].updates[0].photo,'reference');
+ const board=(await send('','publicView',{id:fort.project.id,key:fort.project.board.key}));
+ assert.equal(board.zones[0].jobs[0].percent,60);assert.equal(board.zones[0].jobs[0].photos,false);
+ assert.equal((await send('inspector','read',{version:0})).project.zones[0].jobs[0].history.length,0);
+ console.log('PASS Fort sample, daily progress, role visibility and separation from inspection evidence.');
+}
+{
+ const vm=await import('node:vm');
+ for(const local of [true,false]){
+  const n=256*2**16,x=(180+(local?72.83721:80.2))*n/360,y=n/2*(1-Math.asinh(Math.tan(18.93892*Math.PI/180))/Math.PI);
+  let badge,lines=0,labels=0;
+  const ctx=new Proxy({measureText:()=>({width:55}),lineTo(){lines++},fillText(){labels++}},{get:(o,k)=>o[k]||(()=>{})});
+  const map={setMaxZoom(){},setMinZoom(){},getPane(){},on(){},getSize:()=>({x:820,y:350}),attributionControl:{addAttribution(){}},
+   getZoom:()=>16,getPixelBounds:()=>({min:{x:x-410,y:y-175},max:{x:x+410,y:y+175}}),
+   containerPointToLayerPoint(){},containerPointToLatLng:()=>({wrap:()=>({lat:18.93,lng:80.2})})};
+  const L={DomUtil:{setPosition(){},create:()=>({style:{},setAttribute(){},getContext:()=>ctx})},control:()=>({addTo(){badge=this.onAdd()},getContainer(){return badge}})};
+  let remote=0;
+  const sandbox=vm.createContext({devicePixelRatio:1,TextDecoder,L,map,AbortSignal,window:{},fetch:async path=>{
+   if(path.startsWith('/assets/fort/'))return new Response(fs.readFileSync('public'+path));
+   remote++;return new Response('Access blocked',{status:403});
+  }});
+  for(const f of ['assets/vt','streets'])vm.runInContext(fs.readFileSync('public/'+f+'.js','utf8'),sandbox);
+  vm.runInContext('InfraStreets.attach(map)',sandbox);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(badge.textContent,local?'Mumbai · Local streets':'GPS grid · Streets unavailable');
+  assert.ok(labels>0);assert.ok(local?(lines>0&&remote===0):(lines===0&&remote===1));
+ }
+ console.log('PASS Local streets, map labels, no external dependency in Fort and grid on HTTP 403.');
+}

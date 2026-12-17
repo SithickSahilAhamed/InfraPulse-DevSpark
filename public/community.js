@@ -65,9 +65,9 @@ function render(){
  $('place').innerHTML=`<h3>${zone.code} · ${esc(zone.name)}</h3><p>${zone.lat.toFixed(5)}, ${zone.lon.toFixed(5)} · ${zone.radius} m</p><small>${t('The circle marks the work area. Stay outside barriers and take photos only from a safe public location.','வட்டம் பணிப் பகுதியைக் குறிக்கிறது. தடுப்புகளைத் தாண்டாமல் பாதுகாப்பான இடத்திலிருந்து படம் எடுக்கவும்.')}</small>`;
  if(!window.L){$('map').hidden=true;return;}
  if(!map){
-  map=L.map('map',{scrollWheelZoom:false,attributionControl:false});
+  map=L.map('map',{scrollWheelZoom:false,attributionControl:false}).setView([zone.lat,zone.lon],16);
   L.control.attribution({prefix:false}).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  InfraStreets.attach(map);
  }
  if(circle)circle.remove();
  circle=L.circle([zone.lat,zone.lon],{radius:zone.radius,color:'#047561',fillOpacity:.19}).addTo(map);

@@ -1,11 +1,11 @@
 'use strict';
 function renderTools(tabs){
  const desk=deskState.tab;
- const glyph={work:'audit',timeline:'Planner',map:'pin',handover:'conflict',payments:'Finance',delivery:'clock',vendors:'Vendor',inspections:'Inspector',kit:'camera',command:'C',present:'A',community:'Citizen'};
+ const glyph={photo:'camera',work:'audit',timeline:'Planner',map:'pin',handover:'conflict',payments:'Finance',delivery:'clock',vendors:'Vendor',inspections:'Inspector',kit:'camera',command:'C',present:'A',community:'Citizen'};
  const bar=$('#insightNav'),current=bar.querySelector('[aria-pressed=true]')?.dataset.desk;
  const all=Object.entries(tabs);
  if(current!==desk||all.length!==bar.querySelectorAll('button').length){
-  bar.innerHTML='<div class="railTitle">Project tools</div>'+all.map(([key,v])=>`<button aria-pressed="${key===desk}" data-desk="${key}">${icon(glyph[key])}${v}</button>`).join('')+'<small>TEAM DEVSPARK · V25</small>';
+  bar.innerHTML='<div class="railTitle">Project tools</div>'+all.map(([key,v])=>`<button aria-pressed="${key===desk}" data-desk="${key}">${icon(glyph[key])}${v}</button>`).join('')+'<small>TEAM DEVSPARK · V26</small>';
   const on=bar.querySelector('[aria-pressed=true]');
   if(on&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=on.offsetLeft-16;
  }

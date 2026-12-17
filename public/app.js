@@ -406,14 +406,7 @@ function photos(d,editable=false) {
   }).join('');
   return '<div class="pair '+(d.test?'':'triplet')+'">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(shared&&d.results?surfaceView(d)+screenCard(d):'');
 }
-function paintBoxes(d,root=$('#view')) {
-  if(!d?.results) return;
-  root.querySelectorAll('.preview img').forEach((img,i)=>{
-    const canvas=document.createElement('canvas');
-    canvas.setAttribute('role','img');canvas.setAttribute('aria-label',img.alt+' with object detections');
-    img.decode().then(()=>{if(img.isConnected){Vision.draw(canvas,img,d.results[i]);img.replaceWith(canvas);}}).catch(()=>{});
-  });
-}
+function paintBoxes(d,root=$('#view')){attachOverlay(d,root);}
 function historyView(j) {
   return j.history.map(r=>`<div class="row space"><div><b>Revision ${r.rev} · ${r.outcome}</b><p>${r.decision?('Inspector · '+local(r.decision)+' · '+escapeHTML(r.reason)):'Submitted '+local(r.at)}</p></div>${shared?reportButton(j,r):''}${button('revision','View evidence','text','',ref(r.rev-1))}</div>`).join('');
 }

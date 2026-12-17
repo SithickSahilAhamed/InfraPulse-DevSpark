@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>InfraPulse V25 · Team DevSpark</title>
+<title>InfraPulse V26 · Team DevSpark</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="assets/leaflet.css">
 <link rel="stylesheet" href="team.css">
@@ -11,7 +11,7 @@
 </head>
 <body>
 <header><div class="wrap flex between">
-  <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark · V25</span></div>
+  <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark · V26</span></div>
   <div class="flex"><div class="flex" id="saves"><button class="text" id="loadDemo">Get legacy solo demo</button><span id="availability" role="status"></span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Offline solo demo</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Solo demo ZIP</a></div><button data-act="reset" id="reset" hidden>Reset demo</button></div>
 </div></header>
 <main id="loginPage" hidden>
@@ -33,8 +33,8 @@
       </form>
       <p id="joinError" role="alert"></p>
       <div class="divider">or start a project</div>
-      <div class="startCard"><div><b>Roadwork rehearsal</b><p>Three crews, two zones and a guided inspection. No GPS required.</p></div>
-      <button type="button" class="primary" id="runSample">Start team rehearsal</button></div>
+      <div class="startCard"><div><b>Fort Road Renewal · Mumbai</b><p>Explore a mapped project with three vendors, 60% resurfacing progress and a real photo for AI review.</p></div>
+      <button type="button" class="primary" id="openFort">Open filled example</button><button type="button" id="runSample">Start team rehearsal from scratch</button></div>
       <button id="configure25" type="button" aria-expanded="false">Create a custom project</button>
       <form id="createForm" hidden>
        <label>Project name<input id="teamName" value="DevSpark Road Restoration" required maxlength="64"></label>
@@ -86,6 +86,7 @@
   <div id="weekly" hidden></div>
   <section class="panel" id="mapPanel" hidden>
     <div class="flex between"><div><h2>Work zone map</h2><p id="mapLabel"></p></div><div class="flex"><a id="mapCoords" target="_blank" rel="noopener"></a><button id="fit">Show all zones</button><button id="place" data-act="edit">Edit location</button></div></div>
+    <div id="sampleStrip" hidden></div>
     <div id="workMap" aria-label="Interactive project map"></div><p hidden>Street tiles unavailable. Zone circles remain active. Select the coordinates to open the street map.</p>
     <div class="flex tabs" id="zoneList"></div>
   </section>
@@ -101,7 +102,7 @@
 <script src="vision.js"></script>
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <script src="assets/qr.js"></script>
-<script src="assets/leaflet.js"></script>
+<script src="assets/leaflet.js"></script><script src="assets/vt.js"></script><script src="streets.js"></script>
 <!-- scheduling -->
 <script src="calendar.js"></script>
 <script src="team.js"></script>
@@ -112,7 +113,7 @@
 <script src="civic.js"></script>
 <script src="operations.js"></script>
 <script src="survey.js"></script>
-<script src="inspection.js"></script>
+<script src="photocheck.js"></script><script src="inspection.js"></script>
 <script src="outlook.js"></script>
 <script src="fieldkit.js"></script>
 <script src="transfer.js"></script>
