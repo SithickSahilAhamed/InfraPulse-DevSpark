@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InfraPulse · Team DevSpark</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div class="wrap flex between">
+  <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark</span></div>
+  <div class="flex"><div class="flex" id="saves"><span id="availability" role="status">Preparing offline files…</span><a id="offline" hidden download="InfraPulse-Offline.html">Save offline HTML</a><a id="source" hidden download="InfraPulse-Source.zip">Save source ZIP</a></div><button data-act="reset" id="reset">Reset demo</button></div>
+</div></header>
+<main class="wrap">
+  <section id="hero">
+    <img alt="Schematic of the highlighted A1 road segment" id="road">
+    <div class="info">
+      <div class="eyebrow">FIELD OPERATIONS</div>
+      <h1>DevSpark Road Restoration Demo</h1>
+      <div id="location" class="flex"></div>
+      <div class="progress"><div id="meter"></div><strong id="count"></strong></div>
+    </div>
+  </section>
+  <nav aria-label="Demo role"></nav>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <div id="view"></div>
+  <section id="audit" class="panel"></section>
+  <footer>Team DevSpark &nbsp;·&nbsp; Synthetic data &nbsp;·&nbsp; Refreshing clears this session. Export the audit before leaving.</footer>
+</main>
+<dialog aria-labelledby="resetTitle"><h2 id="resetTitle">Reset this demo?</h2><p>This clears the schedule, evidence, reviews, reports and history on this device. Save the audit first if you need it.</p><div class="flex"><button data-act="export">Export CSV</button><button data-act="cancel">Cancel</button><button class="danger" data-act="clear">Reset session</button></div></dialog>
+<script src="assets/ort.wasm.min.js"></script>
+<script src="downloads.js"></script>
+<script src="scene.js"></script>
+<script src="vision.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
