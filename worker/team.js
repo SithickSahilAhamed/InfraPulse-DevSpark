@@ -156,7 +156,7 @@ const occupies=j=>['Active','Rework','In review'].includes(j.state);
 function apply(p,role,b,photos){
  const z=p.zones.find(o=>o.code===b.zone);check(z,'Choose an existing zone.');
  const jobs=z.jobs,j=Number.isInteger(b.i)?jobs[b.i]:null;
- const held=o=>z.reports.filter(r=>r.i===o.i&&!r.closed);
+ const held=o=>z.reports.filter(r=>r.i===o.i&&!r.closed&&(!r.public||r.hold||r.repair));
  const pending=[];for(const o of jobs)pending[o.i]=o.needs.some(k=>jobs[k].state!=='Verified'||pending[k]);
  const needs=o=>pending[o.i];
  const actor=p.vendors.find(v=>v.id===role)?.name||labels[roles.indexOf(role)];
@@ -194,6 +194,7 @@ function apply(p,role,b,photos){
   const published=jobs.some(assigned);
   if(published)n.state='Scheduled';
   if(editing){
+   check(!z.reports.some(r=>r.i===j.i&&!r.closed),'Resolve reports before changing the assignment.');
    n.uid=j.uid;
    if(n.name===j.name&&n.metric===j.metric&&n.unit===j.unit){n.checks=j.checks;n.short=j.short;}
    jobs[j.i]=n;
@@ -207,6 +208,7 @@ function apply(p,role,b,photos){
  case 'unassign':{
   allow('admin');check(j&&['Scheduled','Unscheduled'].includes(j.state),'Started work cannot be removed.');
   check(!jobs.some(o=>o.needs.includes(j.i)),'Edit the tasks that depend on this work before removing it.');
+  check(!z.reports.some(r=>r.i===j.i)&&(!z.qr||jobs.length>1),'Keep reported work and the last activity on a published board.');
   const reason=assigned(j)?str(b.reason,300):'Draft removed';
   jobs.splice(j.i,1);
   for(const [idx,o] of jobs.entries()){o.i=idx;o.needs=o.needs.map(n=>n>j.i?n-1:n);}
@@ -248,10 +250,15 @@ function apply(p,role,b,photos){
   check(jobs.some(o=>['Scheduled','Unscheduled'].includes(o.state)),'All work has started.');
   return (changed?'Vendor dates saved.':'Schedule unchanged.')+(jobs.some(assigned)?'':' Schedule the vendors to activate the work.');
  }
+ case 'publish':
+  allow('admin');check(p.zones.some(zone=>zone.jobs.some(assigned)),'Schedule work first.');
+  publish(p,b.settings);
+  return audit('Public board updated','Site QR settings saved.',null);
  case 'schedule':
   allow('admin');check(jobs.length,'Assign work before scheduling.');check(!jobs.some(assigned),'Zone already scheduled.');
   validateWindows(jobs);dailyHours(p,z);validateRelease(p,jobs,istMinute());
   for(const o of jobs){o.state='Scheduled';audit('Allocated',windowLabel(o)+' · '+z.name,o);}
+  publish(p,b.settings);
   return jobs.length+' assignment'+(jobs.length===1?'':'s')+' scheduled on '+z.code+'.';
  case 'conflict':
   allow('admin');check(jobs.length>=2&&jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'.',jobs[1]);
@@ -280,7 +287,7 @@ function apply(p,role,b,photos){
  }
  case 'submit':{
   vendor();check(['Active','Rework'].includes(j.state),'Start the activity first.');
-  const r=evidence(b,j,z,photos);r.scene=j.i%3;
+  const r=evidence(b,j,z,photos);r.scene=j.i%3;r.sharePublic=b.evidence.sharePublic===true||r.images.every(i=>i==='illustration');
   if(p.daily&&!p.rehearsal)check(!r.illustrated,'Field projects need three site photos. Use a rehearsal project for illustrations.');
   r.late=phase(p,j,istMinute())==='Expired';
   j.history.push(r);j.state='In review';
@@ -292,6 +299,7 @@ function apply(p,role,b,photos){
   if(ok){
    check(b.checks===true,'Confirm both checks.');
    number(b.value,j.minimum,j.unit==='%'?100:1000000);
+   r.approvedPublic=!!r.sharePublic&&b.approvedPublic===true;
    r.value=b.value;r.reason=j.checks.join(' · ')+' · '+j.spec+' · '+b.value+' '+j.unit;
   }else r.reason=str(b.reason,600);
   j.state=ok?'Verified':'Rework';j.correction=ok?'':r.reason;
@@ -306,12 +314,17 @@ function apply(p,role,b,photos){
   z.reports.push({id,n,i:j.i,reason:str(b.reason,600),at:now(),rev:j.history.length});
   return audit('Discrepancy opened',id+' · Settlement on hold pending investigation.');
  }
+ case 'triage':{
+  allow('inspector');const r=z.reports[b.n];check(Number.isInteger(b.n)&&r?.public&&!r.closed&&!r.repair&&!r.hold);
+  r.hold=now();return audit('Investigation opened',r.id+' · '+(jobs[r.i].paid?'Warranty review':'Settlement on hold'),jobs[r.i]);
+ }
  case 'fix':case 'resolve':{
   allow('inspector');const r=z.reports[b.n];check(Number.isInteger(b.n)&&r&&!r.closed&&!r.repair,'This report is no longer open.');
   const o=jobs[r.i];r.finding=str(b.finding,600);
   if(b.op==='fix'){
+   check(!r.public||o.state==='Verified','Request a correction after sign-off. For pending work use the inspection checklist to return evidence.');
    check(o.state!=='In review'&&!jobs.some(a=>a!==o&&occupies(a)),'Another review or active crew occupies this zone. The hold remains.');
-   r.repair=true;o.state='Rework';o.correction=[o.correction,r.finding].filter(Boolean).join(' · ');
+   r.repair=true;r.ordered=now();o.state='Rework';o.correction=[o.correction,r.finding].filter(Boolean).join(' · ');
    return audit('Correction ordered',r.id+' · '+r.finding,o);
   }
   r.closed=now();return audit('Report resolved',r.id+' · '+r.finding,o);
@@ -335,7 +348,12 @@ async function response(p,version,role,message='',secret=null){
  if(role.startsWith('vendor'))p.vendors=p.vendors.filter(v=>v.id===role);
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
  for(const z of p.zones){
-  if(role==='citizen')z.reports=z.reports.map(({id,i,closed,repair,reason})=>({id,i,closed,repair,reason}));
+  for(const r of z.reports)if(r.public){
+   delete r.digest;delete r.nonce;delete r.ticket;
+   if(role!=='inspector'){delete r.photo;delete r.location;}
+   if(role==='finance')delete r.reason;
+  }
+  if(role==='citizen')z.reports=z.reports.filter(r=>!r.public).map(({id,i,closed,repair,reason})=>({id,i,closed,repair,reason}));
   if(role.startsWith('vendor'))z.reports=[];
   for(const j of z.jobs){
    const own=role===j.vendorId;
@@ -359,6 +377,7 @@ export async function teamApi(request,db){
   check(request.method==='POST'&&request.headers.get('content-type')?.startsWith('application/json'),'Use JSON POST.',405);
   check(+request.headers.get('content-length')<1024000,'Upload is too large.',413);
   const b=await request.json();
+  if(typeof b.op==='string'&&b.op.startsWith('public'))return await communityApi(db,b);
   if(b.op==='create'){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
    const id=random(),secret=random(),p={id,...projectFields(b),rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
@@ -417,3 +436,102 @@ export async function teamApi(request,db){
  }
 }
 
+
+// A permanent public address is independent of every role credential.
+function publish(p,s=p.board||{}){
+ const days=number(s.days??365,0,3650);check(Number.isInteger(days));
+ p.board={key:p.board?.key||random(),since:p.board?.since||now(),days,
+  department:s.department?str(s.department,70):'',budget:s.budget==null?null:number(s.budget,0,1e12),
+  contractors:s.contractors===true,payment:s.payment===true};
+ for(const zone of p.zones)if(zone.jobs.some(assigned))zone.qr??=random().slice(0,16);
+}
+const DAY=86400000;
+function lifecycle(list,days){
+ const all=list.flatMap(z=>z.jobs.filter(assigned));
+ const done=all.filter(j=>j.state==='Verified');
+ const progress=Math.round(done.length*100/all.length);
+ if(done.length!==all.length)return {progress,status:all.some(j=>j.state!=='Scheduled')?'In progress':'Scheduled'};
+ const end=Math.max(...done.map(j=>Date.parse(j.history.at(-1).decision)));
+ const until=end+days*DAY;
+ return {progress,status:Date.now()>=until?'Archived':Date.now()-end<DAY?'Completed':'Warranty',until:new Date(until).toISOString()};
+}
+const released=j=>j.state==='Verified'&&j.history.at(-1)?.approvedPublic===true&&j.history.at(-1)?.sharePublic===true;
+function projection(p,zones,updated){
+ const {department,budget,contractors,payment,days}=p.board;
+ return {title:p.name,road:p.road,pin:p.pin,department,budget,days,updated,rehearsal:p.rehearsal,
+  ...lifecycle(zones,days),zones:zones.map(z=>({
+   code:z.code,name:z.name,lat:z.lat,lon:z.lon,radius:z.radius,qr:z.qr,...lifecycle([z],days),
+   jobs:z.jobs.filter(assigned).map(j=>{
+    const u=j.updates?.at(-1),latest=j.history.at(-1),passed=j.state==='Verified';
+    const held=z.reports.some(r=>!r.closed&&r.i===j.i&&(!r.public||r.hold||r.repair));
+    return {uid:j.uid,name:j.name,rev:j.history.length,state:j.state,shift:windowLabel(j),daily:!!p.daily,
+     percent:passed?100:u?.percent,approved:passed?latest.decision:null,photos:released(j),held:!!held&&!j.paid,
+     vendor:contractors?j.vendor:undefined,pay:payment?(j.paid?'Recorded':held?'Held':'Pending'):undefined,
+     delay:passed?'':u?.delay?'Crew delay':phase(p,j,istMinute())==='Expired'?'Past scheduled end':
+       j.needs.some(k=>z.jobs[k].state!=='Verified')?'Waiting for sign-off':''};
+   })
+  }))};
+}
+async function communityApi(db,b){
+ const id=str(b.id,32),row=await db.prepare('SELECT data,version,access,updated_at FROM ip_team WHERE id=?').bind(id).first();
+ const p=row&&normalize(JSON.parse(row.data)),board=p?.board;
+ check(board&&board.key===b.key,'Public board unavailable.',404);
+ const zones=p.zones.filter(z=>z.qr);
+ if(b.op==='publicView')return json(projection(p,zones,row.updated_at));
+ if(b.op==='publicTrack'){
+  const ticket=await hash(str(b.ticket,32));
+  for(const zone of zones){
+   const r=zone.reports.find(r=>r.public&&r.ticket===ticket);
+   if(r)return json({id:r.id,zone:zone.name,name:zone.jobs[r.i].name,at:r.at,hold:r.hold,ordered:r.ordered,closed:r.closed,escalated:!r.closed&&Date.now()-Date.parse(r.at)>=2*DAY});
+  }
+  check(false,'Tracking code not found on this project.',404);
+ }
+ const z=zones.find(z=>z.qr===b.area),j=z?.jobs.find(o=>o.uid===b.uid&&assigned(o));
+ check(j,'Select a published activity.',404);
+ check(j.history.length===b.rev,'A new revision is available. Refresh the activity.',409);
+ if(b.op==='publicPhotos'){
+  check(released(j),'Photos are private.',403);
+  const r=j.history.at(-1);
+  const images=await Promise.all([0,2].map(async i=>{
+   if(r.images[i]==='illustration')return 'illustration';
+   const photo=await db.prepare('SELECT content FROM ip_photo WHERE id=? AND team=?').bind(r.images[i],id).first();
+   check(photo,'Photo unavailable.',404);return photo.content;
+  }));
+  return json({images,scene:r.scene??j.i%3,rev:r.rev});
+ }
+ check(lifecycle([z],board.days).status!=='Archived','Archived zone. Reporting is closed.',403);
+ const sign=(nonce,expires,code)=>hash(JSON.stringify([JSON.parse(row.access).admin,id,z.qr,j.uid,b.rev,nonce,expires,code]));
+ if(b.op==='publicCode'){
+  const nonce=random(),expires=Date.now()+300000,code=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+  return json({nonce,expires,code,signature:await sign(nonce,expires,code)});
+ }
+ check(b.op==='publicReport');
+ const {nonce,expires,code,signature}=b;
+ check(Number.isFinite(expires)&&expires>Date.now()&&signature===await sign(nonce,expires,code),'Invalid or expired demo code.',403);
+ check(!z.reports.some(r=>r.nonce===nonce),'Demo code already used.',409);
+ check(z.reports.filter(r=>r.public).length<100,'Demo report limit reached.',429);
+ const category=str(b.category,30),reason=str(b.reason,600);
+ check(['Safety','Quality','Delay','Damage','Other'].includes(category)&&reason.length>=6,'Add a short description of the issue.');
+ check(b.photo==null||typeof b.photo==='string');
+ const digest=b.photo?await hash(str(b.photo,249999)):null;
+ const clean=t=>t.toLowerCase().replace(/\s+/g,' ');
+ check(!z.reports.some(r=>r.public&&!r.closed&&r.i===j.i&&(clean(r.reason)===clean(reason)||digest&&digest===r.digest)),'An open report already has that description or photo.',409);
+ const n=z.reports.length,ticket=random(),r={public:true,id:z.code+'-'+(101+n),n,i:j.i,rev:b.rev,at:now(),ticket:await hash(ticket),category,reason,nonce,digest};
+ if(digest){
+  check(b.consent===true&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(b.photo),'Use a JPEG preview and consent to sharing with the inspector.');
+  r.photo=random();
+ }
+ if(b.geo){
+  const a=number(b.geo.accuracy,0,1e6),d=metres(z,{lat:number(b.geo.lat,-90,90),lon:number(b.geo.lon,-180,180)});
+  r.location={distance:Math.round(d),accuracy:Math.ceil(a),near:d+a<=z.radius};
+ }
+ z.reports.push(r);
+ p.events.push({stage:'Citizen report',at:r.at,actor:'Public QR',scope:z.code+' · '+j.name,reason:r.id+' · '+category+' · Awaiting inspector review'});
+ const data=JSON.stringify(p);
+ check(new TextEncoder().encode(data).length<1700000,'Project capacity reached.',413);
+ const queries=[db.prepare('UPDATE ip_team SET data=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(data,now(),id,row.version)];
+ if(r.photo)queries.push(db.prepare('INSERT INTO ip_photo (id,team,slot,content) SELECT ?,?,?,? WHERE changes()=1').bind(r.photo,id,-1,b.photo));
+ const [write]=await db.batch(queries);
+ check(write.meta.changes===1,'Project changed. Please submit again.',409);
+ return json({id:r.id,ticket});
+}

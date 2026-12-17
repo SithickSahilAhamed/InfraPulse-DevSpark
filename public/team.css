@@ -136,3 +136,12 @@
 #meter span{min-width:0}
 @media(max-width:580px){.peopleTools{gap:6px}.peopleTools button{font-size:13px;padding:8px 9px}.inviteRow{flex-wrap:wrap}.inviteRow .flex{flex-direction:row}.vendorRow .flex{width:100%}}
 
+
+.siteSign{padding:20px;border:2px solid #142f52;text-align:center;border-radius:14px;overflow-wrap:anywhere;margin-top:16px}
+.siteSign strong{display:block;color:#045a50;margin-bottom:12px}
+.compareGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:1rem 0}
+.compareGrid img{display:block;width:100%;max-height:48vh;object-fit:contain;background:#edf4f9;border-radius:10px;margin-top:6px}
+.diffResult{white-space:pre-line;line-height:1.65}
+.diffResult:empty{display:none}
+@media print{#sheet .noPaper,#sheet:has(.siteSign)>div:first-child{display:none!important}.siteSign{font-size:19pt;padding:32px}.siteSign .qr svg{width:94mm;margin:1cm auto}}
+

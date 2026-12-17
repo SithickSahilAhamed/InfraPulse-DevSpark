@@ -109,10 +109,6 @@ function inviteTeam(){
   catch{$('#copyResult').innerHTML='<label>Copy this private link<input readonly></label>';const field=$('#copyResult input');field.value=link;field.select();}
  };
 }
-function sharedQR(){
- const url=invitation('citizen'),qr=qrcode(0,'L');qr.addData(url);qr.make();
- openSheet('Citizen access · '+scope(),`<div class="qr">${qr.createSvgTag(4,16)}</div><p>Scan to access live progress and submit reports for this project. Anyone with this QR code gets Citizen access across its zones.</p><div class="flex space"><a href="${url}" target="_blank" rel="noopener noreferrer">Open citizen view</a>${button('print','Print QR')}</div>`);
-}
 async function hydrateTeam(p){
  for(const z of p.zones)for(const j of z.jobs){
   const prev=shared.version&&project?.zones.find(o=>o.code===z.code)?.jobs.find(o=>o.uid===j.uid&&o.vendorId===j.vendorId);
@@ -180,7 +176,7 @@ async function pollProject(){
      if(focused)el.focus({preventScroll:true});
     }
    }
-   else showWeek();
+   else {showWeek();civicQueue();}
   }
   if(!data.unchanged&&!writing)await adopt(data,null,false,true);
   syncLabel(true);
@@ -194,8 +190,9 @@ async function sendTeam(op,extra={}){
  try{
   if(op==='submit')body.evidence=await shareEvidence(jobs[current].draft);
   const data=await requestTeam(body);
-  if(['plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
+  if(['schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
   await adopt(data,body.plan?.code);
+  if(['schedule','publish'].includes(op))sharedQR();
   if(['vendorAdd','vendorRename','vendorRemove'].includes(op))roster();
  }catch(e){
   if(e.status===409){sheet.close();writing=false;await pollProject();}
@@ -224,7 +221,7 @@ async function shareEvidence(d){
   for(const o of results[k]){o.x*=c.width/im.width;o.r*=c.width/im.width;o.y*=c.height/im.height;o.b*=c.height/im.height;}
   images.push(preview);
  }
- return {consent,images,results,times:d.times,quality:d.quality,geo:d.geo};
+ return {consent,sharePublic:$('#publicConsent')?.checked===true,images,results,times:d.times,quality:d.quality,geo:d.geo};
 }
 
 
@@ -235,7 +232,7 @@ function sharedAction(action,i){
  switch(action){
  case 'progress':progressForm();break;
  case 'qr':sharedQR();break;
- case 'schedule':if(jobs.some(j=>!j.startDate))showDates();else sendTeam(action);break;
+ case 'schedule':if(jobs.some(j=>!j.startDate))showDates();else boardSettings(true);break;
  case 'conflict':sendTeam(action);break;
  case 'start':sendTeam(action,{i:current});break;
  case 'settle':sendTeam(action,{i});break;
@@ -253,7 +250,7 @@ function sharedFrame(){
  $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${esc(account.label)}</strong><span id="sync"></span></div><div class="flex">${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
  if($('#invite'))$('#invite').onclick=inviteTeam;
  if(sheet.open&&$('.inviteList')){sheet.close();inviteTeam();}
- syncLabel(shared.connected);showWeek();showMap();
+ syncLabel(shared.connected);showWeek();showMap();civicQueue();
 }
 function buildMap(node,center,zoom){
  const m=L.map(node,{scrollWheelZoom:false,attributionControl:false}).setView(center,zoom);

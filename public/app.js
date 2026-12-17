@@ -208,7 +208,7 @@ function pending(j){
  }
  return unresolved;
 }
-const openReports=j=>reports.filter(r=>r.i===j.i&&!r.closed);
+const openReports=j=>reports.filter(r=>r.i===j.i&&!r.closed&&(!r.public||r.hold||r.repair));
 
 const onSite=j=>active(j)||j.state==='In review';
 function prerequisite(j){
@@ -383,7 +383,7 @@ function vendorView(){
   if(!dailyMode())html+='<div class="flex space">'+button('pair',state==='Rework'?'Use corrected evidence':'Use illustrated evidence','','camera',d.busy?'disabled':'')+button('test','Model test only','','info',d.busy?'disabled':'')+'</div>';
   if(d.test)html+='<div class="note warn">Model test only · These photos cannot be submitted. Choose illustrated evidence to return.</div>';
   html+=photos(d,!d.test);
-  if(shared&&!d.test&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label>';
+  if(shared&&!d.test&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label><label><input type="checkbox" id="publicConsent">Allow public before and after photos if the inspector approves. Avoid faces, identifiers and private details.</label>';
   if(!d.test)html+=zone.strict?'<div class="flex space">'+button('locate','Check device location','','pin')+'<span>'+esc(d.geo?.msg||'Required within five minutes of submission.')+'</span></div>':'<p class="small">GPS check disabled for this zone</p>';
   html+='<div class="flex space">'+button('run',d.busy?'Analyzing…':d.error?'Retry analysis':'Run YOLOv8','primary','',d.busy||!d.images.every(Boolean)?'disabled':'')+
    button('submit','Submit evidence','','check',!d.results||d.busy||d.test?'disabled':'')+
@@ -525,9 +525,9 @@ function inspectorView(){
  const j=jobs[review],r=j.history.at(-1);
  let html=title('Inspector review','Confirm physical measurements independently of the AI.',tabs('review',review));
  html+=reports.filter(r=>!r.closed).map(r=>`<section class="panel"><h3>Investigate ${r.id} · ${esc(jobs[r.i].name)}</h3>
-  <p>${esc(r.reason)}</p>${r.repair?'<div class="note warn">Correction ordered · '+esc(r.finding)+'. Hold remains until a new revision passes inspection.</div>'+button('crew','Open contractor','text','',ref(r.i)):
+  ${r.public?civicReport(r):""}<p>${esc(r.reason)}</p>${r.repair?'<div class="note warn">Correction ordered · '+esc(r.finding)+'. Hold remains until a new revision passes inspection.</div>'+button('crew','Open contractor','text','',ref(r.i)):
   `<label>Investigation finding<textarea id="finding${r.n}" required maxlength="600"></textarea></label>
-  <div class="flex">${button('fix','Confirm defect & request correction','danger','',ref(r.n))}${button('resolve','Resolve without rework','','',ref(r.n))}</div>`}</section>`).join('');
+  <div class="flex">${r.public&&jobs[r.i].state!=='Verified'?'':button('fix','Confirm defect & request correction','danger','',ref(r.n))}${button('resolve','Resolve without rework','','',ref(r.n))}</div>`}</section>`).join('');
  html+='<section class="panel">'+title(esc(j.vendor)+' · '+esc(j.name),scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(status(j),style(status(j))));
  html+=actuals(j);
  if(!r)return html+'<p>No submission yet. The contractor must start and submit evidence.</p></section>';
@@ -536,6 +536,7 @@ function inspectorView(){
   html+='<h3 class="space">Inspector checklist</h3><p>'+esc(j.spec)+'</p>'+
    '<div class="note blue"><b>Contract minimum · '+measurement(j)+'</b><label>Recorded measurement ('+esc(j.unit||metrics[j.i][1])+')<input type="number" min="0" step="any" id="measured" placeholder="Enter site record"></label><span class="small">Enter the site record. YOLOv8 cannot measure this.</span></div>'+
    j.checks.map((check,i)=>'<label><input type="checkbox" id="check'+i+'">'+esc(check)+'</label>').join('')+
+   (shared&&r.sharePublic?'<label><input type="checkbox" id="releasePublic">Publish before and after on the public QR page. I checked both for sensitive details.</label>':'')+
    '<label>Reason for rework<textarea maxlength="600" id="reason" placeholder="Required when returning work"></textarea></label><div class="flex">'+button('return','Return for rework','danger')+button('verify','Verify milestone','primary','check')+'</div>';
  }else if(j.state==='Verified')html+='<div class="flex">'+nextAction()+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
  else html+=button('crew','Back to '+esc(j.vendor),'primary space','','data-id="'+review+'"');
@@ -548,7 +549,7 @@ function decide(verify){
  if(!verify&&!reason)return refuse('Return refused',j,'Enter the reason for rework.');
  if(verify&&!j.checks.every((_,i)=>$('#check'+i).checked))return refuse('Verification refused',j,'Confirm both inspector checks for revision '+r.rev+'.');
  if(verify&&(!Number.isFinite(value)||value<j.minimum||(j.unit||metrics[j.i][1])==='%'&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
- if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,checks:verify});
+ if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,approvedPublic:$('#releasePublic')?.checked===true,checks:verify});
  r.reason=verify?j.checks.join(' · ')+' · '+j.spec+' · '+metrics[j.i][0]+' '+value+' '+metrics[j.i][1]:reason;
  r.outcome=verify?'Verified':'Returned for rework';r.decision=stamp();r.by=actor();r.value=value;
  j.state=verify?'Verified':'Rework';j.correction=verify?'':reason;
@@ -562,7 +563,9 @@ function decide(verify){
 function citizenView(){
  const choices=jobs.filter(j=>shared?j.reportable:j.state==='Verified'&&!j.paid);
  let html=title('Community progress',esc(project.road)+' · '+scope(),button('qr','Site QR code','','pin'))+cards(true);
- html+='<section class="panel"><h2>Report a discrepancy</h2>';
+ if(shared&&zone.qr)html+=`<section class="panel"><h2>Citizen photo reports</h2><p>Compare your photo with approved vendor evidence, report issues and track a private receipt.</p><a href="/p/${project.id}/${project.board.key}/${zone.qr}" target="_blank" rel="noopener noreferrer">Open public page ↗</a></section>`;
+ html+='<section class="panel"><h2>'+(shared?'Team discrepancy report':'Report a discrepancy')+'</h2>';
+ if(shared)html+='<p>For invited reviewers. Filing this report immediately holds simulated settlement.</p>';
  if(choices.length)html+='<label>Verified milestone &nbsp;<select id="target">'+choices.map(j=>'<option value="'+j.i+'">'+esc(j.name)+'</option>').join('')+'</select></label>'+
   '<label>What did you observe on '+zone.code+'?<textarea maxlength="600" id="report" placeholder="Describe the location and issue" required></textarea></label>'+button('report','File report','primary')+
   '<details><summary>Import a report from a QR visitor</summary><label>Paste the visitor’s report code<textarea id="remote" maxlength="4000"></textarea></label>'+button('import','Import report')+'</details>';
@@ -694,7 +697,7 @@ function render(){
  $('#toolbar').innerHTML=`<div class="flex tabs">${projects.length>1?'<select aria-label="Project" id="projectSelect">'+projects.map((p,i)=>'<option value="'+i+'" '+(p===project?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>':''}
  ${project.zones.map((z,i)=>button('zone',esc(z.code+' · '+z.name),'','pin',ref(i)+' aria-pressed="'+(zone===z)+'"')).join('')}
  ${role==='Planner'?button('add','+ Zone','text'):''}</div>
- <div class="flex">${role==='Planner'?button('qr','Site QR')+button('new','New project','','Planner'):''}</div>`;
+ <div class="flex">${role==='Planner'?button('qr',shared&&!project.board&&project.zones.some(z=>z.jobs.some(j=>j.state!=='Unscheduled'))?'Publish site QR':'Site QR')+button('new','New project','','Planner'):''}</div>`;
  $('nav').innerHTML=accountBar();
  const empty=shared&&role!=='Planner'&&(!jobs.length||role==='Vendor'&&current<0);
  const intro=shared&&role==='Vendor'?vendorSelector():'';
