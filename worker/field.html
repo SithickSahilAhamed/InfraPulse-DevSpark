@@ -38,6 +38,11 @@
        <label>PIN code<input id="teamPin" value="400001" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label></div>
        <label for="startPlan">Starting plan</label>
        <select id="startPlan"><option value="blank">Blank plan · Add your own vendors</option><option value="sample">Roadwork example · Editable assignments</option></select>
+       <section id="setupVendors" class="crewSetup">
+        <div class="flex between"><b id="initialCount">Project vendors</b><button type="button" id="initialAdd">+ Add vendor</button></div>
+        <p id="initialHint" class="small">Add the companies you need now or invite them later.</p>
+        <div id="initialRows"></div>
+       </section>
        <label for="runMode">Project mode</label>
        <select id="runMode"><option value="field">Field schedule · IST</option><option value="rehearsal">Team rehearsal</option></select>
        <p id="modeHelp" class="small" aria-live="polite">Crews start during their scheduled shift. Site photos are required. The mode stays fixed for this project.</p>

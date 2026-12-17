@@ -17,6 +17,7 @@ function teamBoot(){
  $('#joinForm').onsubmit=e=>{e.preventDefault();joinProject($('#joinKey').value);};
  const fieldHelp=$('#modeHelp').textContent;
  $('#runMode').onchange=()=>{$('#modeHelp').textContent=$('#runMode').value==='field'?fieldHelp:'Practice the full sequence now with illustrated evidence. Inspection and handover rules still apply.';};
+ setupVendorRows();
  $('#createForm').onsubmit=e=>{
   e.preventDefault();
   const zones=example().zones;
@@ -24,7 +25,9 @@ function teamBoot(){
   const rehearsal=$('#runMode').value==='rehearsal';
   if($('#startPlan').value==='blank')for(const z of zones)z.jobs=[];
   else if(!rehearsal)for(const z of zones)fieldDefaults(z);
-  joinProject('',{op:'create',rehearsal,name:$('#teamName').value,road:$('#teamRoad').value,pin:$('#teamPin').value,zones});
+  const vendors=readVendorRows($('#initialRows'),$('#startPlan').value==='sample'?['Vendor A','Vendor B','Vendor C']:[]);
+  if(!vendors)return;
+  joinProject('',{op:'create',vendors,rehearsal,name:$('#teamName').value,road:$('#teamRoad').value,pin:$('#teamPin').value,zones});
  };
  let saved='';
  try{saved=sessionStorage.getItem(authStorage)||'';}catch{}
@@ -64,7 +67,7 @@ async function joinProject(raw,body={op:'read'}){
   $('#loginPage').hidden=true;$('#workspace').hidden=false;
   await adopt(data,preferred,true);
   window.scrollTo(0,0);
-  if(body.op==='create')inviteTeam();
+  if(body.op==='create'){$('#initialRows').replaceChildren();$('#startPlan').onchange();inviteTeam();}
  }catch(e){
   if(e.status===401)try{sessionStorage.removeItem(authStorage);}catch{}
   if(shared){syncLabel(false);notice(friendlyError(e),true);}
@@ -96,9 +99,9 @@ function inviteTeam(){
  <div class="flex space"><button data-fleet="addVendor">+ Add vendor</button><button class="primary" data-fleet="assign">+ Assign work</button></div>
  <div class="inviteList">${ids.map(id=>{
   const a=teamAccount(id),list=workFor(id);
-  const description=id==='admin'?'Your private access':a.role==='Vendor'?'Vendor · '+(list.map(j=>j.site+' · '+j.name).join(' / ')||'No assignments yet'):a.description;
+  const description=id==='admin'?'Your private access':a.role==='Vendor'?'Vendor · '+(contractorById(id).scope?contractorById(id).scope+' · ':'')+(list.map(j=>j.site+' · '+j.name).join(' / ')||'No assignments yet'):a.description;
   if(!invitation(id))return '';
-  return `<div class="inviteRow"><div><b>${esc(a.label)}</b><p class="small">${esc(description)}</p></div><div class="flex"><a target="_blank" rel="noopener noreferrer" aria-label="Open as ${esc(a.label)}" href="${invitation(id)}">Open</a><button data-copy="${id}" aria-label="Copy ${esc(a.label)} link">Copy link</button></div></div>`;
+  return `<div class="inviteRow"><div><b>${esc(a.label)}</b><p class="small">${esc(description)}</p></div><div class="flex">${a.role==='Vendor'?`<button data-fleet="assign" data-vendor="${id}" aria-label="Assign work to ${esc(a.label)}">Assign work</button>`:''}<a target="_blank" rel="noopener noreferrer" aria-label="Open as ${esc(a.label)}" href="${invitation(id)}">Open</a><button data-copy="${id}" aria-label="Copy ${esc(a.label)} link">Copy link</button></div></div>`;
  }).join('')}</div><div id="copyResult" role="status"></div>
  <p>Vendors use the same link for all their assignments. They can see project schedules and act only on their own work.</p>`);
  searchableRows('.inviteRow');

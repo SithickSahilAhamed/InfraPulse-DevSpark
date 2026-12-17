@@ -259,3 +259,33 @@ try{
  assert.ok((await visit('publicTrack',{ticket:later.ticket})).closed);
 }finally{Date.now=clock;}
 console.log('PASS public projection, OTP expiry and replay, duplicate reporting, privacy, investigation, hold, rework, approved photos, warranty and archive.');
+
+const custom={pin:'400001',name:'Drain network',road:'Example',rehearsal:true,zones:[emptyZone,{...emptyZone,code:'A2',lat:9}]};
+const vendors=Array.from({length:6},(_,i)=>({name:'Company '+i,scope:'Scope '+i}));
+await send('','create',{...custom,vendors:[...vendors,{name:' company 2 '}]},400);
+const customStart=await send('','create',{...custom,vendors});
+keys=customStart.links;
+assert.equal(customStart.project.vendors.length,6);
+assert.equal(customStart.project.zones[0].jobs.length,0);
+const lead=customStart.project.vendors[2].id;
+const own=(await send(lead,'read',{version:0})).project.vendors;
+assert.equal(own.length,1);assert.equal(own[0].scope,'Scope 2');
+const extras=[{name:'Drainage crew',scope:'Drain lining'},{name:'Survey crew'}];
+await send(lead,'vendorAdd',{vendors:extras},403);
+await send('admin','vendorAdd',{vendors:[...extras,...vendors]},400);
+assert.equal((await send('admin','read',{version:0})).project.vendors.length,6);
+await send('admin','assign',{work:makeWork(0,lead)});
+await send('admin','schedule');
+const more=await send('admin','vendorAdd',{vendors:extras});
+assert.equal(more.project.vendors.length,8);
+assert.equal(keys[lead],more.links[lead]);keys=more.links;
+const drainage=more.project.vendors[6].id;
+await send('admin','assign',{work:{...makeWork(1,drainage),needs:[0]}});
+await send('admin','assign',{zone:'A2',work:makeWork(0,drainage)});
+await send('admin','vendorRename',{vendorId:drainage,name:'Drainage crew',scope:'Roadside drains'});
+const scopedResult=(await send(drainage,'read',{version:0})).project;
+assert.equal(scopedResult.vendors[0].scope,'Roadside drains');
+assert.equal(scopedResult.zones[0].jobs[1].name,'Activity 1');
+assert.equal(scopedResult.zones[1].jobs[0].vendorId,drainage);
+assert.equal((await send('finance','read',{version:0})).project.vendors[6].scope,undefined);
+console.log('PASS custom project roster, manager-only bulk additions, duplicate rollback, stable invites, scope changes and cross-zone assignments.');

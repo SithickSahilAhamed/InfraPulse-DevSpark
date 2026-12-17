@@ -76,10 +76,11 @@ function normalize(p){
  }
  return p;
 }
-function addVendor(p,name){
+function scopeText(value){return value==null||value===''?'':str(value,80);}
+function addVendor(p,name,scope){
  const clean=str(name,64);
  check(!p.vendors.some(v=>v.name.toLowerCase()===clean.toLowerCase()),'That vendor already exists. Choose it from the list.');
- const v={id:vendorKey(),name:clean};p.vendors.push(v);return v;
+ const v={id:vendorKey(),name:clean,scope:scopeText(scope)};p.vendors.push(v);return v;
 }
 function activity(input,i,site,v){
  const needs=input.needs;
@@ -168,15 +169,23 @@ function apply(p,role,b,photos){
  const vendor=()=>{check(j);allow(j.vendorId);};
  switch(b.op){
  case 'vendorAdd':{
-  allow('admin');const v=addVendor(p,b.name);return audit('Vendor added',v.name+' added to the project.',null);
+  allow('admin');
+  const rows=b.vendors??[{name:b.name,scope:b.scope}];
+  check(Array.isArray(rows)&&rows.length,'Enter at least one vendor.');
+  for(const item of rows){
+   const v=addVendor(p,item.name,item.scope);
+   audit('Vendor added',v.name+' added to the project.',null);
+  }
+  return rows.length===1?'Vendor added.':rows.length+' vendors added.';
  }
  case 'vendorRename':{
   allow('admin');const v=p.vendors.find(o=>o.id===b.vendorId),name=str(b.name,64);
   check(v,'Choose an existing vendor.');
   check(!p.vendors.some(o=>o!==v&&o.name.toLowerCase()===name.toLowerCase()),'This name belongs to another vendor.');
   const old=v.name;v.name=name;
+  if(b.scope!==undefined)v.scope=scopeText(b.scope);
   for(const zone of p.zones)for(const job of zone.jobs)if(job.vendorId===v.id)job.vendor=name;
-  return audit('Vendor renamed',old+' → '+name,null);
+  return audit(old===name?'Vendor scope updated':'Vendor renamed',old===name?name:old+' → '+name,null);
  }
  case 'vendorRemove':{
   allow('admin');const v=p.vendors.find(o=>o.id===b.vendorId);
@@ -188,7 +197,7 @@ function apply(p,role,b,photos){
   const editing=b.i!==undefined;
   if(editing)check(j&&['Unscheduled','Scheduled'].includes(j.state),'Started work cannot be reassigned.');
   const input=b.work;
-  const v=input.vendorId?p.vendors.find(v=>v.id===input.vendorId):addVendor(p,input.newVendor);
+  const v=input.vendorId?p.vendors.find(v=>v.id===input.vendorId):addVendor(p,input.newVendor,input.name);
   check(v,'Select an existing vendor or enter a new one.');
   const n=activity(input,editing?j.i:jobs.length,z.code,v);
   const published=jobs.some(assigned);
@@ -346,6 +355,7 @@ async function response(p,version,role,message='',secret=null){
  p.clock=istMinute();
  if(role==='citizen')p.vendors=[];
  if(role.startsWith('vendor'))p.vendors=p.vendors.filter(v=>v.id===role);
+ if(role!=='admin'&&!role.startsWith('vendor'))for(const v of p.vendors)delete v.scope;
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
  for(const z of p.zones){
   for(const r of z.reports)if(r.public){
@@ -382,7 +392,12 @@ export async function teamApi(request,db){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
    const id=random(),secret=random(),p={id,...projectFields(b),rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
    for(const input of b.zones){const z=zoneOf(input,p);dailyHours(p,z);separated(p.zones,z);p.zones.push(z);}
+   if(b.vendors!==undefined){
+    check(Array.isArray(b.vendors));
+    for(const item of b.vendors)addVendor(p,item.name,item.scope);
+   }
    p.events.push({at:now(),stage:'Project created',scope:p.pin,actor:labels[0],reason:p.road+' · '+p.zones.length+' work zones · '+(p.rehearsal?'Rehearsal':'Field schedule · IST')});
+   check(new TextEncoder().encode(JSON.stringify(p)).length<1700000,'Demo project capacity reached.');
    const keys=await tokens(p,secret),access={};
    for(const r of keyList(p))access[r]=await hash(keys[r]);
    await db.prepare('INSERT INTO ip_team (id,version,access,data,updated_at) VALUES (?,1,?,?,?)').bind(id,JSON.stringify(access),JSON.stringify(p),now()).run();

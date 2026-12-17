@@ -145,3 +145,18 @@
 .diffResult:empty{display:none}
 @media print{#sheet .noPaper,#sheet:has(.siteSign)>div:first-child{display:none!important}.siteSign{font-size:19pt;padding:32px}.siteSign .qr svg{width:94mm;margin:1cm auto}}
 
+
+.crewSetup{border:1px solid #d4e2ef;background:#f3f8fd;border-radius:12px;padding:12px;margin:14px 0}
+.crewSetup p{margin:4px 0 0;line-height:1.5}
+#createForm .crewSetup button,.crewEntry button.discardCrew{min-height:36px;font-size:13px;width:auto;margin:0;padding:6px 10px}
+.crewEntry{margin-top:12px;border-top:1px solid #d4e2ef;padding:10px 0 2px}
+.crewEntry b{font-size:14px;color:#1e5484}
+.crewEntry .fields{gap:10px;align-items:end}
+.crewEntry label,.crewEntry input{min-width:0;width:100%}
+#initialRows,#newCrewRows{max-height:42dvh;overflow-y:auto;scroll-padding:10px;padding-inline:3px}
+#initialRows .fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#assignZone{display:block;width:100%;max-width:100%;border:1px solid #c6d4e6;border-radius:8px;background:white;padding:10px 12px;font-size:15px;margin-top:5px;height:44px}
+.tradeHint{font-weight:600;color:#125896;overflow-wrap:anywhere}
+.inviteRow .flex{flex-wrap:wrap;max-width:100%}
+@media(max-width:550px){#initialRows .fields,#newCrewRows .fields{grid-template-columns:1fr;gap:0}.inviteRow .flex button{padding:7px 9px;font-size:13px}}
+
