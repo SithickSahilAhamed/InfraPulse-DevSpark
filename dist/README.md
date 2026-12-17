@@ -1,41 +1,35 @@
-# InfraPulse | Team DevSpark
+# InfraPulse V2 | Team DevSpark
 
-**Forward Deployment Engineering** · A 3–5 minute browser rehearsal for the DevSpark Road Restoration Demo.
+Forward Deployment Engineering · Vendor handover, evidence review and settlement rehearsal
 
-## Start on Windows
+## Launch
 
-Download **InfraPulse-Offline.html** and open it directly in a current desktop Chrome or Edge browser. If Windows opens a text editor, right-click the file, choose **Open with**, and select the browser. Wait for the Planner dashboard. No installation, server, account, API key or Internet connection is needed. Keep WebAssembly and JavaScript enabled.
+Open the [hosted demo](https://infrapulse-devspark-a1-85d498.mastermind-i-6484.chatgpt.site/) and wait for both download links to appear. Choose **Save offline HTML** for one portable copy. On Windows, open the saved HTML in current Chrome or Edge. Alternatively, choose **Save source ZIP**, use **Extract All**, then open InfraPulse/index.html. Keep the assets directory together with the scripts. No server or package installation is needed to open these files.
 
-For the editable version, choose **Extract All** on the source ZIP, open the **InfraPulse** folder and double-click **index.html**. Keep the files and assets folder together. Changes to those sources affect index.html when reloaded. The separately supplied single-file copy is a snapshot.
+Use one tab. Project data stays in the browser. The demo attempts to restore the session after a same-tab refresh. Large uploads or privacy settings can exceed the tab storage limit. A warning indicates that refreshing will clear data. Reset clears all current demo projects in this tab. Export the selected project's audit CSV before reset. CSV includes user-entered text, without photo bytes. Use fictional information.
 
-Use one tab for the entire rehearsal. Every role sees the same in-memory scenario. Refreshing, closing the tab or confirming reset clears it. **Export CSV** first from a staff view. The export contains the decision log and any text entered, without the photos. Use synthetic data only.
+## Five-minute demonstration
 
-## Five stops for the presenter
+1. In Planner, schedule A1. Try a conflicting allocation and request Vendor B's start early. Show that Vendor A must be verified. Schedule A2 to show how a different zone with the same PIN can have the same hours. Return to A1.
+2. Open Vendor A, request start, choose **Use illustrated evidence**, run YOLOv8 and submit all three stages. The optional **Model test only** uses two unrelated photos for detection testing. It cannot be submitted. Select the illustrated set to return.
+3. As Inspector, confirm both checks. Enter 899 to demonstrate a refusal against the example 900 mm trench depth minimum. Return for rework with a reason. Have A submit corrected evidence and verify a new revision with a fictional reading of 920. In Planner, B should be ready while C remains blocked.
+4. Repeat B and C individually. Use sample records of 96% and 105 mm respectively. Check the printable certificate after each approval. Open the project report to see the status of both zones.
+5. In Citizen, report a loose cover against A. Try finance settlement to see the hold. As Inspector, record a finding. Confirming a defect reopens work and requires new evidence and reinspection. Resolving without rework documents why no correction was required. After clearance, Finance can record simulated settlement once. Export the audit.
 
-1. **Planner** — Select **Schedule all three vendors**, then **Try conflicting allocation**. Vendor B's 09:00–10:00 attempt overlaps A's exclusive A1 window. Open Vendor B and select **Request start**. Read the inspector prerequisite aloud. B is still blocked.
-2. **Vendor A** — Select **Request start**. For an optional detector demonstration, choose **Model test only** and **Run YOLOv8**. Examine both images and the counts. Then choose **Use illustrated site pair**, **Run YOLOv8**, and **Submit evidence**. The rehearsal diagram represents the exposed trench and the installed utility. A review is now pending.
-3. **Inspector** — Try **Verify milestone** with an incomplete checklist. Enter “Recheck trench dimensions and restore cones” and choose **Return for rework**. Show B is still blocked. Return to A, select **Use corrected site pair**, rerun the model and submit revision 2. As Inspector, confirm both demo checks and verify. In Planner, show A verified, B ready, and C blocked. No second crew has started yet.
-4. **Vendors B and C** — Request B's start, use its illustrated resurfacing pair, run YOLOv8 and submit. Switch to Inspector, confirm both checks and verify. Repeat with C for markings. Point to **3 of 3 milestones verified**. No settlement has been recorded.
-5. **Citizen and Finance** — In Citizen, select trenching and file “Loose utility cover near the east kerb.” Note the open ID. In Finance, attempt A's simulated settlement and show the refusal. In Inspector, enter a simulated finding such as “Cover secured and checked on site” and resolve the report. Return to Finance, record the simulated settlement, test duplicate prevention and export the timeline. Reset to rehearse again.
+## Plan your own rehearsal
 
-## What the demo controls
+- Choose **New project**, enter project, road and six-digit PIN, assign at least two contractors, choose windows and set engineering checks. The template contains trenching, resurfacing and road markings. Edit before scheduling. Use **+ Zone** for a second work area. Multiple earlier activities can be prerequisites. The illustrated map is schematic.
+- Exclusive windows are compared within one project and zone. A scheduled window is a simulated planning interval. The laptop clock does not advance the sequence. Start requests check prerequisite approvals and occupancy. Awaiting review and correction reserve the zone. A defect cannot reassign a zone to another crew while occupied. Its settlement hold remains open.
+- The optional Location check uses a planner-selected centre and radius. The contractor explicitly requests a browser reading. The centre distance plus reported accuracy must fit within the radius and the check must be less than five minutes old. A failed check blocks submission when enabled. This tests current device proximity only. It cannot establish image origin or prevent spoofing. Inputs use device time without attestation.
+- **Site QR** creates a dated public snapshot. Anyone with the code can view its project name, road, PIN, zone, milestone statuses and up to twelve recent report statuses. Photos, contractor names, findings and finance details are excluded. A scanning device needs internet access. The visitor can copy a report code to the presenter. In the original project's Citizen tab, expand **Import a report from a QR visitor** and paste it. This manual handoff is required across devices. Regenerate the QR after changes. Codes are unsigned demo data.
+- These are selectable roles on one device. There is no authentication, shared back end, verified payment, blockchain or time-attested capture. Printable documents and sample minima are fictional. They do not establish real construction compliance.
 
-| A1 package | Planned window | Required predecessor |
-| --- | --- | --- |
-| Vendor A · Utility trenching | 08:00–11:00 | None |
-| Vendor B · Road resurfacing | 11:00–14:00 | A verified on A1 |
-| Vendor C · Road markings | 14:00–17:00 | B verified on A1 |
+## AI interpretation
 
-These are illustrative windows on a single simulated workday. The rehearsal advances through crew requests and inspector decisions, independent of the laptop clock. The planner checks exclusive reservations using segment and overlapping half-open intervals. Adjacent shifts can share an endpoint. PIN 400001 is descriptive. Only A1, Main Road, East Lane is shown. Times in the timeline use the device locale time zone and CSV timestamps use UTC.
+The model runs on each stage independently. A basic pixel contrast check flags nearly uniform images. Exact duplicate inputs in a set are rejected. These heuristics do not detect every alteration. A missing detection is inconclusive. The generic detector can mistake objects in the schematic for people. A trained inspector must check physical measurements, hidden work, material grades and test records independently. YOLO confidence never authorizes a milestone or payment.
 
-The **Citizen** tab contains a local #citizen link simulating a site QR destination. Keep the same tab to retain progress. A new tab starts its own scenario. Reports attach to a specific verified, unsettled milestone. Every open report on that milestone must be resolved to lift its hold. A finding never initiates settlement.
+The local QR encoder is [qrcode-generator 1.4.4](https://www.npmjs.com/package/qrcode-generator/v/1.4.4), copyright Kazuhiko Arase, MIT license in assets/QR-LICENSE.txt. The app uses no external QR service.
 
-Roles are selectable teaching roles with no account authentication. There is no site or GPS validation, persistent database, tamper protection, payment integration or external photo transfer. Local inspection decisions remain human actions. This is an independent teaching application.
-
-## Evidence and model
-
-- Select a readable JPEG, PNG or WebP on each side. Replacing either clears the previous analysis. Both calls must finish successfully before submission. If an error occurs, retry and check that the complete assets are present. An empty result is a successful inference with no supported detections above the threshold.
-- The original schematic is drawn by scene.js. The illustrated stages show an open trench, installed utility, new surface and road markings. The correction adds cones. Illustrations can cause false positives, including person labels on a scene without people. Use the model test pair for recognizable objects. Its before and after photos are unrelated test scenes. Submission is disabled and byte-identical calibration files are rejected on import.
 - The detector uses 80 COCO categories. It letterboxes each image onto a 640 × 640 RGB canvas with padding 114, divides channels by 255 and creates a float32 [1,3,640,640] tensor. It filters raw [1,84,8400] predictions at class confidence 0.25 and uses class-aware non-maximum suppression at IoU 0.45. Boxes are mapped through the actual resized width, height and padding. The count comparison does not track objects between images.
 - Confidence applies to individual detections. No confidence threshold approves work. A zero count means “not detected.” Neither objects nor differences establish trench depth, hidden work, compaction, grade, marking compliance, location, capture time or completion.
 

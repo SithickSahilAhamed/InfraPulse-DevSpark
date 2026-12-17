@@ -1,6 +1,6 @@
 // The schematic and rehearsal pairs share this projected road segment.
 // Coordinates are drawing units only. No geographic data is used.
-function roadScene(stage = -1, corrected = false) {
+function roadScene(stage = -1, corrected = false, zoneCode = "A1") {
   const hero=stage<0;
   const point=(u,v,z=0)=>[310+u+v*.92,127-u*.39+v*.47-z];
   let s='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 600 260">';
@@ -56,15 +56,15 @@ function roadScene(stage = -1, corrected = false) {
   } else if(stage<=1) {
     rect(-145,12,290,29,0,'#ad7755');
     rect(-138,17,276,19,0,stage===0?'#432d23':'#805337');
-    if(stage===1) {
-      block(-135,22,270,8,4,'#61d6ef','#497e92','#2487a6');
-      for(let j=-117;j<135;j+=45) block(j,21,4,10,6,'#c7e5ef','#669fa9','#6994b7');
+    if(stage>0) {
+      block(-135,22,270*stage,8,4,'#61d6ef','#497e92','#2487a6');
+      for(let j=-117;j<270*stage-135;j+=45) block(j,21,4,10,6,'#c7e5ef','#669fa9','#6994b7');
     }
   } else {
-    rect(-150,6,300,43,0,'#192d43');
-    if(stage===3) {
-      rect(-150,45,300,3,0,'#ffcf55');
-      for(let u=-147;u<140;u+=42) rect(u,9,24,3,0,'#fff');
+    rect(-150,6,300*Math.min(1,stage-1),43,0,'#192d43');
+    if(stage>2) {
+      rect(-150,45,300*(stage-2),3,0,'#ffcf55');
+      for(let u=-147;u<300*(stage-2)-150;u+=42) rect(u,9,24,3,0,'#fff');
     }
   }
   for(const u of [-139,-83,-27,29,85,141]) symbol('cone',u,5);
@@ -81,7 +81,7 @@ function roadScene(stage = -1, corrected = false) {
     const [x,y]=point(5,26);
     s+=`<g transform="translate(${x} ${y})"><ellipse rx="23" ry="9" fill="#32f2d3" opacity=".25"/><ellipse rx="14" ry="5" fill="none" stroke="#90fff0" stroke-width="1.7"/><circle r="3" fill="#fff"/>
     <path d="M0-5Q-28-34-28-48A28 28 0 1 1 28-48Q28-34 0-5Z" fill="#36efd2" stroke="#8affef" stroke-width="2"/>
-    <text x="0" y="-41" font-family="Arial,sans-serif" font-weight="bold" font-size="21" fill="#0c3450" text-anchor="middle">A1</text></g>`;
+    <text x="0" y="-41" font-family="Arial,sans-serif" font-weight="bold" font-size="21" fill="#0c3450" text-anchor="middle">${zoneCode}</text></g>`;
   }
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s+'</svg>');
 }

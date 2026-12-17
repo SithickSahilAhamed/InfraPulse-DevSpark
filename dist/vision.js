@@ -97,7 +97,7 @@ const Vision = (() => {
   function summary(pair) {
     const labels = [...new Set(pair.flat().map(b=>b.label))];
     return labels.map(label=>label+' '+pair.map(group=>group.filter(b=>b.label===label).length).join(' → ')).join('  ·  ')
-      || 'No supported objects detected in either image.';
+      || 'No supported objects detected in these images.';
   }
   return {load,detect,draw,summary};
 })();

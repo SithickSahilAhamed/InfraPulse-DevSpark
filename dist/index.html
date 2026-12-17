@@ -9,7 +9,7 @@
 <body>
 <header><div class="wrap flex between">
   <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark</span></div>
-  <div class="flex"><div class="flex" id="saves"><span id="availability" role="status">Preparing offline files…</span><a id="offline" hidden download="InfraPulse-Offline.html">Save offline HTML</a><a id="source" hidden download="InfraPulse-Source.zip">Save source ZIP</a></div><button data-act="reset" id="reset">Reset demo</button></div>
+  <div class="flex"><div class="flex" id="saves"><span id="availability" role="status">Preparing offline files…</span><a id="offline" hidden download="InfraPulse-V2-Offline.html">Save offline HTML</a><a id="source" hidden download="InfraPulse-V2-Source.zip">Save source ZIP</a></div><button data-act="reset" id="reset">Reset demo</button></div>
 </div></header>
 <main class="wrap">
   <section id="hero">
@@ -21,17 +21,21 @@
       <div class="progress"><div id="meter"></div><strong id="count"></strong></div>
     </div>
   </section>
+  <div id="toolbar" class="flex between"></div>
   <nav aria-label="Demo role"></nav>
+  <div id="memoryWarning" class="note warn" hidden>Browser storage is unavailable or full. Keep this tab open and export before refreshing.</div>
   <div id="notice" role="status" aria-live="polite"></div>
   <div id="view"></div>
   <section id="audit" class="panel"></section>
-  <footer>Team DevSpark &nbsp;·&nbsp; Synthetic data &nbsp;·&nbsp; Refreshing clears this session. Export the audit before leaving.</footer>
+  <footer>Team DevSpark · Field demo · <span id="storage">Session in memory</span></footer>
 </main>
-<dialog aria-labelledby="resetTitle"><h2 id="resetTitle">Reset this demo?</h2><p>This clears the schedule, evidence, reviews, reports and history on this device. Save the audit first if you need it.</p><div class="flex"><button data-act="export">Export CSV</button><button data-act="cancel">Cancel</button><button class="danger" data-act="clear">Reset session</button></div></dialog>
+<dialog aria-labelledby="resetTitle"><h2 id="resetTitle">Reset this demo?</h2><p>This clears every project and all evidence in this tab. Export the selected project’s audit first if you need it.</p><div class="flex"><button data-act="export">Export CSV</button><button data-act="cancel">Cancel</button><button class="danger" data-act="clear">Reset session</button></div></dialog>
 <script src="assets/ort.wasm.min.js"></script>
 <script src="downloads.js"></script>
 <script src="scene.js"></script>
 <script src="vision.js"></script>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<script src="assets/qr.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
