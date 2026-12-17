@@ -107,5 +107,11 @@ export function deliveryModel(project,day){
 export function briefData(p){
  const all=p.zones.flatMap(z=>z.jobs).filter(j=>j.state!=='Unscheduled');
  const m=deliveryModel(p,p.clock.slice(0,10));
- return {name:p.name,pin:p.pin,department:p.board?.department||'Unassigned',zones:p.zones.map(z=>({lat:z.lat,lon:z.lon,name:z.name,radius:z.radius,code:z.code})),total:all.length,done:all.filter(j=>j.state==='Verified').length,risk:m.live?m.rows.filter(r=>r.level==='High').length:0,open:p.zones.reduce((n,z)=>n+z.reports.filter(r=>!r.closed).length,0),budget:p.board?.budget,finish:m.live?m.rows.map(r=>r.finish).sort().at(-1):null,spend:p.escrow?.spent||0,slots:all.map(j=>({name:j.vendor,zone:j.site,from:j.startDate+j.start,to:j.endDate+j.end}))};
+ return {name:p.name,pin:p.pin,department:p.board?.department||'Unassigned',zones:p.zones.map(z=>{
+  const work=m.live?m.rows.filter(x=>x.zone===z.code):[],reports=z.reports.filter(r=>!r.closed);
+  const high=work.filter(x=>x.level==='High').length,watch=work.filter(x=>x.level==='Watch').length;
+  const disputed=z.jobs.some(j=>j.transfers?.some(t=>t.dispute&&!t.retired))||z.handover?.some(t=>t.state==='Disputed')||false;
+  const risk=high||disputed||reports.some(r=>r.category==='Safety')?'High':watch||reports.length?'Watch':work.length?'On track':'Idle';
+  return {lat:z.lat,lon:z.lon,name:z.name,radius:z.radius,code:z.code,risk,high,watch,disputed,reports:reports.length};
+ }),total:all.length,done:all.filter(j=>j.state==='Verified').length,risk:m.live?m.rows.filter(r=>r.level==='High').length:0,open:p.zones.reduce((n,z)=>n+z.reports.filter(r=>!r.closed).length,0),budget:p.board?.budget,finish:m.live?m.rows.map(r=>r.finish).sort().at(-1):null,spend:p.escrow?.spent||0,slots:all.map(j=>({name:j.vendor,zone:j.site,from:j.startDate+j.start,to:j.endDate+j.end}))};
 }

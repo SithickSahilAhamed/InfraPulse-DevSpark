@@ -109,3 +109,62 @@ body.projector #workspace.wrap{display:block;max-width:1250px;width:94%}
 #workMap,.leaflet-container{font-family:Inter,Arial,sans-serif}
 @media(max-width:740px){.reviewImages{grid-template-columns:1fr}.photoModes{flex-wrap:wrap}#sampleStrip img{width:64px;height:48px}#sampleStrip button{flex:1}#workMap .ipMapStatus{max-width:136px}}
 
+
+/* Team entry */
+.loginContent .modes{grid-template-columns:1fr 1.22fr .95fr;margin:0 0 28px;gap:3px;padding:5px}
+.loginContent .modes button{font-size:15px;padding:9px 5px;min-height:44px;white-space:nowrap}
+.loginContent .modes button[aria-pressed=true]{color:#124bb2}
+.loginContent .lead35{margin:10px 0 24px;line-height:1.55;color:#465d75;font-size:16px}
+#loginPage #joinKey{padding-right:72px;height:50px;margin:8px 0}
+#joinPanel #peek35{position:absolute;right:6px;top:11px}
+#joinRole35:not(:empty){font-size:14px;color:#126451;margin:4px 0}
+#joinForm .joinButton,#loginForm .primary{width:100%;margin-top:10px;min-height:48px;font-size:16px}
+#help35{margin:22px 0 10px;border-radius:12px;background:#eff5fa;padding:15px 17px;font-size:15px}
+#help35 p{color:#405972;margin:4px 0 0;line-height:1.5}
+.quick35{font-size:15px;text-align:center}.quick35 button{padding:6px}
+.demoActions35{display:grid;gap:12px}.demoActions35 button{display:block;text-align:left;line-height:1.4;font-size:17px;padding:15px 18px;width:100%;white-space:normal}
+.demoActions35 button small{display:block;margin-top:4px;font-weight:450;color:#526880;font-size:14px}
+.demoActions35 button.primary small{color:#f1f7ff}.extra35{margin:17px 0 10px}
+.extra35 summary{font-size:15px;cursor:pointer}.extra35 .flex{margin-top:10px}
+#joinError:not(:empty){padding:12px;background:#fff4ed;border-radius:9px}
+#tour35{border:0;color:#122e49;padding:22px 26px;border-radius:22px;width:min(1010px,96vw);max-width:96vw;max-height:94dvh;overscroll-behavior:contain}
+#tour35::backdrop{background:#001c36aa;backdrop-filter:blur(4px)}
+.tourHero{display:grid;grid-template-columns:1.65fr 1fr;background:#102d4c;color:white;border-radius:14px;align-items:center;overflow:hidden}
+.tourHero>div{padding:24px}.tourHero h2{font-size:clamp(23px,2.1vw,34px);line-height:1.15;margin:10px 0;color:white}.tourHero p{font-size:16px;color:#e1edf6;margin:0}
+.tourHero b{color:#65e2c6;font-size:15px}.tourHero img{width:100%;height:100%;max-height:205px;object-fit:cover;mask-image:linear-gradient(to right,transparent,#000 35%)}
+.tourMeter{background:#dde8ef;height:6px;margin:15px 0;border-radius:8px;overflow:hidden}
+.tourMeter div{height:100%;background:#00a583}
+.tourNav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;margin:16px 0;align-items:center}
+.tourNav select,.delay35 select{margin:0;min-height:42px;width:100%}
+#tour35 .delay35{display:flex;align-items:center;gap:10px;margin:0}
+.delay35 select{width:auto}.tourJobs,.pairInput35{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.tourJobs article{border:1px solid #d4e1ea;padding:14px 12px;border-radius:12px;line-height:1.45}
+.tourJobs .selected{border-color:#13746e;background:#eafaf6}.tourJobs small,#tourBody>small{display:block;font-size:14px;color:#485e77}
+.tourJobs .flex{margin:10px 0;font-size:14px}.log35,.tourWalk{font-size:14px;overflow-wrap:anywhere}
+.log35{background:#eef3fa;padding:12px;border-radius:9px;margin:11px 0}
+#tourBody .deskStats{margin:10px 0}.switch35{display:flex;gap:7px;margin:16px 0}
+.switch35 [aria-pressed=true],#heat35[aria-pressed=true]{background:#163953;color:white}
+.pairInput35{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+.pairInput35 input,.pairInput35 label{width:100%;margin-bottom:0;min-width:0}.pairInput35 button{min-height:46px}
+#gps35,.plan35{background:#f2f7fb;border:1px solid #d7e3ed;border-radius:12px;margin:14px 0;padding:15px}
+#gps35{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:15px}#gps35 span{flex:1;min-width:min(200px,100%)}
+.plan35 p,.risk35 p{margin:7px 0;font-size:15px}.plan35>.flex{padding:8px 0}
+.spot35 div{width:100%;height:100%;border-radius:50%;background:radial-gradient(closest-side,var(--heat),transparent);opacity:.62;pointer-events:none}
+.legend35{padding:10px 0;font-size:15px}.legend35 span:before{display:inline-block;content:'';background:var(--dot);width:10px;height:10px;border-radius:50%;margin-right:7px}
+.risk35{margin:6px 0 12px}.risk35 small,.plan35 small{color:#435e75;font-size:14px}
+@media(max-width:920px){.loginContent .modes button{font-size:14px;padding:8px 2px}.loginContent{padding:24px}.loginBox{grid-template-columns:40% 60%}}
+@media(max-width:750px){
+.tourJobs,.pairInput35{grid-template-columns:1fr}.tourHero{display:block}.tourHero img{display:none}.tourHero>div{padding:16px}
+#tour35{padding:14px}.tourNav{grid-template-columns:1fr 1fr;gap:6px}.tourNav select{grid-column:1/-1;grid-row:1}
+.tourJobs article{padding:10px}.tourJobs .flex{margin:5px 0}.tourNav button{font-size:14px}
+#tour35 .deskStats{grid-template-columns:1fr 1fr}.loginArt{min-height:120px}.loginArt h2{font-size:23px}
+.loginContent{padding:20px 16px}.loginContent .modes{margin-bottom:20px}
+}
+@media(max-width:420px){.loginContent .modes button{font-size:13px;white-space:normal;line-height:1.25}.loginContent .lead35{font-size:15px;margin-bottom:15px}}
+
+
+.quick35{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+#joinPanel #peek35{right:14px;top:10px}
+#online .quick35 button{display:inline-flex;min-height:36px;width:auto}
+#pairLab>[role=status]{margin:12px 0}
+

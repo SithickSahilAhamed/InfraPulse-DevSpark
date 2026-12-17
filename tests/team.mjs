@@ -12,7 +12,7 @@ async function send(r,op,data={},status=200){
 }
 async function handover(a,b,i=1){
  const res=await send('admin','read',{version:0}),t=res.project.zones[0].handover.find(t=>t.uid===res.project.zones[0].jobs[i].uid);
- const info={i,from:t.from,rev:t.rev,note:'Walk completed, safe access',checked:true,geo:gps()};
+ const info={i,from:t.from,rev:t.rev,note:'Walk completed, safe access',checked:true,walk:{access:true,hazards:true,scope:true},geo:gps()};
  await send(a,'transfer',{...info,action:'release'});
  return send(b,'transfer',{...info,action:'receive'});
 }
@@ -250,6 +250,16 @@ assert.equal(qrReport.location.near,true);
 assert.equal(qrReport.location.lat,undefined);
 assert.equal(qrReport.hold,undefined);
 assert.equal(qrReport.ticket,undefined);
+{
+ const comparison={i:0,n:qrReport.n,rev:1,change:6,dark:2,note:'Shadow confirmed during site walk',objects:'person 1 to 0'};
+ await send('admin','compareReport',comparison,403);
+ await send('inspector','compareReport',{...comparison,rev:3},400);
+ await send('inspector','compareReport',{...comparison,dark:65},400);
+ await send('inspector','compareReport',comparison);
+ assert.equal((await readAs('admin'))[0].comparisons[0].note,comparison.note);
+ assert.equal((await readAs('finance'))[0].comparisons,undefined);
+ assert.equal((await readAs('inspector'))[0].closed,undefined);
+}
 assert.equal((await readAs('finance'))[0].reason,undefined);
 assert.equal((await readAs('admin'))[0].photo,undefined);
 assert.equal((await readAs('citizen')).length,0);
@@ -559,10 +569,11 @@ await send(added.vendorId,'accept',{i:3});
   const approval={i:0,rev:1,value:60,checks:true,safety:true};
   await send('inspector','verify',approval,400);
   await send('inspector','verify',{...approval,offlineChecked:true});
-  const turn={i:1,from:source.uid,note:'Joint site walk',checked:true,rev:1,geo:gps(),action:'release'};
+  const turn={i:1,from:source.uid,note:'Joint site walk',checked:true,walk:{access:true,hazards:true,scope:true},rev:1,geo:gps(),action:'release'};
   await send('vendorb','transfer',turn,403);
   await send('admin','transfer',turn,403);
   await send('vendora','transfer',{...turn,geo:{...gps(),lon:68}},400);
+  await send('vendora','transfer',{...turn,walk:{...turn.walk,hazards:false}},400);
   await send('vendora','transfer',turn);
   await send('vendorb','transfer',{...turn,action:'dispute',note:'Uneven edge'});
   assert.equal(tasks(await send('finance','read',{version:0}))[0].gate,'Handover hold');
@@ -634,4 +645,48 @@ await send(added.vendorId,'accept',{i:3});
   assert.ok(labels>0);assert.ok(local?(lines>0&&remote===0):(lines===0&&remote===1));
  }
  console.log('PASS Local streets, map labels, no external dependency in Fort and grid on HTTP 403.');
+}
+
+{
+ const count=()=>db.prepare('SELECT count(*) AS n FROM ip_team').get().n;
+ const before=count();
+ for(const days of [1,2,14]){
+  const {frames}=await send('','walkthrough',{days});
+  assert.equal(frames.length,14);
+  assert.equal(frames[1].event,'Start refused');
+  assert.equal(frames[1].jobs[1].state,'Scheduled');
+  for(const i of [1,2])assert.equal(Date.parse(frames[3].jobs[i].start)-Date.parse(frames[2].jobs[i].start),days*86400000);
+  assert.equal(frames[5].jobs[0].state,'Rework');
+  assert.equal(frames[6].jobs[0].revision,2);
+  assert.equal(frames[7].jobs[0].gate,'Report hold');
+  assert.equal(frames[7].event,'Settlement refused');
+  assert.equal(frames[8].transfers[0].state,'Awaiting receiver');
+  assert.ok(frames[9].transfers[0].certificate);
+  assert.equal(frames[10].escrow.spent,224000);
+  const final=frames.at(-1);
+  assert.deepEqual(final.escrow,{spent:356000,available:44000,deposited:400000,reserved:0});
+  assert.ok(final.jobs.every(j=>j.state==='Verified'&&j.gate==='Recorded'));
+  assert.ok(final.transfers.every(t=>t.state==='Signed'));
+ }
+ await send('','walkthrough',{days:0},400);
+ assert.equal(count(),before);
+ console.log('PASS V35 full simulated walkthrough, varied delays, 2 handovers, 3 settlements and database isolation.');
+}
+{
+ const fort=await send('','fortDemo');keys=fort.links;
+ const a=fort.project.zones[0].jobs[0].vendorId;
+ const before=await send('admin','summary',{version:0});
+ assert.equal(before.summary.zones[0].risk,'Watch');
+ assert.equal(before.summary.zones[1].risk,'Idle');
+ const sample={...evidence,quality:evidence.quality.map((q,k)=>({...q,grid:q.grid.map((v,i)=>v+i%6*10)}))};
+ await send(a,'submit',{i:0,evidence:sample});
+ await send('inspector','return',{i:0,rev:1,reason:'Resubmit actual images'});
+ assert.equal((await send('admin','summary',{version:0})).summary.zones[0].risk,'High');
+ const repeat=await send(a,'submit',{i:0,evidence:{...sample,images:sample.images.map(x=>x+'abc')}});
+ assert.equal(repeat.project.zones[0].jobs[0].history[1].screen.reuse.length,3);
+ const verify={i:0,rev:2,value:97,checks:true,safety:true};
+ await send('inspector','verify',verify,400);
+ const done=await send('inspector','verify',{...verify,reuseNote:'Confirmed distinct source files and site log.'});
+ assert.ok(done.project.zones[0].jobs[0].history[1].reuseNote);
+ console.log('PASS V27 reuse review, V30 joint checklist, V31 comparison visibility and V34 risk transitions.');
 }

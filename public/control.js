@@ -5,7 +5,7 @@ function renderTools(tabs){
  const bar=$('#insightNav'),current=bar.querySelector('[aria-pressed=true]')?.dataset.desk;
  const all=Object.entries(tabs);
  if(current!==desk||all.length!==bar.querySelectorAll('button').length){
-  bar.innerHTML='<div class="railTitle">Project tools</div>'+all.map(([key,v])=>`<button aria-pressed="${key===desk}" data-desk="${key}">${icon(glyph[key])}${v}</button>`).join('')+'<small>TEAM DEVSPARK · V26</small>';
+  bar.innerHTML='<div class="railTitle">Project tools</div>'+all.map(([key,v])=>`<button aria-pressed="${key===desk}" data-desk="${key}">${icon(glyph[key])}${v}</button>`).join('')+'<small>TEAM DEVSPARK · V35</small>';
   const on=bar.querySelector('[aria-pressed=true]');
   if(on&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=on.offsetLeft-16;
  }
@@ -37,7 +37,7 @@ function communityPanel(){
  const urgent=r=>!r.closed&&(r.escalation||Date.now()-Date.parse(r.at)>=172800000);
  return deskHeading('Citizen reports','Reports from public QR boards. Residents can request a second review using their private tracking code.',false)+
  deskTiles([['Received',items.length],['Escalated',items.filter(o=>urgent(o.r)).length],['Closed',items.filter(o=>o.r.closed).length],['Confirmed by resident',items.filter(o=>o.r.feedback?.answer==='resolved').length]])+
- (items.length?tableBox(['Report','Issue','Review','Feedback','Activity'],items.reverse().map(({j,r})=>`<tr><td>${esc(r.id)}<small>${istDate(r.at)}</small></td><td>${esc(r.category)}<small>${esc(r.reason)}</small></td><td>${r.closed?'Closed':urgent(r)?'Escalated':r.repair?'Repair ordered':r.hold?'Investigation':'Awaiting review'}</td><td>${esc(r.feedback?.note||'—')}</td><td>${workJump(j.uid)}</td></tr>`)):'<p class="emptyDesk">No public reports yet.</p>');
+ (items.length?tableBox(['Report','Issue','Review','Feedback','Activity'],items.reverse().map(({j,r})=>`<tr><td>${esc(r.id)}<small>${istDate(r.at)}</small></td><td>${esc(r.category)}<small>${esc(r.reason)}</small>${comparisonLog(r)}</td><td>${r.closed?'Closed':urgent(r)?'Escalated':r.repair?'Repair ordered':r.hold?'Investigation':'Awaiting review'}</td><td>${esc(r.feedback?.note||'—')}</td><td>${workJump(j.uid)}</td></tr>`)):'<p class="emptyDesk">No public reports yet.</p>');
 }
 function presentPanel(){
  const data=briefData(project),m=deliveryModel(project,todayIST()),walks=pendingWalks(),live=allWork().filter(j=>j.state!=='Unscheduled');
@@ -48,14 +48,14 @@ function presentPanel(){
  ['Financial overview','Simulated spend',cash(data.spend),[['Budget',cash(data.budget)],['Contracted',cash(groupSum(live))],['Available',cash(project.escrow.available)],['Retained',cash(project.escrow.reserved)]]]
  ];
  const [caption,metric,value,stats]=pages[showScene];
- return `<div class="briefing"><div class="flex between"><b>InfraPulse  /  ${project.rehearsal?'Team rehearsal':'Field demo'} · ${shared.connected?'Live':'Reconnecting'}</b><button data-desk="work">Exit presentation</button></div>
+ return `<div class="briefing"><div class="flex between"><b>InfraPulse  /  ${project.rehearsal?'Team rehearsal':'Field demo'} · ${shared.connected?'Live':'Reconnecting'}</b><div class="flex"><button data-tour>Run guided demo</button><button data-desk="work">Exit presentation</button></div></div>
  <h1>${esc(project.name)}</h1><p>${caption} · ${esc(data.department)} · ${prettyDate(todayIST())}</p>
  <div class="bigNumber"><div><b>${metric}</b><strong>${esc(value)}</strong></div><img src="${roadScene(-1,false,zone.code)}" alt="Illustrated corridor"></div>
  ${deskTiles(stats)}<div class="flex space">${pages.map((s,i)=>'<button aria-pressed="'+(i===showScene)+'" data-slide="'+i+'">'+s[0]+'</button>').join('')}</div>
  <p>Management demo · Estimates and simulated payments · Use the left and right arrow keys to navigate. Esc exits.</p></div>`;
 }
 document.addEventListener('keydown',e=>{
- if(deskState.tab!=='present')return;
+ if(deskState.tab!=='present'||sheet.open||$('#tour35')?.open)return;
  if(e.key==='Escape')deskState.tab='work';
  else if(e.key==='ArrowLeft'||e.key==='ArrowRight')showScene=(showScene+(e.key==='ArrowLeft'?2:1))%3;
  else return;

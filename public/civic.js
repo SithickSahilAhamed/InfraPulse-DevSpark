@@ -40,6 +40,7 @@ function sharedQR(area=zone.qr||''){
 function civicReport(r){
  const j=jobs[r.i];
  return `<p><b>${esc(r.category)} · ${local(r.at)}</b> · ${Date.now()-Date.parse(r.at)>=172800000?'Escalated · ':''}${r.repair?'Reinspection required':r.hold?'Investigating':'Awaiting review'} · ${j.paid?'Settlement already recorded':r.hold||r.repair?'Payment held':'No automatic hold'}</p>
+ ${comparisonLog(r)}
  <p>${r.location?(r.location.near?'Near site':'Location unconfirmed')+' · '+r.location.distance+' m from centre · ±'+r.location.accuracy+' m reported accuracy':'GPS unavailable'}</p>
  <div class="flex">${r.photo?`<button data-evidence="${r.n}">View & compare photos</button>`:''}${!r.hold&&!r.repair?`<button data-hold="${r.n}">${j.paid?'Open warranty review':'Investigate & hold payment'}</button>`:''}</div>`;
 }
@@ -57,7 +58,17 @@ document.addEventListener('click',async e=>{
   el.innerHTML=`<p>${esc(j.name)} · ${esc(r.reason)}</p><div class="compareGrid"><div>${vendor?`<b>Vendor after · Rev ${record.rev}</b><img alt="Vendor after" src="${esc(vendor)}"><small>${esc(record.outcome)}${record.illustrated?' · Illustrated':''}${r.rev?'':' · Submitted after report'}</small>`:'No vendor evidence yet.'}</div>
   <div><b>Citizen submission</b><img alt="Citizen upload" src="${esc(photo)}"></div></div>
   ${vendor?'<button class="primary" id="runCompare">Run AI comparison</button><div class="note blue diffResult" role="status"></div>':''}`;
-  if(vendor)$('#runCompare').onclick=async e=>{const button=e.currentTarget;button.disabled=true;await compareImages(vendor,photo,el.querySelector('.diffResult'));button.disabled=false;};
+  if(vendor&&record.illustrated){
+   $('#runCompare').remove();el.querySelector('.diffResult').textContent='A rehearsal drawing cannot be compared with a citizen photo. Review the report manually.';return;
+  }
+  if(vendor)$('#runCompare').onclick=async e=>{
+   const button=e.currentTarget;button.disabled=true;
+   el.querySelector('#saveCompare')?.remove();
+   const result=await compareImages(vendor,photo,el.querySelector('.diffResult'));button.disabled=false;
+   if(!result||!el.isConnected||r.closed)return;
+   el.insertAdjacentHTML('beforeend','<form id="saveCompare"><label>Inspector finding<textarea required maxlength="320" id="compareNote" placeholder="Record what you checked on site"></textarea></label><p>This note is shared with the manager. The report stays open.</p><p role="alert" id="planError"></p><button class="primary">Save comparison</button></form>');
+   $('#saveCompare').onsubmit=ev=>{ev.preventDefault();sendTeam('compareReport',{...result,zone:j.site,i:j.i,n:r.n,rev:record.rev,note:$('#compareNote').value});};
+  };
  }catch{el.textContent='Unable to load evidence. Reopen to retry.';}
 });
 function civicQueue(){
@@ -69,4 +80,8 @@ function civicQueue(){
  section.innerHTML='<h3>Public reports · '+rows.length+' open</h3>'+rows.map(({z,r})=>`<div class="row"><b>${r.id} · ${esc(z.jobs[r.i].name)}</b><p>${esc(r.category)} · ${esc(r.reason)}</p>${r.feedback?'<p>Resident follow-up · '+esc(r.feedback.note)+'</p>':''}${r.escalation?'<strong>Reopened · </strong>':Date.now()-Date.parse(r.at)>=172800000?'<strong>Escalated · 48h+ · </strong>':''}${r.repair?'Correction ordered':r.hold?'Investigating':'Awaiting inspector'} · ${local(r.at)}</div>`).join('');
  if(role==='Inspector')section.innerHTML+='<p>Select the report’s work zone to review its evidence below.</p>';
  $('#view').prepend(section);
+}
+function comparisonLog(r){
+ if(!r.comparisons?.length)return '';
+ return '<details><summary>Inspector comparisons · '+r.comparisons.length+'</summary>'+r.comparisons.map(c=>'<p><b>Vendor R'+c.rev+' · '+istDate(c.at)+'</b><br>'+c.change+'% brightness difference · '+c.dark+' of 64 regions darker<br>'+esc(c.objects)+'<br>'+esc(c.note)+'</p>').join('')+'</details>';
 }

@@ -39,7 +39,7 @@ function schedulePanel(){
  const span=dayCount(anchor,finish);
  const pos=d=>100*(dayCount(anchor,d)-1)/span;
  const alerts=collisions.map(([a,b])=>`<p class="note warn">${esc(a.j.vendor)} · ${esc(a.z.code+' / '+a.j.name+' overlaps '+b.z.code+' / '+b.j.name)}. Confirm separate crews or revise dates.</p>`).join('');
- return deskHeading('Project timeline',(live?'Scheduled work':'Draft schedule')+' · '+formatDay(anchor)+' to '+formatDay(finish),false)+stats+alerts+
+ return deskHeading('Project timeline',(live?'Scheduled work':'Draft schedule')+' · '+formatDay(anchor)+' to '+formatDay(finish),false)+stats+alerts+delayTools35(tasks,rows)+
  `<div class="flex between space"><h3>Gantt chart</h3><button id="criticalOnly" aria-pressed="${onlyCritical}">${onlyCritical?'Show all work':'Critical path only'}</button></div>
  <p class="small">Teal shows verified work, indigo the critical path, blue other bookings and orange projected overruns.</p>
  <div class="gantt"><div class="gRow"><b>Assignment</b><div class="gTicks">${Array.from({length:Math.min(5,span)},(_,n)=>'<span>'+prettyDate(datePlus(anchor,Math.round(n*(span-1)/Math.max(1,Math.min(5,span)-1))))+'</span>').join('')}</div></div>
@@ -66,7 +66,7 @@ function commandPanel(){
  return deskHeading('Command centre','Linked Project Manager sessions in this tab. Use fictional projects. Linked data refreshes every 30 seconds.',false)+
  `<div class="flex"><button id="linkSite" class="primary">Link project</button><button id="reloadSites">Refresh projects</button><select id="departmentView" aria-label="Department"><option value="">All departments</option>${departments.map(v=>'<option '+(v===departmentView?'selected':'')+'>'+esc(v)+'</option>').join('')}</select></div>`+
  deskTiles([['Projects',display.length],['Verified',aggregate(display,'done')+' / '+aggregate(display,'total')],['High risk',aggregate(display,'risk')],['Open reports',aggregate(display,'open')]])+
- `<div id="cityMap" aria-label="Project locations"></div><p hidden>Street layer unavailable. Use the project list below.</p>${warnings.map(s=>'<p class="note warn">'+esc(s)+'</p>').join('')}`+
+ riskLegend35(display)+`<div id="cityMap" aria-label="Project locations"></div><p hidden>Street layer unavailable. Use the project list below.</p>${warnings.map(s=>'<p class="note warn">'+esc(s)+'</p>').join('')}`+
  tableBox(['Project','Department','Progress','Forecast','Risk','Session'],display.map(o=>`<tr><td><b>${esc(o.name)}</b><small>PIN ${esc(o.pin)} · ${o.zones.length} zones</small></td><td>${esc(o.department)}</td><td>${o.done} / ${o.total}</td><td>${formatDay(o.finish)}</td><td>${o.risk} high · ${o.open} reports</td><td>${o.id===project.id?'Current':(o.error?'<b>Stale data</b>':'')+'<button data-switch="'+o.id+'">Open</button> <button data-unlink="'+o.id+'">Unlink</button>'}</td></tr>`))+
  '<h3>Department totals</h3>'+tableBox(['Department','Projects','Verified','Listed budgets','Simulated spend'],departments.filter(d=>!departmentView||departmentView===d).map(d=>{
   const list=display.filter(o=>o.department===d);
@@ -78,12 +78,18 @@ function cityControls(){
  const node=$('#cityMap'),bounds=L.latLngBounds([]);
  cityMap=buildMap(node,[sites[0].zones[0].lat,sites[0].zones[0].lon],13);
  for(const s of sites)for(const z of s.zones){
-  const here=L.latLng(z.lat,z.lon),text=esc(s.name+' · '+z.code+' · '+z.name);
+  const here=L.latLng(z.lat,z.lon),text=esc(s.name+' · '+z.code+' · '+z.name+' · '+z.risk+' · '+z.reports+' open reports');
+  const tone=riskColour35[z.risk]||'#536879';
+  if(showHeat35&&['High','Watch'].includes(z.risk)){
+   const size=Math.min(210,104+z.reports*13+z.high*16+z.watch*6);
+   L.marker(here,{interactive:false,keyboard:false,zIndexOffset:-300,icon:L.divIcon({className:'spot35',iconSize:[size,size],html:'<div style="--heat:'+tone+'"></div>'})}).addTo(cityMap);
+  }
   bounds.extend(here.toBounds(2*z.radius));
-  L.circle(here,{radius:z.radius,color:s.risk?'#b74c21':'#1766bc',fillOpacity:.24}).addTo(cityMap).bindTooltip(text);
-  L.marker(here,{icon:L.divIcon({className:'sitePin',html:'<span style="background:#173e65">'+esc(z.code)+'</span>',iconSize:[48,30]})}).addTo(cityMap).bindPopup(text);
+  L.circle(here,{radius:z.radius,color:tone,fillOpacity:.24}).addTo(cityMap).bindTooltip(text);
+  L.marker(here,{icon:L.divIcon({className:'sitePin',html:'<span style="background:'+tone+'">'+esc(z.code)+'</span>',iconSize:[48,30]})}).addTo(cityMap).bindPopup(text);
  }
  cityMap.fitBounds(bounds,{padding:[26,26],maxZoom:16});
+ $('#heat35').onclick=()=>{showHeat35=!showHeat35;renderDesk();};
  $('#departmentView').onchange=e=>{departmentView=e.target.value;renderDesk();};
  $('#linkSite').onclick=()=>{
   openSheet('Link another project',`<form id="linkForm"><label>Private Project Manager link<input id="remoteProject" type="password" required autocomplete="off"></label><p>Use only links you manage. This tab forgets linked projects when you reload or sign out. A link gives full manager access.</p><p id="planError" role="alert"></p><button class="primary">Link project</button></form>`);

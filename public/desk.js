@@ -62,7 +62,7 @@ function paymentsDesk(list){
  const total=groupSum(active),paid=groupSum(active.filter(j=>j.paid)),held=groupSum(active.filter(blockedGate)),eligible=groupSum(active.filter(j=>j.gate==='Eligible'));
  const missing=active.filter(j=>!j.amount).length;
  return deskHeading('Milestone ledger','One INR value per activity. Totals include priced, scheduled work only. All payments are simulated.')+
- escrowPanel()+deskTiles([['Contracted',cash(total)],['On hold',cash(held)],['Eligible now',cash(eligible)],['Gross settled',cash(paid)]])+
+ escrowPanel()+reconciliation35(active)+deskTiles([['Contracted',cash(total)],['On hold',cash(held)],['Eligible now',cash(eligible)],['Gross settled',cash(paid)]])+
  `<div class="fundBar" aria-label="Recorded, eligible, held and other contracted amounts">${[paid,eligible,held].map(v=>`<span style="width:${total?100*v/total:0}%"></span>`).join('')}</div>
  <p class="small">Unsettled gross · ${cash(total-paid)} · ${missing} live activities without amounts · ${list.length-active.length} drafts excluded</p>
  ${project.board?.budget!=null&&!deskState.vendor&&!deskState.zone?`<div class="note ${total>project.board.budget?'warn':'blue'}">Project budget ${cash(project.board.budget)} · ${total>project.board.budget?'Over budget':'Unallocated'} ${cash(Math.abs(project.board.budget-total))}</div>`:''}
@@ -82,14 +82,15 @@ function inspectionDesk(list){
  <td>${reportButton(j,r)}${role==='Inspector'?workJump(j.uid,'Review'):''}</td></tr>`));
 }
 function vendorDesk(model){
- const vendors=model.vendors.filter(v=>!deskState.vendor||v.id===deskState.vendor);
+ const ranked=model.vendors.slice().sort((a,b)=>(b.score??-1)-(a.score??-1)||b.rated-a.rated||a.name.localeCompare(b.name));
+ const vendors=ranked.filter(v=>!deskState.vendor||v.id===deskState.vendor);
  return deskHeading('Vendor performance','Results by company. Drafts are excluded once work is scheduled. A score needs an inspection decision.')+
- tableBox(['Contractor','Delivery','Quality score','Returned','Late','Confirmed defects','Delivery risk'],vendors.map(v=>`<tr>
- <td><b>${esc(v.name)}</b><br><button class="text" data-vendor-focus="${esc(v.id)}">View activities</button></td>
- <td>${v.done} / ${v.total} verified<small>${v.refusals} declined</small></td>
+ tableBox(['Rank','Contractor','Delivery','Performance','Returned','Late','Confirmed defects','Delivery risk'],vendors.map(v=>`<tr>
+ <td>${v.score==null?'—':1+ranked.filter(o=>o.score>v.score).length}</td><td><b>${esc(v.name)}</b><br><button class="text" data-vendor-focus="${esc(v.id)}">View activities</button></td>
+ <td>${v.done} / ${v.total} verified<small>${v.refusals} declined · ${v.done?Math.round(100*(v.done-v.late)/v.done)+'% on time':'No deliveries'}</small></td>
  <td>${v.score==null?'Unrated':`<strong>${v.score}/100</strong><progress max="100" value="${v.score}"></progress>`}<small>${v.rated} reviewed</small></td>
  <td>${v.failed}</td><td>${v.late}</td><td>${v.defects}</td><td>${coloured(v.risk)}</td></tr>`))+
- `<details open><summary>How to read these scores</summary><p>Start at 100. Subtract up to 40 points for the share of reviewed activities returned for rework, 30 for the share of verified activities submitted or signed off late and 30 for confirmed repairs per reviewed activity. Unverified complaints have no penalty.</p>
+ `<details open><summary>How to read these scores</summary><p>Equal scores share a rank. Unrated vendors have no rank. Start at 100. Subtract up to 40 points for the share of reviewed activities returned for rework, 30 for the share of verified activities submitted or signed off late and 30 for confirmed repairs per reviewed activity. Unverified complaints have no penalty.</p>
  <p>Scores below 65 flag high risk, below 85 flag watch. Current project blockers can raise risk independently. These are project indicators, not contractor ratings for tender decisions. Review the sample size, work history and delay causes.</p></details>`;
 }
 function deliveryDesk(model,list){
@@ -129,6 +130,7 @@ function renderDesk(){
  const tab=ds.tab,box=$('#insights');
  $('#workspace').classList.toggle('showDesk',tab!=='work');
  renderTools(tabs);
+ trackControls35(tab);
  box.hidden=tab==='work'||tab==='map';
  if(box.hidden){
   box.innerHTML='';

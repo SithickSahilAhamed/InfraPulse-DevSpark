@@ -519,6 +519,7 @@ function inspectorView(){
    j.checks.map((check,i)=>'<label><input type="checkbox" id="check'+i+'">'+esc(check)+'</label>').join('')+
    (shared?'<label><input type="checkbox" id="safetyReview">I inspected site safety, checked each stage for reuse and reviewed all visual alerts.</label>':'')+
    (shared&&r.stamps?.some(t=>t.geo.offline)?'<label class="note warn"><input type="checkbox" id="offlineChecked"> I verified offline capture times against independent work records.</label>':'')+
+   (shared&&(r.screen?.reuse?.length||r.screen?.similar?.length)?'<label>Possible reuse · how did you verify the originals?<textarea id="reuseNote" minlength="8" maxlength="400" placeholder="Required for sign-off. Record the capture or field log you checked."></textarea></label>':'')+
    (shared&&r.sharePublic?'<label><input type="checkbox" id="releasePublic">Publish before and after on the public QR page. I checked both for sensitive details.</label>':'')+
    '<label>Reason for rework<textarea maxlength="600" id="reason" placeholder="Required when returning work"></textarea></label><div class="flex">'+button('return','Return for rework','danger')+button('verify','Verify milestone','primary','check',shared&&!r.screen?.pass?'disabled':'')+'</div>';
  }else if(j.state==='Verified')html+='<div class="flex">'+nextAction()+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
@@ -534,7 +535,7 @@ function decide(verify){
  if(verify&&(!Number.isFinite(value)||value<j.minimum||(j.unit||metrics[j.i][1])==='%'&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
  if(shared&&verify&&!r.screen?.pass)return refuse('Verification refused',j,'Return the evidence for fresh photos. This submission did not pass screening.');
  if(shared&&verify&&!$('#safetyReview').checked)return refuse('Verification refused',j,'Confirm safety and evidence review.');
- if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,safety:verify,offlineChecked:$('#offlineChecked')?.checked===true,approvedPublic:$('#releasePublic')?.checked===true,checks:verify});
+ if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,reuseNote:$('#reuseNote')?.value,safety:verify,offlineChecked:$('#offlineChecked')?.checked===true,approvedPublic:$('#releasePublic')?.checked===true,checks:verify});
  r.reason=verify?j.checks.join(' · ')+' · '+j.spec+' · '+metrics[j.i][0]+' '+value+' '+metrics[j.i][1]:reason;
  r.outcome=verify?'Verified':'Returned for rework';r.decision=stamp();r.by=actor();r.value=value;
  j.state=verify?'Verified':'Rework';j.correction=verify?'':reason;

@@ -4,25 +4,41 @@ const authStorage='ip.team.session.v1';
 const cacheImages=new Map();
 function teamBoot(){
  if(location.hash.startsWith('#site='))return;
- const toggle=solo=>{
+ const show=mode=>{
+  const solo=mode==='solo',create=mode==='create',join=mode==='join';
   if(solo)loadBundle();
   $('#solo').hidden=!solo;$('#online').hidden=solo;
-  $('#teamTab').setAttribute('aria-pressed',String(!solo));$('#soloTab').setAttribute('aria-pressed',String(solo));
-  $('#loginProject').textContent=solo?project.name:'One corridor. One shared plan.';
-  $('#loginZone').textContent=solo?project.road+' · '+siteLabel():'Coordinate crews, review site photos and sign off each handover.';
-  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice in this tab':'Shared workspace · V26 · Online');
+  $('#joinPanel').hidden=!join;$('#demoPanel').hidden=mode!=='demo';
+  $('#createForm').hidden=$('#customFoot').hidden=$('#createHelp').hidden=!create;
+  const tab=solo?'demo':mode;
+  for(const [id,k] of [['teamTab','join'],['configure25','create'],['demo35','demo']]){
+   $('#'+id).setAttribute('aria-pressed',String(k===tab));$('#'+id).onclick=()=>show(k);
+  }
+  $('#loginTitle').textContent=({join:'Join your team',create:'Create a project',demo:'Try InfraPulse',solo:'Choose a role'})[mode];
+  $('#loginProject').textContent=solo?project.name:'One project for your whole team.';
+  $('#loginZone').textContent=solo?project.road+' · '+siteLabel():'Plan work, check site photos and track payments together.';
+  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice on this device':create?'Project manager setup':join?'Shared project access':'Sample data only');
+  $('#joinError').textContent='';
+  if(!join){$('#joinKey').value='';$('#joinRole35').textContent='';}
+  $('#joinKey').type='password';$('#peek35').textContent='Show';$('#peek35').setAttribute('aria-pressed','false');
  };
- $('#soloTab').onclick=()=>toggle(true);$('#teamTab').onclick=()=>toggle(false);
- toggle(location.hash==='#citizen');
+ $('#soloTab').onclick=()=>show('solo');
+ $('#peek35').onclick=e=>{
+  const field=$('#joinKey'),reveal=field.type==='password';field.type=reveal?'text':'password';
+  e.currentTarget.textContent=reveal?'Hide':'Show';e.currentTarget.setAttribute('aria-pressed',String(reveal));
+ };
+ $('#joinKey').oninput=e=>{
+  $('#joinError').textContent='';
+  const raw=e.target.value.trim(),part=raw.split('#join=').at(-1).split('~')[0].split('.');
+  const name=part[1]?.startsWith('vendor')?'Vendor':({admin:'Project Manager',inspector:'Inspector',finance:'Finance',citizen:'Citizen'})[part[1]];
+  $('#joinRole35').textContent=typeof name==='string'&&part.length===3?'Invite for '+name+' · Access checked when you join.':'';
+ };
+ show(location.hash==='#citizen'?'solo':'join');
  $('#joinForm').onsubmit=e=>{e.preventDefault();joinProject($('#joinKey').value);};
  const fieldHelp=$('#modeHelp').textContent;
  $('#runMode').onchange=()=>{$('#modeHelp').textContent=$('#runMode').value==='field'?fieldHelp:'Practice the full sequence now with illustrated evidence. Inspection and handover rules still apply.';};
  setupVendorRows();
- $('#configure25').onclick=e=>{
-  const field=$('#createForm');field.hidden=!field.hidden;$('#customFoot').hidden=field.hidden;
-  e.currentTarget.setAttribute('aria-expanded',String(!field.hidden));e.currentTarget.textContent=field.hidden?'Create a custom project':'Hide project setup';
-  if(!field.hidden)$('#teamName').focus();
- };
+ $('#runMode').onchange();
  $('#openFort').onclick=()=>joinProject('',{op:'fortDemo'});
  $('#runSample').onclick=()=>{
   const zones=example().zones;
@@ -63,7 +79,7 @@ async function joinProject(raw,body={op:'read'}){
  if(joinRunning||account)return;
  const [key,preferred]=raw.trim().split('#join=').at(-1).split('~');
  if(body.op==='read'&&!/^[a-f0-9]{32}\.(?:[a-z]{5,12}|vendor[a-f0-9]{16})\.[a-f0-9]{32}$/.test(key)){
-  $('#joinError').textContent='Paste your complete private invitation link.';return;
+  $('#joinError').textContent='This link looks incomplete. Copy the full link from Invite team and paste it here.';return;
  }
  joinRunning=true;
  $('#joinError').textContent='Connecting…';
@@ -84,7 +100,7 @@ async function joinProject(raw,body={op:'read'}){
  }catch(e){
   if(e.status===401)try{sessionStorage.removeItem(authStorage);}catch{}
   if(shared){syncLabel(false);notice(friendlyError(e),true);}
-  else $('#joinError').textContent=friendlyError(e);
+  else {$('#joinError').textContent=friendlyError(e);$('#joinError').scrollIntoView({block:'nearest'});}
  }finally{
   joinRunning=false;
   for(const b of document.querySelectorAll('.loginContent button'))b.disabled=false;
@@ -108,7 +124,7 @@ function invitation(r){
 function inviteTeam(){
  if(!shared?.links)return;
  const ids=['admin',...project.vendors.map(v=>v.id),'inspector','finance','citizen'];
- openSheet('Invite your team',`<p>Save your Project Manager link. Share each private link only with its intended recipient. Anyone with the link can act in that role.</p>
+ openSheet('Invite your team',`<p><b>First, save your Project Manager link.</b> Then select Copy link beside each teammate’s role and send it privately. They can open it directly on their device. Anyone with the link can act in that role.</p>
  <div class="flex space"><button data-fleet="addVendor">+ Add vendor</button><button class="primary" data-fleet="assign">+ Assign work</button></div>
  <div class="inviteList">${ids.map(id=>{
   const a=teamAccount(id),list=workFor(id);
@@ -225,7 +241,7 @@ async function sendTeam(op,extra={}){
   if(sending)body.evidence=await shareEvidence(sending.draft);
   const data=await submitOperation(body);
   if(sending)removeFieldDraft(sending);
-  if(['transfer','fund','bill','retention','award','settle','freeze','release','decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
+  if(['compareReport','transfer','fund','bill','retention','award','settle','freeze','release','decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
   const addedZone=op==='vendorAdd'&&body.vendors?.find(v=>v.work)?.work.zone;
   await adopt(data,body.plan?.code||addedZone);
   if(op==='seen')openInbox();

@@ -14,7 +14,9 @@ function verificationPanel(){
  return `<div class="photoPage"><div class="flex between"><div><h2>Photo verification</h2>
  <p>Compare an untouched photo with the detections drawn on a separate copy.</p></div>
  <div class="flex"><button id="loadRoad">Use sample</button><button class="primary" id="chooseShot">Choose original photo</button><input type="file" hidden accept="image/jpeg,image/png,image/webp" id="localShot" aria-label="Original image"></div></div>
- <p id="photostatus" role="status"></p><div id="photoOutput"></div>
+ <div class="switch35"><button aria-pressed="true" data-check-mode="one">Single photo</button><button aria-pressed="false" data-check-mode="two">Before and after</button></div>
+ <section id="pairLab" hidden></section>
+ <div id="singleLab"><p id="photostatus" role="status"></p><div id="photoOutput"></div></div>
  <p class="small">JPEG, PNG or WebP up to 15 MB. This check runs on your device. It does not submit photos, verify where they were taken or approve work.</p></div>`;
 }
 function photoResults(){
@@ -65,6 +67,7 @@ async function checkOriginal(file){
  if(photoTrial===s)photoResults();
 }
 function photoControls26(){
+ pairControls35();
  $('#chooseShot').onclick=()=>$('#localShot').click();
  $('#localShot').onchange=e=>{const f=e.target.files[0];if(f)checkOriginal(f);};
  $('#loadRoad').onclick=()=>checkOriginal(null);

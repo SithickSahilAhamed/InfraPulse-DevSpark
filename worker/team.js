@@ -443,6 +443,11 @@ function apply(p,role,b,photos){
   check(!pendingExtension(j),'Withdraw the pending extension or wait for the Project Manager before submitting evidence.');
   const r=evidence(b,j,z,photos);r.scene=j.i%3;r.sharePublic=b.evidence.sharePublic===true||r.images.every(i=>i==='illustration');
   if(p.daily&&!p.rehearsal)check(!r.illustrated,'Field projects need three site photos. Use a rehearsal project for illustrations.');
+  const matches=priorMatches(p,r);
+  if(matches.length){
+   r.screen.reuse=matches;r.screen.warnings.push(...matches);
+   if(r.screen.pass)r.screen.recommendation='Check possible reuse against the original files before signing.';
+  }
   r.late=phase(p,j,istMinute())==='Expired';
   j.history.push(r);j.state='In review';
   notifyTeam(p,['admin','inspector'],z,j,'Inspection requested',j.vendor+' · Revision '+r.rev);
@@ -457,6 +462,10 @@ function apply(p,role,b,photos){
    check(b.safety===true,'Confirm the on-site safety and evidence checks.');
    if(r.stamps?.some(t=>t.geo.offline)){
     check(b.offlineChecked===true,'Verify the delayed upload against the daily records first.');r.offlineChecked=true;
+   }
+   if(r.screen.reuse?.length||r.screen.similar?.length){
+    check(typeof b.reuseNote==='string'&&b.reuseNote.trim().length>=8,'Document the original photo check or return the evidence.');
+    r.reuseNote=str(b.reuseNote,400);
    }
    r.safety=true;
    number(b.value,j.minimum,j.unit==='%'?100:1000000);
@@ -496,6 +505,19 @@ function apply(p,role,b,photos){
   const id=z.code+'-'+(101+n);
   z.reports.push({id,n,i:j.i,reason:str(b.reason,600),at:now(),rev:j.history.length});
   return audit('Discrepancy opened',id+' · Settlement on hold pending investigation.');
+ }
+ case 'compareReport':{
+  allow('inspector');const report=z.reports[b.n];
+  check(Number.isInteger(b.n)&&report?.public&&report.photo&&!report.closed&&j&&j.i===report.i,'Reopen the current citizen report.');
+  const target=j.history[report.rev-1]||j.history.at(-1);
+  check(target&&target.rev===b.rev&&!target.illustrated,'Use the matching vendor site photo.');
+  const change=number(b.change,0,100);
+  check(Number.isInteger(change)&&Number.isInteger(b.dark)&&b.dark>=0&&b.dark<=64);
+  const result={rev:b.rev,at:now(),change,dark:b.dark,note:str(b.note,320),objects:str(b.objects,400)};
+  report.comparisons??=[];check(report.comparisons.length<10,'Comparison log full.');
+  report.comparisons.push(result);
+  notifyTeam(p,['admin'],z,j,'Comparison logged',report.id+' · Inspector reviewed vendor revision '+b.rev);
+  return audit('Citizen photo comparison',report.id+' · R'+b.rev+' · '+change+'% brightness difference · Advisory only');
  }
  case 'triage':{
   allow('inspector');const r=z.reports[b.n];check(Number.isInteger(b.n)&&r?.public&&!r.closed&&!r.repair&&!r.hold);
@@ -570,6 +592,7 @@ async function response(p,version,role,message='',secret=null){
   for(const r of z.reports)if(r.public){
    delete r.digest;delete r.nonce;delete r.ticket;
    if(role!=='inspector'){delete r.photo;delete r.location;}
+   if(role!=='admin'&&role!=='inspector')delete r.comparisons;
    if(role==='finance'){delete r.reason;delete r.feedback;}
   }
   if(role==='citizen')z.reports=z.reports.filter(r=>!r.public).map(({id,i,closed,repair,reason})=>({id,i,closed,repair,reason}));
@@ -592,7 +615,7 @@ async function response(p,version,role,message='',secret=null){
    if(!own&&role!=='inspector'){
     if(role==='citizen'||role.startsWith('vendor')){j.history=[];delete j.correction;}
     else for(const r of j.history){delete r.images;delete r.quality;
-     if(role!=='admin'){delete r.times;delete r.fingerprints;delete r.stamps;}}
+     if(role!=='admin'){delete r.reuseNote;delete r.times;delete r.fingerprints;delete r.stamps;}}
    }
   }
  }
@@ -603,6 +626,7 @@ export async function teamApi(request,db){
   check(request.method==='POST'&&request.headers.get('content-type')?.startsWith('application/json'),'Use JSON POST.',405);
   check(+request.headers.get('content-length')<1024000,'Upload is too large.',413);
   let b=await request.json();
+  if(b.op==='walkthrough')return json(walkthrough(b.days));
   const demo=b.op==='fortDemo';if(demo)b={...fortPlan(),op:'create'};
   if(typeof b.op==='string'&&b.op.startsWith('public'))return await communityApi(db,b);
   if(b.op==='create'){
@@ -1009,6 +1033,10 @@ function handleTransfer(p,z,j,role,b,audit){
  const entry={at:now(),by:inspector?'Inspector':role===a.vendorId?a.vendor:j.vendor,note:str(b.note,480)};
  if(!inspector){
   check(b.checked===true,'Confirm the joint site walk and safety check.');
+  if(['release','receive'].includes(b.action)){
+   check(b.walk?.access===true&&b.walk?.hazards===true&&b.walk?.scope===true,'Review access, site hazards and outstanding scope before signing.');
+   entry.walk={access:true,hazards:true,scope:true};
+  }
   if(z.strict)entry.geo=locationCheck(z,b.geo);
  }
  let record=t.record,title;
@@ -1084,4 +1112,92 @@ function fillFort(p){
  apply(p,first.vendorId,{...args,op:'start'},[]);
  apply(p,first.vendorId,{...args,op:'progress',percent:60,note:'Rehearsal · 60 m of the planned 100 m resurfaced. Compaction check pending. The photo is a training reference from a different site.'},[]);
  first.updates[0].photo='reference';
+}
+
+// Run only against a fresh in-memory fixture. No credentials, storage, or user records.
+function walkthrough(days=2){
+ check(Number.isInteger(days)&&days>=1&&days<=14,'Choose 1 to 14 days.');
+ const plan=fortPlan(),p={id:random(),...projectFields(plan),rehearsal:true,daily:false,vendors:[],zones:[],events:[]};
+ p.zones=plan.zones.map(raw=>zoneOf(raw,p));
+ fillFort(p);
+ const z=p.zones[0],jobs=z.jobs,frames=[];
+ const call=(who,op,i=0,extra={})=>apply(p,who,{op,zone:z.code,i,...extra},[]);
+ const vendor=(i,op,extra)=>call(jobs[i].vendorId,op,i,extra);
+ function frame(actor,title,body,i=0){
+  const item=jobs[i],ev=p.events.at(-1);
+  frames.push({actor,title,body,i,event:ev.stage,detail:ev.reason,
+   jobs:jobs.map(j=>({name:j.name,vendor:j.vendor,start:j.startDate,end:j.endDate,state:j.state,gate:settlementGate(z,j),amount:j.amount,progress:j.updates?.at(-1)?.percent||0,revision:j.history.length,score:j.history.at(-1)?.screen.score})),
+   transfers:jobs.flatMap(j=>transfers(z,j).map(t=>({state:t.state,certificate:t.record?.certificate}))),
+   open:z.reports.filter(r=>!r.closed).length,escrow:costState(p),ref:item.receipt?.ref});
+ }
+ const submit=(i,poor=false)=>{
+  vendor(i,'progress',{percent:100,note:'Site work complete. Request inspection.'});
+  const list=[0,1,2];
+  vendor(i,'submit',{evidence:{images:list.map(()=> 'illustration'),times:list.map(now),results:[[],[],[]],
+   quality:list.map(k=>({note:'Simulated sample',mean:120,focus:poor&&k===2?5:140,contrast:55,width:960,height:640,signature:'10'.repeat(32),grid:Array(64).fill(100+k*21)}))},
+   receipts:{stamps:[],fingerprints:[null,null,null]}});
+ };
+ const verify=i=>call('inspector','verify',i,{rev:jobs[i].history.length,safety:true,checks:true,value:[97,110,100][i],approvedPublic:true});
+ const pay=i=>{
+  const j=jobs[i],amount=j.amount;
+  call('finance','bill',i,{amount,penalty:i?0:4000,retention:amount*.05,reason:'Sample terms • 5% retention'+(i?'':' and ₹4,000 deduction for surface rectification')});
+  call('finance','settle',i,{amount,bill:j.bill.id});
+ };
+ const sign=(i,action)=>vendor(action==='release'?i-1:i,'transfer',{i,action,from:jobs[i-1].uid,rev:jobs[i-1].history.length,checked:true,walk:{access:true,hazards:true,scope:true},note:action==='release'?'Crew cleared and surface checked.':'Access checked and accepted.'});
+ frame('Project Manager','One road, three contracts','The asphalt crew holds A1. Resurfacing is 60% complete. Markings and footpath reinstatement must wait for clearance.');
+ vendor(1,'accept');vendor(2,'accept');vendor(1,'start');
+ frame('Clear Line','Early start blocked','The second vendor accepted the work. The system still refuses access while the first crew holds A1.',1);
+ vendor(0,'extension',{days,photo:'illustration',consent:true,reason:'Rain stopped the roller. Allow the base to dry.'});
+ const preview=extensionPlan(p,z,jobs[0],days);
+ frame('Harbour Roads','Rain delay reported','The requested '+days+' extra days would move '+(preview.moves.length-1)+' dependent bookings. Existing dates stay in force until approval.');
+ const baseline=structuredClone(p);
+ call('admin','approveDelay',0,{preview,requestId:jobs[0].extensions[0].id,finding:'Weather log reviewed.'});
+ assignmentChanges(p,baseline,{op:'approveDelay'});
+ frame('Project Manager','Dependent dates updated','The manager accepted the extension. Both following activities moved automatically, preserving their original durations.');
+ vendor(1,'accept');vendor(2,'accept');
+ submit(0,true);
+ frame('Harbour Roads','Three stages submitted','The final view is blurry. Even with a good average, a stage below 60 prevents approval. These are simulated image measurements.');
+ call('inspector','return',0,{rev:1,reason:'Replace the blurred after photo and resubmit the surface test.'});
+ frame('Inspector','Rework required','The first revision stays in the audit record. The zone and payment remain locked.');
+ submit(0);verify(0);
+ frame('Inspector','Second revision verified','The new photos pass screening. The inspector checks safety and records 97% compaction against the 95% minimum.');
+ call('citizen','report',0,{reason:'Loose asphalt near the kerb.'});
+ call('finance','settle',0,{amount:jobs[0].amount});
+ frame('Citizen and Finance','Complaint blocks settlement','A resident reports loose material. The open investigation prevents settlement and handover.');
+ call('inspector','resolve',0,{n:0,finding:'Walked the kerb with the crew. Sweeping debris removed. Surface intact.'});
+ sign(1,'release');
+ frame('Harbour Roads','Outgoing crew releases A1','The inspector closes the complaint after a site walk. Harbour Roads records the condition. Clear Line must still accept.');
+ sign(1,'receive');
+ frame('Clear Line','Joint handover signed','The receiving crew confirms access and hazards. The signed certificate identifies the verified revision.',1);
+ call('finance','fund',0,{amount:400000,reason:'Demo project budget'});pay(0);
+ frame('Finance','First payout recorded','₹2,40,000 gross less ₹4,000 in deductions and ₹12,000 retained gives ₹2,24,000 net. No money moves.');
+ vendor(1,'start');submit(1);verify(1);sign(2,'release');sign(2,'receive');pay(1);
+ frame('Inspector and Finance','Markings verified','The inspector records 110 mm against the 100 mm minimum. Fort Civil accepts the site. The second invoice settles.',1);
+ vendor(2,'start');submit(2);verify(2);pay(2);
+ frame('Fort Civil','Footpath reinstated','The crew completes the final package. All three milestones are signed off. Finance keeps 5% in reserve.',2);
+ jobs.forEach(j=>call('finance','retention',j.i,{reason:'Simulated warranty review complete.'}));
+ frame('Finance','Project reconciled','After a simulated warranty review, retained amounts are released. ₹3,56,000 paid plus ₹44,000 available matches the original deposit.',2);
+ return {frames,days};
+}
+
+// Client visual signatures are advisory. Preserve exact hash rejection in checkBundle.
+function priorMatches(p,r){
+ if(r.illustrated)return [];
+ const flags=[];
+ for(const [stage,q] of r.quality.entries()){
+  if(Math.max(...q.grid)-Math.min(...q.grid)<30)continue;
+  let found=false;
+  for(const site of p.zones)for(const job of site.jobs)for(const rev of job.history){
+   if(found||rev.illustrated||!rev.quality)continue;
+   for(const [k,prev] of rev.quality.entries()){
+    if(!prev.signature||prev.grid?.length!==64)continue;
+    const bits=[...prev.signature].filter((v,i)=>v!==q.signature[i]).length;
+    const delta=q.grid.reduce((n,v,i)=>n+Math.abs(v-prev.grid[i]),0)/64;
+    if(bits<=4&&delta<8){
+     flags.push(['Before','During','After'][stage]+' resembles '+site.code+' activity '+(job.i+1)+' R'+rev.rev+' '+['before','during','after'][k]+'.');found=true;break;
+    }
+   }
+  }
+ }
+ return flags;
 }

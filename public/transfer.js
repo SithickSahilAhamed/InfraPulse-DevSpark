@@ -25,13 +25,14 @@ document.addEventListener('click',e=>{
  const t=pendingWalks().find(r=>walkKey(r)===button.dataset.walk);if(!t)return;
  const a=button.dataset.way,{j,z}=findPackage(t.uid),source=findPackage(t.from).j;
  const detail=t.record;
- const entry=(name,x)=>x?`<div class="logLine"><b>${name} · ${esc(x.by)}</b><p>${esc(x.note)}</p><small>${istDate(x.at)} · ${esc(x.geo?.msg||'No device reading')}</small></div>`:'';
+ const entry=(name,x)=>x?`<div class="logLine"><b>${name} · ${esc(x.by)}</b><p>${esc(x.note)}</p>${x.walk?'<p>Confirmed · site access, hazards and outstanding work</p>':''}<small>${istDate(x.at)} · ${esc(x.geo?.msg||'No device reading')}</small></div>`:'';
  const info=`<h3>${esc(project.name)} · ${esc(z.code+' · '+z.name)}</h3><p>${esc(t.source+' · '+t.sourceVendor)} · R${t.rev}</p><p>Receiving work · ${esc(t.destination+' · '+t.company)}</p><p>${esc(source.spec)} · ${measurement(source)}</p><p>${esc(t.state)} · ${project.rehearsal?'Rehearsal':'Field record'}</p>${entry('Released',detail?.release)}${entry('Accepted',detail?.receive)}${entry('Disputed',detail?.dispute)}${(t.previous||[]).map(x=>entry('Earlier dispute',x.dispute)+entry(x.result==='repair'?'Repair ordered':'Repeat walk requested',x.retired)).join('')}`;
  if(a==='view')return openSheet(detail?.certificate?'Handover certificate · '+detail.certificate:'Transfer record',info+'<p>Role acknowledgements for this demonstration. No legal signature.</p><button data-act="print" class="primary">Print / Save PDF</button>');
  const vendor=role==='Vendor';
  const label={release:'Release site',receive:'Accept site',dispute:'Dispute condition',repair:'Order repair',clear:'Repeat site walk'}[a];
  openSheet(label,`<form id="walkForm">${info}<label>Condition and next steps<textarea required maxlength="480" id="walkNote"></textarea></label>
- ${vendor?'<label><input type="checkbox" required> We inspected the site together and checked access, hazards and unfinished work.</label>':''}
+ ${vendor?'<label><input type="checkbox" required> We inspected the site together.</label>':''}
+ ${vendor&&a!=='dispute'?'<fieldset><legend>Joint inspection record</legend><label><input id="walkAccess" type="checkbox" required> We confirmed safe access for the next crew.</label><label><input id="walkHazards" type="checkbox" required> We checked barriers and outstanding hazards.</label><label><input id="walkScope" type="checkbox" required> We checked the approved scope and recorded any unfinished items.</label></fieldset>':''}
  <p>${vendor&&z.strict?'A current location reading inside the zone is required. ':''}${a==='clear'?'Both crews must sign again.':a==='repair'?'The outgoing crew will need a new inspection.':a==='dispute'?'The next start and unsettled payment are blocked pending inspector review.':''}</p>
  <p id="planError" role="alert"></p><button class="primary">${label}</button></form>`);
  $('#walkForm').onsubmit=async ev=>{
@@ -39,7 +40,7 @@ document.addEventListener('click',e=>{
   try{
    const geo=vendor&&z.strict?await getFix(z):undefined;
    if(!f.isConnected||!sheet.open)return;
-   await sendTeam('transfer',{i:j.i,zone:z.code,rev:t.rev,from:t.from,action:a,note:$('#walkNote').value.trim(),checked:true,geo});
+   await sendTeam('transfer',{i:j.i,zone:z.code,rev:t.rev,from:t.from,action:a,note:$('#walkNote').value.trim(),checked:true,walk:{access:$('#walkAccess')?.checked,hazards:$('#walkHazards')?.checked,scope:$('#walkScope')?.checked},geo});
   }catch(err){if(f.isConnected)$('#planError').textContent=err.message;}
   finally{f.querySelector('button').disabled=false;}
  };

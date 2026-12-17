@@ -41,5 +41,6 @@ async function compareImages(reference,citizen,node,ta=false){
    grid.append(square);
   }
   node.append(prompt,grid);
+  return {change:diff,dark:areas.filter(v=>v < -55).length,objects:Vision.summary(pair).slice(0,400)};
  }catch(e){node.textContent=e.message==='blank'?t('Too little detail for comparison. Try a clearer photo.','தெளிவான படத்தைப் பயன்படுத்தவும்.'):t('AI unavailable on this device. The inspector can still review both photos.','AI கிடைக்கவில்லை. ஆய்வாளர் படங்களை ஆய்வு செய்யலாம்.');}
 }
