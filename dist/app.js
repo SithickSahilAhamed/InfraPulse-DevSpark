@@ -38,11 +38,90 @@ const esc=escapeHTML;
 const draft=()=>({images:[null,null,null],times:[],results:null,test:false,busy:false,msg:'',error:false});
 const planChecks=['Depth and cover recorded before backfill','Surface and compaction records signed','Width and spacing match the marking plan'];
 let projects=[], project,zone,jobs,reports,events,current,review,role='Planner';
+// Fixed training identities, intentionally visible to presenters.
+// Vendor slots follow the three activities in each configurable work zone.
+const accounts=[
+ {id:'admin',label:'Planner',role:'Planner',description:'Register projects, assign crews and schedule work.'},
+ {id:'inspector',label:'Inspector',role:'Inspector',description:'Review evidence, verify milestones and investigate reports.'},
+ {id:'finance',label:'Finance',role:'Finance',description:'Check holds and record simulated settlements.'},
+ {id:'citizen',label:'Citizen',role:'Citizen',description:'View community progress and report discrepancies.'},
+ ...['A','B','C'].map((letter,i)=>({id:'vendor'+letter.toLowerCase(),label:'Vendor '+letter,role:'Vendor',slot:i}))
+];
+const demoPassword='demo123';
+let account=null;
+const accountFor=(name,index)=>accounts.find(a=>a.role===name&&(name!=='Vendor'||a.slot===index));
+function selectAccount(a){
+ $('#username').value=a.id;
+ $('#password').value=demoPassword;
+ $('#loginError').textContent='';
+ for(const b of document.querySelectorAll('[data-user]'))b.setAttribute('aria-pressed',String(b.dataset.user===a.id));
+ $('#accountHint').textContent=a.description||jobs[a.slot].name+' · '+jobs[a.slot].vendor+' · '+zone.code;
+}
+function showLogin(preferred=accounts[0]){
+ if(sheet.open)sheet.close();
+ const wasSignedIn=!!account;
+ if(account){log('Signed out',zone.code,'Returned to demo sign-in.');save();}
+ account=null;role=null;
+ $('#workspace').hidden=true;
+ $('#reset').hidden=true;
+ $('#view').replaceChildren();
+ $('#audit').replaceChildren();
+ $('nav').replaceChildren();
+ $('#toolbar').replaceChildren();
+ sheet.replaceChildren();
+ notice();
+ $('#loginPage').hidden=false;
+ $('#loginRoad').src=roadScene(-1,false,zone.code);
+ $('#loginProject').textContent=project.name;
+ $('#loginZone').textContent=project.road+' · '+siteLabel();
+ $('#password').type='password';
+ $('#showPassword').textContent='Show';
+ $('#showPassword').setAttribute('aria-pressed','false');
+ $('#accountChoices').innerHTML=accounts.map(a=>`<button type="button" data-user="${a.id}">${icon(a.role)}${a.label}</button>`).join('');
+ selectAccount(preferred);
+ if(wasSignedIn)$('#loginTitle').focus();
+ window.scrollTo(0,0);
+}
+function signIn(){
+ const id=$('#username').value.trim().toLowerCase();
+ const a=accounts.find(a=>a.id===id);
+ if(!a||$('#password').value!==demoPassword){
+  $('#loginError').textContent='Incorrect demo username or password. Choose an account above to refill both fields.';
+  $('#password').focus();return;
+ }
+ account=a;
+ current=a.slot??0;
+ review=0;
+ role=a.role;
+ $('#password').value='';
+ $('#loginPage').hidden=true;
+ $('#workspace').hidden=false;
+ log('Signed in',zone.code,'Demo account selected.');
+ changeRole(a.role);
+ window.scrollTo(0,0);
+ $('#identity').focus({preventScroll:true});
+}
+function accountBar(){
+ return '<div class="flex identity" id="identity" tabindex="-1">'+icon(account.role)+'<strong>'+account.label+'</strong><span class="muted">@'+account.id+'</span></div>'+
+ '<div class="flex">'+button('switchUser','Switch account','','Vendor')+button('logout','Sign out')+'</div>';
+}
+const allowed={
+ Planner:['add','new','edit','planSummary','reportPrint','schedule','conflict','reset','clear','cancel','qr','export'],
+ Vendor:['start','pair','test','run','submit','locate','revision'],
+ Inspector:['review','return','verify','fix','resolve','cert','revision','export'],
+ Citizen:['qr','report','import'],
+ Finance:['reportPrint','cert','settle','export']
+};
+function permitted(action){
+ return account && account.role===role && (role!=='Vendor'||account.slot===current) &&
+  (['closeSheet','zone','print','dismiss','switchUser','logout','crew',...roles].includes(action)||allowed[role].includes(action));
+}
+
 const sessionKey='InfraPulse.FieldDemo.v2';
 const assigned=()=>jobs[0].state!=='Unscheduled';
 const active=j=>['Active','Rework'].includes(j.state);
 const slot=j=>j.start+' – '+j.end;
-const actor=()=>role==='Vendor'?jobs[current].vendor:role;
+const actor=()=>account?account.label+' (@'+account.id+')':'Demo';
 const ref=(i)=>'data-id="'+i+'"';
 const siteLabel=()=>zone.code+' · '+zone.name;
 const scope=()=>esc(siteLabel());
@@ -58,7 +137,7 @@ function example(){
 }
 function selectZone(p,z){
  project=p;zone=z;jobs=z.jobs;reports=z.reports;events=p.events;
- current=0;review=0;role='Planner';
+ current=account?.slot??0;review=0;role=account?.role??'Planner';
 }
 function reset(){
  projects=[example()];selectZone(projects[0],projects[0].zones[0]);
@@ -99,8 +178,7 @@ function boot(){
   }
  }catch{project=null;}
  if(!project)reset();
- if(location.hash==='#citizen')role='Citizen';
- update();
+ showLogin(location.hash==='#citizen'?accountFor('Citizen'):accounts[0]);
 }
 // Allocations use a physical segment and half-open time intervals.
 function overlapping(a,b){return a.site===b.site&&a.start<b.end&&b.start<a.end;}
@@ -273,7 +351,7 @@ function locate(){
 const stages=d=>d.test?['BEFORE','AFTER']:['BEFORE','DURING','AFTER'];
 function vendorView(){
  const j=jobs[current],d=j.draft,state=status(j),last=j.history.at(-1);
- let html=title('Vendor workspace','Choose the crew making the request.',tabs('crew',current));
+ let html=title('Vendor workspace','Signed in for '+j.name.toLowerCase()+' on '+zone.code+'.');
  html+='<section class="panel">'+title(esc(j.vendor)+' · '+j.name,scope()+' · '+slot(j)+' (simulated)',badge(state,style(state)))+
    '<div class="note blue"><b>Contract check</b> · '+esc(j.spec)+' · '+measurement(j)+'</div>';
  if(['Unscheduled','Ready','Blocked'].includes(state)){
@@ -364,7 +442,7 @@ async function selectImage(input) {
     d.images[side]=src;d.times[side]=stamp();
   } catch(e) {error=e.message;}
   d.busy=false;
-  if(role==='Vendor'&&jobs[current]===j) update(error,!!error);
+  if(role==='Vendor'&&jobs[current]===j)update(error,!!error);else save();
 }
 async function runAI() {
   const j=jobs[current],d=j.draft;
@@ -393,7 +471,7 @@ async function runAI() {
     d.msg='Analysis failed. Retry or reopen the complete offline file in a current Chrome or Edge browser with WebAssembly enabled.';
   } finally {
     d.busy=false;
-    if(visible()){render();save();}
+    if(visible())render();save();
   }
 }
 
@@ -559,7 +637,7 @@ function printView(j){
   <h3>${esc(project.name)}</h3><p>${esc(project.road)} · PIN ${project.pin} · ${esc(project.id)}</p>${rows}<p>Simulation for training only. No engineering or financial authorization.</p>${button('print','Print / Save PDF','primary space','download')}`);
 }
 function renderAudit(){
- const el=$('#audit');el.hidden=role==='Citizen';
+ const el=$('#audit');el.hidden=role==='Citizen'||role==='Vendor';
  if(el.hidden){el.innerHTML='';return;}
  el.innerHTML='<div class="flex between"><h2 class="flex">'+icon('audit')+'Decision timeline</h2>'+button('export','Export CSV','','download')+'</div><div class="log">'+
  events.slice().reverse().map(e=>`<div class="row">${icon(e.stage.includes('refused')?'conflict':'check')}<div><b>${esc(e.stage)}</b> · ${esc(e.actor)} · ${esc(e.scope)}<p>${esc(e.reason)}</p></div><time datetime="${e.at}">${local(e.at)}</time></div>`).join('')+'</div>';
@@ -577,25 +655,27 @@ function planSummary(){
  openSheet('Work plan · '+scope(),'<p>'+esc(project.name)+' · PIN '+project.pin+'</p><p class="note blue">'+(zone.strict?'Device location required within '+zone.radius+' m of the configured centre.':'Location check disabled for this simulation.')+'</p>'+detail);
 }
 function render(){
+ if(!account)return;
  const count=jobs.filter(j=>j.state==='Verified').length;
- $('h1').textContent=project.name;
+ $('#workspace h1').textContent=project.name;
  $('#road').src=roadScene(-1,false,zone.code);
  $('#road').alt='Schematic of '+siteLabel();
  $('#location').innerHTML=icon('pin')+esc(project.road)+' <b>·</b> '+scope()+' <b>·</b> PIN '+project.pin;
  $('#count').textContent=count+' of 3 milestones verified';
  $('#meter').innerHTML=jobs.map(j=>'<span class="'+(j.state==='Verified'?'done':'')+'"></span>').join('');
- $('#reset').style.display=role==='Citizen'?'none':'flex';
+ $('#reset').hidden=role!=='Planner';
  $('#toolbar').innerHTML=`<div class="flex tabs">${projects.length>1?'<select aria-label="Project" id="projectSelect">'+projects.map((p,i)=>'<option value="'+i+'" '+(p===project?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>':''}
  ${project.zones.map((z,i)=>button('zone',esc(z.code+' · '+z.name),'','pin',ref(i)+' aria-pressed="'+(zone===z)+'"')).join('')}
  ${role==='Planner'?button('add','+ Zone','text'):''}</div>
  <div class="flex">${role==='Planner'?button('qr','Site QR')+button('new','New project','','Planner'):''}</div>`;
- $('nav').innerHTML=roles.map(r=>button(r,r,'',r,'aria-pressed="'+(r===role)+'"')).join('');
+ $('nav').innerHTML=accountBar();
  $('#view').innerHTML=({Planner:plannerView,Vendor:vendorView,Inspector:inspectorView,Citizen:citizenView,Finance:financeView})[role]();
  if(role==='Inspector')paintBoxes(jobs[review].history.at(-1));
  if(role==='Vendor')paintBoxes(jobs[current].draft);
  renderAudit();
 }
 function changeRole(next){
+ if(!account||account.role!==next)return;
  role=next;
  if(role==='Inspector'){
   const q=jobs.find(j=>j.state==='In review');if(q)review=q.i;
@@ -604,19 +684,29 @@ function changeRole(next){
  if($('nav').getBoundingClientRect().top<0)$('nav').scrollIntoView();
 }
 document.addEventListener('submit',e=>{
- if(e.target.id!=='plan')return;
+ if(e.target.id==='loginForm'){e.preventDefault();if(!account)signIn();return;}
+ if(e.target.id!=='plan'||!permitted('edit'))return;
  e.preventDefault();applySetup(e.target);
 });
 document.addEventListener('change',e=>{
- if(e.target.hasAttribute('data-side'))selectImage(e.target);
+ if(!account)return;
+ if(e.target.hasAttribute('data-side')&&permitted('pair'))selectImage(e.target);
  if(e.target.id==='projectSelect'){
   const p=projects[+e.target.value];selectZone(p,p.zones[0]);update();
  }
 });
 document.addEventListener('click',event=>{
+ const choice=event.target.closest('[data-user]');
+ if(choice&&!account){selectAccount(accounts.find(a=>a.id===choice.dataset.user));return;}
+ if(event.target.id==='showPassword'&&!account){
+  const show=$('#password').type==='password';
+  $('#password').type=show?'text':'password';
+  event.target.textContent=show?'Hide':'Show';event.target.setAttribute('aria-pressed',String(show));return;
+ }
  const el=event.target.closest('[data-act]');if(!el)return;
  const action=el.dataset.act,i=Number(el.dataset.id);
- if(roles.includes(action)){changeRole(action);return;}
+ if(!permitted(action))return;
+ if(roles.includes(action)){showLogin(accountFor(action,current));return;}
  switch(action){
   case 'add':case 'new':case 'edit':showSetup(action);break;
   case 'zone':{const previous=role;selectZone(project,project.zones[i]);changeRole(previous);break;}
@@ -633,7 +723,9 @@ document.addEventListener('click',event=>{
   case 'locate':locate();break;
   case 'schedule':schedule();break;
   case 'conflict':conflict();break;
-  case 'crew':current=i;changeRole('Vendor');break;
+  case 'crew':showLogin(accountFor('Vendor',i));break;
+  case 'switchUser':showLogin(account);break;
+  case 'logout':showLogin();break;
   case 'review':review=i;update();break;
   case 'start':requestStart(jobs[current]);break;
   case 'pair':usePair(false);break;
@@ -651,6 +743,11 @@ document.addEventListener('click',event=>{
   case 'cancel':$('dialog').close();break;
   case 'clear':$('dialog').close();reset();changeRole('Planner');window.scrollTo(0,0);break;
  }
+});
+$('#username').addEventListener('input',e=>{
+ const selected=accounts.find(a=>a.id===e.target.value.trim().toLowerCase());
+ for(const b of document.querySelectorAll('[data-user]'))b.setAttribute('aria-pressed',String(b.dataset.user===selected?.id));
+ $('#accountHint').textContent=selected?.description||(selected?jobs[selected.slot].name:'Use a demo username from the list above.');
 });
 $('#reset').insertAdjacentHTML('afterbegin',icon('reset'));
 boot();

@@ -9,9 +9,35 @@
 <body>
 <header><div class="wrap flex between">
   <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark</span></div>
-  <div class="flex"><div class="flex" id="saves"><span id="availability" role="status">Preparing offline files…</span><a id="offline" hidden download="InfraPulse-V2-Offline.html">Save offline HTML</a><a id="source" hidden download="InfraPulse-V2-Source.zip">Save source ZIP</a></div><button data-act="reset" id="reset">Reset demo</button></div>
+  <div class="flex"><div class="flex" id="saves"><span id="availability" role="status">Preparing offline files…</span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Save offline HTML</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Save source ZIP</a></div><button data-act="reset" id="reset" hidden>Reset demo</button></div>
 </div></header>
-<main class="wrap">
+<main id="loginPage" hidden>
+  <div class="loginBox">
+    <section class="loginArt">
+      <div class="eyebrow">FIELD OPERATIONS</div>
+      <h2 id="loginProject"></h2>
+      <p id="loginZone"></p>
+      <img id="loginRoad" alt="Schematic road work zone">
+      <div class="demoLine"><i></i> Team DevSpark · Demo workspace</div>
+    </section>
+    <section class="loginContent">
+      <h1 id="loginTitle" tabindex="-1">Sign in to InfraPulse</h1>
+      <p>Choose a demo account to fill in its login details.</p>
+      <div id="accountChoices" role="group" aria-label="Demo accounts"></div>
+      <p id="accountHint" aria-live="polite"></p>
+      <form id="loginForm" autocomplete="off">
+        <label for="username">Username</label>
+        <input id="username" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+        <div class="flex between"><label for="password">Password</label><span class="small muted">Demo password <b>demo123</b></span></div>
+        <div class="passwordBox"><input id="password" type="password" required autocomplete="off" maxlength="40"><button type="button" class="text" id="showPassword" aria-pressed="false">Show</button></div>
+        <p id="loginError" role="alert"></p>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+      <p class="small loginFoot">Practice accounts only. Use fictional data. Switch accounts in this tab to keep the same project.</p>
+    </section>
+  </div>
+</main>
+<main class="wrap" id="workspace" hidden>
   <section id="hero">
     <img alt="Schematic of the highlighted A1 road segment" id="road">
     <div class="info">
@@ -22,7 +48,7 @@
     </div>
   </section>
   <div id="toolbar" class="flex between"></div>
-  <nav aria-label="Demo role"></nav>
+  <nav aria-label="Current demo account"></nav>
   <div id="memoryWarning" class="note warn" hidden>Browser storage is unavailable or full. Keep this tab open and export before refreshing.</div>
   <div id="notice" role="status" aria-live="polite"></div>
   <div id="view"></div>

@@ -1,4 +1,4 @@
-# InfraPulse V2 | Team DevSpark
+# InfraPulse with demo accounts | Team DevSpark
 
 Forward Deployment Engineering · Vendor handover, evidence review and settlement rehearsal
 
@@ -7,6 +7,24 @@ Forward Deployment Engineering · Vendor handover, evidence review and settlemen
 Open the [hosted demo](https://infrapulse-devspark-a1-85d498.mastermind-i-6484.chatgpt.site/) and wait for both download links to appear. Choose **Save offline HTML** for one portable copy. On Windows, open the saved HTML in current Chrome or Edge. Alternatively, choose **Save source ZIP**, use **Extract All**, then open InfraPulse/index.html. Keep the assets directory together with the scripts. No server or package installation is needed to open these files.
 
 Use one tab. Project data stays in the browser. The demo attempts to restore the session after a same-tab refresh. Large uploads or privacy settings can exceed the tab storage limit. A warning indicates that refreshing will clear data. Reset clears all current demo projects in this tab. Export the selected project's audit CSV before reset. CSV includes user-entered text, without photo bytes. Use fictional information.
+
+## Sign in and switch roles
+
+Choose a tile to fill the username and demo password, then select **Sign in**. Start with Planner. All seven demo accounts share the password **demo123**. Use this fictional password only in the rehearsal.
+
+| Account | Username | Access |
+| --- | --- | --- |
+| Planner / administrator | admin | Project setup, allocation, work plans and reset |
+| Vendor A | vendora | Utility trenching |
+| Vendor B | vendorb | Road resurfacing |
+| Vendor C | vendorc | Road markings |
+| Inspector | inspector | Evidence, checklists, investigations and sign-off |
+| Citizen | citizen | Progress and discrepancies |
+| Finance | finance | Settlement and reporting |
+
+Select **Switch account** or an action such as **Open Vendor A** to return to sign-in with that account selected. Use **Sign out** to return to the login page. The current tab keeps the project when switching accounts. Reloading requires signing in again. A contractor name edited by the planner keeps its original activity account. Scan a public site QR to view the separate citizen snapshot without a login.
+
+There is no authentication server. These credentials are public examples. The UI limits role actions for rehearsal only. Never enter real passwords or sensitive records. A person with browser access can choose any of these roles and inspect or change local state.
 
 ## Five-minute demonstration
 

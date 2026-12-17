@@ -165,5 +165,56 @@ button,select{max-width:100%}
  #sheet[open]{display:block!important;max-height:none!important;position:static!important;inset:auto!important;overflow:visible!important;width:100%!important;padding:0!important;margin:0!important}
  #sheet::backdrop{background:white}
 }
+/* Demo account selection */
+[hidden]{display:none!important}
+#loginPage{padding:clamp(24px,6vh,80px) 4vw;min-height:calc(100dvh - 75px);display:grid;place-items:center}
+.loginBox{max-width:1000px;width:100%;display:grid;grid-template-columns:43% 57%;border-radius:22px;overflow:hidden;background:white;border:1px solid #dfe7ef;box-shadow:0 14px 44px #0f2d4a0c}
+.loginArt{background:#102d4e;color:white;padding:48px 36px 30px;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column}
+.loginArt h2{font-size:34px;line-height:1.17;letter-spacing:-1.1px;margin:15px 0 8px;font-weight:690}
+.loginArt p{color:#c4d8ea;font-size:15px}
+#loginRoad{position:absolute;left:0;bottom:9%;height:58%;width:100%;object-fit:cover;object-position:55% center;z-index:-1;mask-image:linear-gradient(transparent,black 24%,black 74%,transparent)}
+.demoLine{margin-top:auto;display:flex;gap:12px;align-items:center;font-size:13px;color:#d6e4f4}
+.demoLine i{background:#4ae7c7;box-shadow:0 0 0 4px #1d4b61}
+.loginContent{padding:38px 42px;min-width:0}
+.loginContent h1{font-size:30px;margin:0 0 7px;max-width:100%;outline:0}
+.loginContent>p:not(.small){font-size:15px}
+#accountChoices{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-top:22px}
+#accountChoices button{grid-column:span 3;flex-direction:column;gap:6px;font-size:14px;padding:12px 3px;color:#3f5570;line-height:1.3}
+#accountChoices button:nth-child(n+5){grid-column:span 4;flex-direction:row}
+#accountChoices button svg{width:20px;height:20px}
+#accountChoices button[aria-pressed=true]{color:#1354ca;border-color:#1765ee;background:#eef5ff;box-shadow:inset 0 0 0 .5px #1765ee}
+#accountHint{margin:12px 0 20px;font-size:14px;color:#34567e}
+#loginForm input{height:46px;margin:0;font-size:16px}
+#loginForm label{margin:12px 0 6px;font-size:14px;font-weight:620}
+#loginForm .muted{margin:6px 0 0}
+#loginForm .primary{width:100%;min-height:46px;font-size:16px;margin:18px 0 0}
+#loginError:not(:empty){color:#aa2c23;font-size:14px;margin-top:12px}
+.passwordBox{position:relative}
+#password{padding-right:72px!important}
+#showPassword{position:absolute;right:12px;top:8px}
+.loginFoot{margin:15px 0 0;text-align:center;font-size:13px}
+nav{justify-content:space-between;flex-wrap:wrap;padding:10px 0 14px;gap:10px}
+nav .identity{font-size:16px;outline:none}
+.identity svg{color:var(--blue);height:21px;width:21px}
+nav button{border-radius:8px;border:1px solid var(--line);background:white;font-size:14px;padding:8px 12px;color:#253e5b;min-height:38px;flex:none;flex-direction:row}
+@media(max-width:900px){.loginContent{padding:30px 24px}.loginArt{padding:36px 24px}.loginArt h2{font-size:28px}.loginBox{grid-template-columns:39% 61%}}
+@media(max-width:700px){
+ #loginPage{padding:20px 4vw;min-height:auto}
+ .loginBox{grid-template-columns:1fr;max-width:525px;border-radius:15px}
+ .loginArt{padding:20px}
+ .loginArt h2{font-size:21px;letter-spacing:-.6px;max-width:72%;margin:7px 0}
+ .loginArt p{font-size:13px;max-width:75%}
+ #loginRoad{width:55%;left:auto;right:0;height:100%;bottom:0;mask-image:linear-gradient(90deg,transparent,#000 80%);object-position:42%}
+ .demoLine{display:none}
+ .loginContent{padding:22px 17px}
+ .loginContent h1{font-size:24px}
+ #accountChoices{margin-top:16px;gap:6px}
+ #accountChoices button{font-size:12px;gap:4px}
+ #accountChoices button:nth-child(n+5){flex-direction:column}
+ #accountHint{margin:10px 0 15px}
+ #loginForm .small{font-size:12px}
+ nav button{font-size:13px}
+}
+@media(max-width:360px){#accountChoices button{font-size:11px}.loginContent{padding:16px 11px}}
 
 #saves a{padding:8px 12px;border-radius:8px;background:#eff5ff;text-decoration:none;font-size:14px}#saves a:hover{text-decoration:underline}#availability:empty{display:none}#saves{gap:7px}body{font-size:16px} @media(max-width:950px){.team{display:none}}@media(max-width:735px){header>.wrap{padding:12px 0;gap:8px}#saves a{font-size:13px;padding:6px}#saves{flex-wrap:wrap}}
