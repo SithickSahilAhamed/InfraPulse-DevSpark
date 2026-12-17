@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>InfraPulse · Team DevSpark</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="assets/leaflet.css">
+<link rel="stylesheet" href="team.css">
 </head>
 <body>
 <header><div class="wrap flex between">
   <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark</span></div>
-  <div class="flex"><div class="flex" id="saves"><span id="availability" role="status">Preparing offline files…</span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Save offline HTML</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Save source ZIP</a></div><button data-act="reset" id="reset" hidden>Reset demo</button></div>
+  <div class="flex"><div class="flex" id="saves"><button class="text" id="loadDemo">Get offline solo demo</button><span id="availability" role="status"></span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Offline solo demo</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Solo demo ZIP</a></div><button data-act="reset" id="reset" hidden>Reset demo</button></div>
 </div></header>
 <main id="loginPage" hidden>
   <div class="loginBox">
@@ -22,7 +24,23 @@
     </section>
     <section class="loginContent">
       <h1 id="loginTitle" tabindex="-1">Sign in to InfraPulse</h1>
-      <p>Choose a demo account to fill in its login details.</p>
+      <div class="modes"><button id="teamTab" aria-pressed="true">Shared project</button><button id="soloTab" aria-pressed="false">Solo demo</button></div>
+      <div id="online">
+      <form id="joinForm" autocomplete="off">
+       <label for="joinKey">Private role link</label>
+       <div class="joinLine"><input type="password" id="joinKey" autocomplete="off" placeholder="Paste the link from your manager" required><button class="primary">Join project</button></div>
+      </form>
+      <p id="joinError" role="alert"></p>
+      <div class="divider">or start a new project</div>
+      <form id="createForm">
+       <label>Project name<input id="teamName" value="DevSpark Road Restoration" required maxlength="64"></label>
+       <div class="fields"><label>Road or corridor<input id="teamRoad" value="Main Road" required maxlength="48"></label>
+       <label>PIN code<input id="teamPin" value="400001" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label></div>
+       <button class="primary">Create as Project Manager</button>
+      </form>
+      <p class="small loginFoot">Two sample zones in Mumbai. Set their locations on the map before scheduling. Use fictional project data only.</p>
+      </div>
+      <div id="solo" hidden><p>Choose a demo account to fill in its login details.</p>
       <div id="accountChoices" role="group" aria-label="Demo accounts"></div>
       <p id="accountHint" aria-live="polite"></p>
       <form id="loginForm" autocomplete="off">
@@ -33,7 +51,7 @@
         <p id="loginError" role="alert"></p>
         <button class="primary" type="submit">Sign in</button>
       </form>
-      <p class="small loginFoot">Practice accounts only. Use fictional data. Switch accounts in this tab to keep the same project.</p>
+      <p class="small loginFoot">Practice accounts only. Use fictional data. Switch accounts in this tab to keep the same project.</p></div>
     </section>
   </div>
 </main>
@@ -50,6 +68,11 @@
   <div id="toolbar" class="flex between"></div>
   <nav aria-label="Current demo account"></nav>
   <div id="memoryWarning" class="note warn" hidden>Browser storage is unavailable or full. Keep this tab open and export before refreshing.</div>
+  <section class="panel" id="mapPanel" hidden>
+    <div class="flex between"><div><h2>Work zone map</h2><p id="mapLabel"></p></div><div class="flex"><a id="mapCoords" target="_blank" rel="noopener"></a><button id="fit">Show all zones</button><button id="place" data-act="edit">Edit location</button></div></div>
+    <div id="workMap" aria-label="Interactive project map"></div><p hidden>Street tiles unavailable. Zone circles remain active. Select the coordinates to open the street map.</p>
+    <div class="flex tabs" id="zoneList"></div>
+  </section>
   <div id="notice" role="status" aria-live="polite"></div>
   <div id="view"></div>
   <section id="audit" class="panel"></section>
@@ -62,6 +85,8 @@
 <script src="vision.js"></script>
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <script src="assets/qr.js"></script>
+<script src="assets/leaflet.js"></script>
+<script src="team.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

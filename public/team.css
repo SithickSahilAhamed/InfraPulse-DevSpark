@@ -1,0 +1,28 @@
+.modes{display:grid;grid-template-columns:1fr 1fr;border-radius:11px;background:#eef3f9;gap:4px;margin:18px 0;padding:4px}
+.modes button{border:0;background:none;box-shadow:none;color:#465974}
+.modes button[aria-pressed=true]{background:white;color:#1156ce;box-shadow:0 1px 5px #10294220}
+.joinLine{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+#online input{width:100%;min-width:0;height:44px;margin:5px 0}
+#online label{font-size:14px;font-weight:610;margin:7px 0 0}
+#online button{min-height:44px}
+#createForm button{margin-top:16px;width:100%;font-size:15px}
+#joinError,#planError{color:#a62922}
+.divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px auto 9px}
+.divider:after,.divider:before{content:"";height:1px;background:var(--line);flex:1}
+.inviteRow{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid #e1eaf1;padding:11px 0}
+.inviteRow .flex{flex-shrink:0}
+.inviteList{margin-top:18px}
+#copyResult{font-weight:600;color:#046b56}
+#sync{font-weight:650;font-size:13px;padding:5px 10px;border-radius:14px}
+.live{background:#dcf7ed;color:#056448}
+#mapPanel{margin:0 0 20px;padding:17px}
+#workMap,#editMap{height:232px;border-radius:12px;background-color:#e7eff6;background-image:linear-gradient(#cddcea 1px,transparent 1px),linear-gradient(90deg,#cddcea 1px,transparent 1px);background-size:36px 36px;margin:13px 0;isolation:isolate}
+#editMap{height:265px}
+.sitePin span{display:block;text-align:center;border-radius:8px;border:2px solid white;color:white;font:700 13px/26px Inter,Arial,sans-serif;box-shadow:0 2px 6px #15284255}
+#zoneList button{font-size:13px;min-height:34px}
+#mapCoords{font-size:13px}
+.leaflet-container img{max-width:none!important}
+#mapPanel .leaflet-control-zoom a,#sheet .leaflet-control-zoom a{font:700 20px/30px Arial;display:block;color:#182c45}
+#view:empty{display:none}
+@media(max-width:650px){.joinLine{grid-template-columns:1fr}#online input{font-size:16px}#mapPanel{padding:12px}#workMap{height:205px}.inviteRow .flex{flex-direction:column-reverse}.inviteRow button{padding:7px 10px}#mapPanel button{font-size:12px;padding:7px}}
+

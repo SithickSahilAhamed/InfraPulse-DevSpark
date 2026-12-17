@@ -41,7 +41,7 @@ let projects=[], project,zone,jobs,reports,events,current,review,role='Planner';
 // Fixed training identities, intentionally visible to presenters.
 // Vendor slots follow the three activities in each configurable work zone.
 const accounts=[
- {id:'admin',label:'Planner',role:'Planner',description:'Register projects, assign crews and schedule work.'},
+ {id:'admin',label:'Project Manager',role:'Planner',description:'Register projects, assign crews and schedule work.'},
  {id:'inspector',label:'Inspector',role:'Inspector',description:'Review evidence, verify milestones and investigate reports.'},
  {id:'finance',label:'Finance',role:'Finance',description:'Check holds and record simulated settlements.'},
  {id:'citizen',label:'Citizen',role:'Citizen',description:'View community progress and report discrepancies.'},
@@ -144,6 +144,7 @@ function reset(){
  log('Session opened',zone.code,'Two independent work zones. Choose a zone and schedule its crews.','Demo');
 }
 function log(stage,j,reason,who=actor()){
+ if(shared)return;
  events.push({at:stamp(),actor:who,stage,scope:typeof j==='string'?j:j.site+' · '+j.vendor+' · '+j.name,reason});
 }
 function notice(message='',error=false){
@@ -153,6 +154,7 @@ function notice(message='',error=false){
 function update(message='',error=false){render();notice(message,error);save();}
 function refuse(stage,j,why){log(stage,j,why);renderAudit();notice(why,true);save();}
 function save(){
+ if(shared)return;
  try {
   sessionStorage.setItem(sessionKey,JSON.stringify({projects,p:project.id,z:zone.code}));
   $('#storage').textContent='Saved in this tab · Reset clears all demo projects';
@@ -282,10 +284,11 @@ function showSetup(mode){
  <p>Use fictional names. Each work zone has an independent schedule and inspection history.</p>
  ${fresh?field('pname','Project name','', 'required maxlength="64"')+'<div class="fields">'+field('roadName','Road or corridor','')+field('pinCode','PIN code','','required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6"')+'</div>':''}
  <div class="fields">${field('zoneCode','Zone ID',z.code,'required pattern="[A-Za-z0-9]{1,4}" maxlength="4"') }${field('zoneName','Lane or section',z.name,'required maxlength="32"')}</div>
- <details ${z.strict?'open':''}><summary>Location check · optional</summary>
+ ${shared?'<h3>Mark the work zone</h3><p>Tap the centre on the map or enter coordinates below. The PIN code does not position the marker.</p><div id="editMap"></div><p hidden>Street tiles unavailable. Enter coordinates below.</p>':''}
+ <details ${shared||z.strict?'open':''}><summary>Location check · optional</summary>
  <p>When enabled, each submission requires a fresh device reading inside the circle. The reading cannot authenticate uploaded photos.</p>
  <label><input type="checkbox" id="strict" ${z.strict?'checked':''}>Require location check</label>
- <div class="fields three">${field('lat','Latitude',z.lat,'type="number" min="-90" max="90" step="any"') }${field('lon','Longitude',z.lon,'type="number" min="-180" max="180" step="any"') }${field('radius','Radius (m)',z.radius,'type="number" min="5" max="5000"')}</div></details>
+ <div class="fields three">${field('lat','Latitude',z.lat,'type="number" min="-85" max="85" step="any"') }${field('lon','Longitude',z.lon,'type="number" min="-180" max="180" step="any"') }${field('radius','Radius (m)',z.radius,'type="number" min="5" max="5000"')}</div></details>
  <h3 class="space">Activities and prerequisites</h3><p>Choose earlier activities that need sign-off. Time windows cannot overlap on this zone.</p>
  ${z.jobs.map((j,i)=>`<fieldset><legend>${i+1} · ${j.name}</legend>
  <div class="fields three">${field('vendor'+i,'Contractor',j.vendor,'required maxlength="28"') }${field('start'+i,'Start',j.start,'required type="time"') }${field('end'+i,'End',j.end,'required type="time"')}</div>
@@ -293,6 +296,7 @@ function showSetup(mode){
  ${field('spec'+i,'Contract check',j.spec,'required maxlength="150"')}
  ${i?'<div class="flex"><b>Requires</b>'+z.jobs.slice(0,i).map(v=>`<label><input type="checkbox" data-needs="${i}" value="${v.i}" ${j.needs.includes(v.i)?'checked':''}>${v.name}</label>`).join('')+'</div>':''}</fieldset>`).join('')}
  <p id="planError" role="alert"></p><div class="flex space"><button class="primary" type="submit">${fresh?'Create project':adding?'Create zone':'Save work plan'}</button></div></form>`);
+ mapEditor(z,mode);
 }
 function applySetup(form){
  const mode=form.dataset.mode,fresh=mode==='new',editing=mode==='edit';
@@ -301,9 +305,9 @@ function applySetup(form){
  const code=val('zoneCode').toUpperCase(),z=makeZone(code,val('zoneName'));
  if(!z.name||fresh&&(!val('pname')||!val('roadName')))return fail('Enter a project, road and zone name.');
  if(!fresh&&project.zones.some(o=>!(editing&&o===zone)&&o.code===code))return fail('Choose a unique zone ID.');
- if($('#strict').checked){
+ if(shared||$('#strict').checked){
   if(!val('lat')||!val('lon')||!val('radius'))return fail('Enter coordinates and a radius in Location check.');
-  Object.assign(z,{strict:true,lat:+val('lat'),lon:+val('lon'),radius:+val('radius')});
+  Object.assign(z,{strict:$('#strict').checked,lat:+val('lat'),lon:+val('lon'),radius:+val('radius')});
   if(!fresh&&project.zones.some(o=>!(editing&&o===zone)&&o.strict&&distance(o,z)<o.radius+z.radius))return fail('Location circles overlap. Use distinct zones or a shared work plan.');
  }
  for(const j of z.jobs){
@@ -315,6 +319,7 @@ function applySetup(form){
   if(j.needs.some(n=>z.jobs[n].end>j.start))return fail('Prerequisites must finish before '+j.name+'.');
  }
  if(new Set(z.jobs.map(j=>j.vendor.toLowerCase())).size<2)return fail('Use at least two independent contractors.');
+ if(shared)return sendTeam('plan',{mode,plan:z});
  if(fresh){
   projects.push({id:uid(),name:val('pname'),road:val('roadName'),pin:val('pinCode'),zones:[z],events:[]});
   selectZone(projects.at(-1),z);
@@ -336,16 +341,16 @@ function locate(){
  if(role!=='Vendor'||!active(j)||!z.strict||d.busy)return;
  const visible=()=>z===zone&&jobs[current]===j&&d===j.draft&&role==='Vendor';
  d.geo=null;
- const done=(ok,msg)=>{
+ const done=(ok,msg,metres,accuracy)=>{
   if(!visible())return;
-  d.geo={ok,msg,at:stamp()};log('Location check',j,msg);update(msg,!ok);
+  d.geo={ok,msg,metres,accuracy,at:stamp()};log('Location check',j,msg);update(msg,!ok);
  };
  if(!navigator.geolocation)return done(false,'Location unavailable. Use a supported browser with location enabled.');
  notice('Checking device location…');
  navigator.geolocation.getCurrentPosition(pos=>{
   const c=pos.coords,metres=distance(z,{lat:c.latitude,lon:c.longitude});
   const ok=metres+c.accuracy<=z.radius;
-  done(ok,(ok?'Inside zone':'Outside or uncertain')+' · '+Math.round(metres)+' m from centre · ±'+Math.ceil(c.accuracy)+' m accuracy · '+z.radius+' m radius.');
+  done(ok,(ok?'Inside zone':'Outside or uncertain')+' · '+Math.round(metres)+' m from centre · ±'+Math.ceil(c.accuracy)+' m accuracy · '+z.radius+' m radius.',metres,c.accuracy);
  },()=>done(false,'Location unavailable. Allow location access and retry at the work zone.'),{enableHighAccuracy:true,maximumAge:0,timeout:12000});
 }
 const stages=d=>d.test?['BEFORE','AFTER']:['BEFORE','DURING','AFTER'];
@@ -356,14 +361,15 @@ function vendorView(){
    '<div class="note blue"><b>Contract check</b> · '+esc(j.spec)+' · '+measurement(j)+'</div>';
  if(['Unscheduled','Ready','Blocked'].includes(state)){
   const blocker=pending(j)[0]||jobs.find(onSite);
-  html+='<p>'+esc(!assigned()?'The planner must schedule the packages.':prerequisite(j)||'All prerequisites satisfied.')+'</p><div class="flex space">'+
-   (!assigned()?button('Planner','Go to planner'):button('start','Request start','primary','Vendor')+(blocker?button('crew','Open '+esc(blocker.vendor),'','',ref(blocker.i)):''))+'</div>';
+  html+='<p>'+esc(!assigned()?'The Project Manager must schedule the packages.':prerequisite(j)||'All prerequisites satisfied.')+'</p><div class="flex space">'+
+   (!assigned()?button('Planner','Go to Project Manager'):button('start','Request start','primary','Vendor')+(blocker?button('crew','Open '+esc(blocker.vendor),'','',ref(blocker.i)):''))+'</div>';
  }else if(active(j)){
   if(state==='Rework')html+='<div class="note warn">Correction required · '+esc(j.correction)+'</div>';
   html+='<h3>Evidence · Revision '+(j.history.length+1)+'</h3><p>Record all stages before covering work. JPG, PNG or WebP. Times show when images were added.</p>';
   html+='<div class="flex space">'+button('pair',state==='Rework'?'Use corrected evidence':'Use illustrated evidence','','camera',d.busy?'disabled':'')+button('test','Model test only','','info',d.busy?'disabled':'')+'</div>';
   if(d.test)html+='<div class="note warn">Model test only · These photos cannot be submitted. Choose illustrated evidence to return.</div>';
   html+=photos(d,!d.test);
+  if(shared&&!d.test&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label>';
   if(!d.test)html+=zone.strict?'<div class="flex space">'+button('locate','Check device location','','pin')+'<span>'+esc(d.geo?.msg||'Required within five minutes of submission.')+'</span></div>':'<p class="small">Location unverified · Demo zone only</p>';
   html+='<div class="flex space">'+button('run',d.busy?'Analyzing…':d.error?'Retry analysis':'Run YOLOv8','primary','',d.busy||!d.images.every(Boolean)?'disabled':'')+
    button('submit','Submit evidence','','check',!d.results||d.busy||d.test?'disabled':'')+
@@ -384,8 +390,8 @@ function photos(d,editable=false) {
   const pair=stages(d).map((side,i)=>{
     const boxes=d.results?.[i];
     const preview=d.images[i]?'<img alt="'+side+' preview" src="'+d.images[i]+'">':'Choose an image';
-    return `<figure><strong>${side}</strong><div class="small muted">${d.images[i]?(d.test?'Calibration':d.images[i].startsWith('data:image/svg')?'Illustration':'Local image')+' · '+local(d.times[i]):'Awaiting image'}</div><div class="preview">${preview}</div>
-      ${d.quality?.[i]?'<p class="small '+(d.quality[i].blank?'bad':'muted')+'">'+d.quality[i].note+'</p>':''}
+    return `<figure><strong>${side}</strong><div class="small muted">${d.images[i]?(d.test?'Calibration':d.images[i].startsWith('data:image/svg')?'Illustration':shared&&d.rev?'Shared preview':'Local image')+' · '+local(d.times[i]):'Awaiting image'}</div><div class="preview">${preview}</div>
+      ${d.quality?.[i]?'<p class="small '+(d.quality[i].blank?'bad':'muted')+'">'+esc(d.quality[i].note)+'</p>':''}
       ${boxes?'<p class="small">'+(boxes.map(o=>o.label+' '+Math.round(o.score*100)+'%').join(' · ')||'No supported objects detected.')+'</p>':''}
       ${editable?'<input aria-label="'+side+'" type="file" data-side="'+i+'" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" '+(d.busy?'disabled':'')+'>':''}</figure>`;
   }).join('');
@@ -459,7 +465,7 @@ async function runAI() {
     await Vision.load();
     const pair=[];d.quality=[];
     for (const [i,side] of stages(d).entries()) {
-      await progress('Analyzing '+side+' · '+(i+1)+' of 2');
+      await progress('Analyzing '+side+' · '+(i+1)+' of '+stages(d).length);
       d.quality.push(await qualityCheck(d.images[i]));
       pair.push(await Vision.detect(d.images[i]));
     }
@@ -492,6 +498,7 @@ function submit(){
  if(role!=='Vendor'||!active(j)||d.test||d.busy||d.results?.length!==3)return;
  if(!gpsOK(d))return refuse('Evidence refused',j,'A fresh, accurate reading inside the zone is required. Check device location again.');
  if(d.quality?.some(x=>x.blank))return refuse('Evidence refused',j,'Replace blank or nearly uniform images, then rerun analysis.');
+ if(shared)return sendTeam('submit',{i:current});
  const r={at:stamp(),rev:j.history.length+1,vendor:j.vendor,segment:j.site,activity:j.name,images:d.images,times:d.times,
   geo:d.geo,quality:d.quality,results:d.results,outcome:'In review',illustrated:d.images.some(src=>src.startsWith('data:image/svg'))};
  j.history.push(r);j.state='In review';review=j.i;j.draft=draft();
@@ -509,7 +516,7 @@ function inspectorView(){
   <div class="flex">${button('fix','Confirm defect & request correction','danger','',ref(r.n))}${button('resolve','Resolve without rework','','',ref(r.n))}</div>`}</section>`).join('');
  html+='<section class="panel">'+title(esc(j.vendor)+' · '+j.name,scope()+' · '+slot(j)+' (simulated)',badge(status(j),style(status(j))));
  if(!r)return html+'<p>No submission yet. The contractor must start and submit evidence.</p></section>';
- html+='<b>Revision '+r.rev+' · Submitted '+local(r.at)+'</b><p>'+(r.illustrated?'Includes rehearsal illustrations':'Local photos')+' · '+esc(r.geo?.msg||'Location unverified')+'</p>'+photos(r)+limits();
+ html+='<b>Revision '+r.rev+' · Submitted '+local(r.at)+'</b><p>'+(r.illustrated?'Includes rehearsal illustrations':shared?'Shared previews':'Local photos')+' · '+esc(r.geo?.msg||'Location unverified')+'</p>'+photos(r)+limits();
  if(j.state==='In review'){
   html+='<h3 class="space">Inspector checklist</h3><p>'+esc(j.spec)+'</p>'+
    '<div class="note blue"><b>Demo contract · '+measurement(j)+'</b><label>Recorded measurement ('+metrics[j.i][1]+')<input type="number" min="0" step="any" id="measured" placeholder="Enter site record"></label><span class="small">Use a test value for rehearsal. YOLOv8 does not measure this.</span></div>'+
@@ -526,6 +533,7 @@ function decide(verify){
  if(!verify&&!reason)return refuse('Return refused',j,'Enter the reason for rework.');
  if(verify&&!j.checks.every((_,i)=>$('#check'+i).checked))return refuse('Verification refused',j,'Confirm both inspector checks for revision '+r.rev+'.');
  if(verify&&(!Number.isFinite(value)||value<j.minimum||j.i===1&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
+ if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,checks:verify});
  r.reason=verify?j.checks.join(' · ')+' · '+j.spec+' · '+metrics[j.i][0]+' '+value+' '+metrics[j.i][1]:reason;
  r.outcome=verify?'Verified':'Returned for rework';r.decision=stamp();r.by=actor();r.value=value;
  j.state=verify?'Verified':'Rework';j.correction=verify?'':reason;
@@ -537,7 +545,7 @@ function decide(verify){
  update(verify?j.vendor+' verified. '+(ready.length?ready.join(' and ')+' can request a start.':'Zone milestones verified.'):'Returned to '+j.vendor+' for rework. The zone remains reserved.');
 }
 function citizenView(){
- const choices=jobs.filter(j=>j.state==='Verified'&&!j.paid);
+ const choices=jobs.filter(j=>shared?j.reportable:j.state==='Verified'&&!j.paid);
  let html=title('Community progress',esc(project.road)+' · '+scope(),button('qr','Site QR code','','pin'))+cards(true);
  html+='<section class="panel"><h2>Report a discrepancy</h2>';
  if(choices.length)html+='<label>Verified milestone &nbsp;<select id="target">'+choices.map(j=>'<option value="'+j.i+'">'+j.name+'</option>').join('')+'</select></label>'+
@@ -558,6 +566,7 @@ function fileReport(fromQR=false){
  }
  if(!reason||reason.length>600)return notice('Enter a description of up to 600 characters.',true);
  if(!j||j.state!=='Verified'||j.paid)return notice('Choose an unsettled, verified milestone.',true);
+ if(shared)return sendTeam('report',{i:j.i,reason});
  const n=reports.length,id=zone.code+'-'+(101+n);
  reports.push({id,n,i:j.i,reason,ticket,at:stamp(),rev:j.history.length});
  log('Discrepancy opened',j,id+' · '+reason);
@@ -568,6 +577,7 @@ function resolveReport(n,fix){
  if(role!=='Inspector'||!r||r.closed||r.repair)return;
  const j=jobs[r.i],text=$('#finding'+n).value.trim();
  if(!text)return refuse('Resolution refused',j,'Record an investigation finding for '+r.id+'.');
+ if(shared)return sendTeam(fix?'fix':'resolve',{n,finding:text});
  if(fix){
   const busy=jobs.find(o=>o!==j&&onSite(o));
   if(j.state==='In review')return refuse('Correction deferred',j,'Complete the pending inspection first.');
@@ -628,7 +638,7 @@ function printView(j){
   const r=o.history.at(-1),z=project.zones.find(v=>v.jobs.includes(o)),open=z.reports.filter(s=>s.i===o.i&&!s.closed);
   return `<section class="record"><div class="flex between"><h3>${esc(o.site+' · '+o.name)}</h3>${badge(o.state,style(o.state))}</div>
    <p>${esc(o.vendor)} · ${slot(o)} · ${esc(o.spec)} · ${measurement(o)}</p>
-   ${r?`<p>Revision ${r.rev} · Submitted ${local(r.at)} · ${r.illustrated?'Illustrations':'Local photos'}</p>
+   ${r?`<p>Revision ${r.rev} · Submitted ${local(r.at)} · ${r.illustrated?'Illustrations':shared?'Shared previews':'Local photos'}</p>
     <p>${r.decision?esc(r.by+' · '+local(r.decision)+' · '+r.reason):'Pending review'}</p>
     <p>${esc(r.geo?.msg||'Location unverified')} · YOLOv8n · ${esc(Vision.summary(r.results))}</p>`:''}
    <p><b>${open.length?'Open reports · '+open.map(s=>s.id).join(', '):'No open reports'}</b> · ${o.paid?'Simulated settlement '+local(o.paid):'Settlement not recorded'}</p></section>`;
@@ -673,6 +683,7 @@ function render(){
  if(role==='Inspector')paintBoxes(jobs[review].history.at(-1));
  if(role==='Vendor')paintBoxes(jobs[current].draft);
  renderAudit();
+ if(shared)sharedFrame();
 }
 function changeRole(next){
  if(!account||account.role!==next)return;
@@ -706,6 +717,7 @@ document.addEventListener('click',event=>{
  const el=event.target.closest('[data-act]');if(!el)return;
  const action=el.dataset.act,i=Number(el.dataset.id);
  if(!permitted(action))return;
+ if(shared&&sharedAction(action,i))return;
  if(roles.includes(action)){showLogin(accountFor(action,current));return;}
  switch(action){
   case 'add':case 'new':case 'edit':showSetup(action);break;
@@ -751,4 +763,5 @@ $('#username').addEventListener('input',e=>{
 });
 $('#reset').insertAdjacentHTML('afterbegin',icon('reset'));
 boot();
+teamBoot();
 

@@ -1,0 +1,49 @@
+import {teamApi} from '../worker/team.js';
+import {DatabaseSync} from 'node:sqlite';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new DatabaseSync(':memory:');
+db.exec(fs.readFileSync('./drizzle/0000_team.sql','utf8'));
+const shim={prepare(q){return {bind(...values){const stmt=db.prepare(q);return {first(){return stmt.get(...values)},run(){return {meta:stmt.run(...values)}}}}}},batch(a){return a.map(s=>s.run())}};
+let version=1,keys={};
+async function send(r,op,data={},status=200){
+ const res=await teamApi(new Request('https://test/api/team',{method:'POST',headers:{'content-type':'application/json','x-infra-key':keys[r]||'unknown'},body:JSON.stringify({op,zone:'A1',version,...data})}),shim);
+ const obj=await res.json();assert.equal(res.status,status,[op,r,obj.error].join(' '));if(obj.version)version=obj.version;return obj;
+}
+const zone={code:'A1',name:'Test zone',lat:10,lon:70,radius:75,jobs:[0,1,2].map(i=>({start:'1'+i+':00',end:'1'+(i+1)+':00',vendor:'Company '+i,needs:i?[i-1]:[],minimum:10,spec:'Test check'}))};
+const created=await send('','create',{pin:'400001',name:'test',road:'test',zones:[zone]});
+keys=created.links;
+for(const r of Object.keys(keys)){
+ const obj=await send(r,'read',{version:0});
+ assert.equal(obj.role,r);assert.equal(!!obj.links,r==='admin');
+}
+await send('unknown','read',{},401);
+await send('vendora','schedule',{},403);
+await send('admin','plan',{mode:'add',plan:{...zone,code:'A2'}},400);
+await send('admin','schedule');
+await send('admin','conflict',{version:1},409);
+await send('vendorb','start',{i:0},403);
+assert.match((await send('vendorb','start',{i:1})).message,/cannot start/);
+const same=version;
+const race=await Promise.allSettled([send('vendora','start',{i:0,version:same}),send('vendora','start',{i:0,version:same})]);
+assert.equal(race.filter(o=>o.status==='fulfilled').length,1);
+assert.match(race.find(o=>o.status==='rejected').reason.message,/Someone else updated/);
+const evidence={images:['a','b','c'].map(s=>'data:image/jpeg;base64,/9j/'+s),times:Array(3).fill(new Date().toISOString()),quality:Array(3).fill({note:'Usable contrast'}),results:[[],[],[]]};
+await send('vendora','submit',{i:0,evidence},400);
+evidence.consent=true;
+const submission=await send('vendora','submit',{i:0,evidence});
+const image=submission.project.zones[0].jobs[0].history[0].images[2];
+assert.equal((await send('inspector','photo',{image})).content,evidence.images[2]);
+for(const r of ['admin','finance','citizen','vendorb','vendorc'])await send(r,'photo',{image},403);
+const citizen=await send('citizen','read',{version:0});
+assert.equal(citizen.project.zones[0].jobs[0].history.length,0);
+await send('vendora','verify',{i:0},403);
+await send('inspector','verify',{i:0,rev:1,checks:true,value:2},400);
+await send('inspector','verify',{i:0,rev:1,checks:true,value:11});
+await send('citizen','report',{i:0,reason:'Uneven'});
+assert.match((await send('finance','settle',{i:0})).message,/hold/);
+await send('inspector','resolve',{n:0,finding:'Inspected'});
+assert.match((await send('finance','settle',{i:0})).message,/No funds/);
+assert.match((await send('finance','settle',{i:0})).message,/Duplicate/);
+assert.match((await send('vendorb','start',{i:1})).message,/exclusive access/);
+console.log('PASS all 7 roles, missing or wrong access, map conflict, stale writes, concurrent start, photo permissions and consent, measurements, complaint hold, settlement and handover')

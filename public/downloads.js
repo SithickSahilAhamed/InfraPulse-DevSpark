@@ -52,6 +52,10 @@ if(picker) {
     } catch(e) {status.textContent='Could not restore. '+e.message;}
   };
 } else if(!location.hash.startsWith("#site=")) {
+  window.loadBundle=()=>{
+  if(window.ipReady)return window.ipReady;
+  document.getElementById('loadDemo').hidden=true;
+  document.getElementById('availability').textContent='Loading demo files…';
   window.ipReady=Promise.all([0,1,2].map(async i=>{
     const reply=await fetch('assets/pack'+i+'.bin');
     if(!reply.ok) throw Error('Missing package part');
@@ -60,4 +64,7 @@ if(picker) {
     console.error(e);
     document.getElementById('availability').textContent='Files unavailable. Reload in Chrome or Edge.';
   });
+  return window.ipReady;
+  };
+  document.getElementById('loadDemo').onclick=window.loadBundle;
 }
