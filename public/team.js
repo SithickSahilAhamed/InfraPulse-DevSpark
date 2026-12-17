@@ -194,9 +194,10 @@ async function sendTeam(op,extra={}){
   if(op==='submit')body.evidence=await shareEvidence(jobs[current].draft);
   const data=await requestTeam(body);
   if(['schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
-  await adopt(data,body.plan?.code);
+  const addedZone=op==='vendorAdd'&&body.vendors?.find(v=>v.work)?.work.zone;
+  await adopt(data,body.plan?.code||addedZone);
   if(['schedule','publish'].includes(op))sharedQR();
-  if(['vendorAdd','vendorRename','vendorRemove'].includes(op))roster();
+  if(['vendorAdd','vendorRename','vendorRemove'].includes(op)&&!addedZone)roster();
  }catch(e){
   if(e.status===409){sheet.close();writing=false;await pollProject();}
   if(!e.status&&!e.local)syncLabel(false);

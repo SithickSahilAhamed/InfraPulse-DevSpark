@@ -289,3 +289,47 @@ assert.equal(scopedResult.zones[0].jobs[1].name,'Activity 1');
 assert.equal(scopedResult.zones[1].jobs[0].vendorId,drainage);
 assert.equal((await send('finance','read',{version:0})).project.vendors[6].scope,undefined);
 console.log('PASS custom project roster, manager-only bulk additions, duplicate rollback, stable invites, scope changes and cross-zone assignments.');
+
+{
+ const row=(name,startDate,days,needs=[],zone='A1')=>({name,scope:name,work:{name:'Work '+name,zone,startDate,days,needs,auto:!!needs.length}});
+ const first='2027-12-30';
+ const getDates=result=>result.project.zones[0].jobs.map(j=>[j.startDate,j.endDate]);
+ const batch=[row('Dig',first,3),row('Install',first,2,[0]),row('Pave',first,1,[0,1]),row('West',first,3,[],'A2')];
+ const planned=await send('','create',{...custom,vendors:batch});keys=planned.links;
+ assert.deepEqual(getDates(planned),[[first,'2028-01-01'],['2028-01-02','2028-01-03'],['2028-01-04','2028-01-04']]);
+ assert.equal(planned.project.zones[1].jobs[0].startDate,first);
+ const windows=planned.project.zones[0].jobs.map(j=>({...j}));
+ windows[0].endDate='2028-01-03';
+ const revised=await send('admin','dates',{windows});
+ assert.deepEqual(getDates(revised).slice(1),[['2028-01-04','2028-01-05'],['2028-01-06','2028-01-06']]);
+ const shortened=await send('admin','assign',{i:0,work:{...windows[0],endDate:first}});
+ assert.deepEqual(getDates(shortened).slice(1),[['2027-12-31','2028-01-01'],['2028-01-02','2028-01-02']]);
+ await send('admin','schedule');
+ await send('admin','vendorAdd',{vendors:[row('New',first,5,[0]),row('Duplicate date',first,1)]},400);
+ await send('admin','vendorAdd',{vendors:[row('Bad',first,1.5,[2])]},400);
+ await send('admin','vendorAdd',{vendors:[row('Cycle',first,2,[3])]},400);
+ const active=await send('admin','vendorAdd',{vendors:[row('New',first,2,[0])]});
+ assert.deepEqual(getDates(active)[3],['2028-01-03','2028-01-04']);
+ const added=active.project.zones[0].jobs[3];
+ assert.equal(added.state,'Scheduled');
+ keys=active.links;
+ assert.match((await send(added.vendorId,'start',{i:3})).message,/inspector/);
+ const branched=await send('','create',{...custom,vendors:[row('A','2028-02-27',1),row('B','2028-02-29',2),row('C','2028-02-27',2,[0]),row('D','2028-02-27',2,[2,1])]});
+ assert.deepEqual(getDates(branched).slice(2),[['2028-03-02','2028-03-03'],['2028-03-04','2028-03-05']]);
+ const original=Date.now;
+ try{
+  setClock('2027-12-30T09:00');
+  const trial=await send('','create',{...custom,rehearsal:false,vendors:[row('One',first,1),row('Two',first,2,[0]),row('Three',first,1,[1])]});
+  keys=trial.links;
+  const [a,b]=trial.project.vendors;
+  await send('admin','schedule');await send(a.id,'start',{i:0});
+  await send(a.id,'submit',{i:0,evidence});
+  setClock('2028-01-02T10:00');
+  const signoff=await send('inspector','verify',{i:0,rev:1,value:100,checks:true});
+  assert.deepEqual(getDates(signoff).slice(1),[['2028-01-03','2028-01-04'],['2028-01-05','2028-01-05']]);
+  assert.match((await send(b.id,'start',{i:1})).message,/still ahead/);
+  setClock('2028-01-03T08:00');
+  assert.equal((await send(b.id,'start',{i:1})).project.zones[0].jobs[1].state,'Active');
+ }finally{Date.now=original;}
+ console.log('PASS atomic vendor schedules, dependency chains, zone conflicts, calendar rollover, late inspection and live release.');
+}

@@ -160,3 +160,24 @@
 .inviteRow .flex{flex-wrap:wrap;max-width:100%}
 @media(max-width:550px){#initialRows .fields,#newCrewRows .fields{grid-template-columns:1fr;gap:0}.inviteRow .flex button{padding:7px 9px;font-size:13px}}
 
+
+/* One work package per new vendor, with a live calendar preview. */
+#initialRows,#newCrewRows{max-height:min(64dvh,680px);scrollbar-gutter:stable}
+#newCrewRows .crewEntry{margin:12px 0;border:1px solid #d4e2ef;border-radius:14px;padding:14px 18px;background:#f7fafd}
+.crewEntry select{font:inherit;color:var(--ink);display:block;width:100%;max-width:100%;min-width:0;background:white;border:1px solid #c6d4e6;padding:9px 10px;border-radius:8px;min-height:42px;margin:5px 0}
+.crewEntry input:not([type=checkbox]){min-height:42px}
+.crewEntry input[type=checkbox],#online .crewEntry input[type=checkbox],.crewToggle input[type=checkbox]{width:17px;height:17px;margin:0;flex:none;accent-color:#1759ad}
+.crewEntry label,.crewToggle{font-size:14px}
+.crewEntry .crewToggle,#online .crewEntry .crewToggle,.crewToggle,.crewChoice label,#online .crewChoice label{display:flex;gap:9px;align-items:center;line-height:1.4;overflow-wrap:anywhere;margin:8px 0}
+.crewChoice{max-height:126px;overflow:auto}
+.crewChoice label,#online .crewChoice label{font-weight:450}
+.crewDeps{border-block:1px solid #dce6ed;margin:10px 0;padding:9px 0 3px}
+.crewEntry details{margin:8px 0 2px;font-size:14px}
+.crewEntry summary{cursor:pointer;color:#21598b;font-weight:600;padding:5px 0}
+.crewResult,.chainPreview:not(:empty){display:block;background:#e0f3eb;color:#115740;padding:10px;border-radius:8px;font-size:13px;line-height:1.45;margin-top:8px;font-weight:600}
+.crewResult.bad{color:#9b3a16;background:#ffeadf}
+.crewEntry input[readonly],.datesGrid input[readonly]{color:#145585;background:#e7effb;border-color:#b6cae2}
+.autoTag{color:#136048;font-weight:600}
+#newCrewRows:empty,#initialRows:empty{padding:0}
+@media(max-width:550px){#newCrewRows .crewEntry{padding:10px}.crewEntry input[type=date]{max-width:100%;min-width:0}#initialRows .fields,#newCrewRows .fields{grid-template-columns:minmax(0,1fr)}}
+

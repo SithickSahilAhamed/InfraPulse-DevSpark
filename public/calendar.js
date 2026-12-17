@@ -89,7 +89,7 @@ function showDates(){
  openSheet('Vendor schedule · '+scope(),`<form id="calendar">${timingIntro()}
  ${fieldMode()?`<div class="movePlan"><label>Delay in days<input type="number" id="delayDays" min="1" step="1" value="1"></label>
  <button type="button" id="pushDays">Move remaining work</button><span id="moveResult" role="status">Only unstarted work will move. Review dates before saving.</span></div>`:''}
- ${jobs.map((j,i)=>`<fieldset><legend>${esc(j.vendor)} · ${esc(j.name)}</legend>${canMove(j)?scheduleInputs(j,i):'<p>'+j.state+' · '+slot(j)+' · Locked</p>'}</fieldset>`).join('')}
+ ${jobs.map((j,i)=>`<fieldset><legend>${esc(j.vendor)} · ${esc(j.name)}</legend>${canMove(j)?scheduleInputs(j,i)+(shared&&j.needs.length?autoControl(j):''):'<p>'+j.state+' · '+slot(j)+' · Locked</p>'}</fieldset>`).join('')}
  ${fieldMode()&&assigned()?'<label>Reason for schedule change<textarea id="changeReason" maxlength="300" required placeholder="For example, access delayed by utility clearance"></textarea></label>':''}
  <p id="planError" role="alert"></p><button class="primary space" type="submit">Save schedule</button></form>`);
  wireDates(jobs);
@@ -103,13 +103,71 @@ function showDates(){
   for(const j of jobs.filter(canMove))$('#endDate'+j.i).dispatchEvent(new Event('input'));
   feedback.textContent='Moved '+jobs.filter(canMove).length+' assignment(s) by '+dayText(offset)+'. Save to share the change.';
  };
+ if(shared)wireAutoCalendar();
  $('#calendar').onsubmit=e=>{
   e.preventDefault();
-  const windows=jobs.map((j,i)=>canMove(j)?readWindow(i):null);
+  const windows=jobs.map((j,i)=>canMove(j)?{...readWindow(i),auto:!!$('#auto'+i)?.checked}:null);
   const err=timingError(jobs.map((j,i)=>({...j,...windows[i]})));
   if(err){$('#planError').textContent=err;return;}
   if(shared)return sendTeam('dates',{windows,reason:$('#changeReason')?.value.trim()});
   for(const j of jobs)if(canMove(j)){Object.assign(j,windows[j.i]);log('Schedule updated',j,slot(j));}
   sheet.close();update('Vendor dates saved.'+(assigned()?'':' Schedule the vendors to activate the work.'));
  };
+}
+
+function autoControl(j){
+ return `<label class="crewToggle"><input type="checkbox" id="auto${j.i}" ${j.auto?'checked':''}> Calculate start after dependencies</label>`;
+}
+function previewSequence(list,only){
+ const days=planSequence(list,{only,field:fieldMode(),clock:planningClock()});
+ for(const j of days.filter(canMove)){
+  const first=$('#startDate'+j.i);
+  if(!first)continue;
+  first.readOnly=!!j.auto&&!!j.needs.length;
+  if(first.readOnly){
+   first.value=j.startDate;$('#endDate'+j.i).value=j.endDate;
+   $('#span'+j.i).textContent='Auto · '+dayText(dayCount(j.startDate,j.endDate));
+  }
+ }
+ return days;
+}
+function wireAutoCalendar(){
+ const form=$('#calendar');
+ const preview=()=>{
+  const list=jobs.map(j=>canMove(j)?{...j,...readWindow(j.i),auto:!!$('#auto'+j.i)?.checked}:j);
+  if(list.some(j=>canMove(j)&&(!j.startDate||!j.endDate||!$('#days'+j.i).validity.valid)))return;
+  try{
+   const planned=previewSequence(list);
+   $('#planError').textContent=timingError(planned);
+   for(const j of planned)if(canMove(j)&&!j.auto)$('#span'+j.i).textContent=dayText(dayCount(j.startDate,j.endDate))+' · IST';
+  }catch(e){$('#planError').textContent=e.message;}
+ };
+ form.addEventListener('input',preview);
+ for(const el of [$('#consecutive'),$('#pushDays')])if(el)el.addEventListener('click',preview);
+ preview();
+}
+function wireWorkDependencies(item,old){
+ const form=$('#workEntry'),index=item.i,toggle=$('#auto'+index);
+ const preview=()=>{
+  const needs=[...form.querySelectorAll('[name=needs]:checked')].map(el=>+el.value);
+  if(toggle)toggle.disabled=!needs.length;
+  const auto=!!toggle?.checked&&needs.length>0;
+  $('#startDate'+index).readOnly=auto;
+  const input=readWindow(index);
+  if(!input.startDate||!input.endDate||!$('#days'+index).validity.valid)return;
+  const list=jobs.slice();
+  list[index]={...item,...input,name:$('#workName').value||'New activity',site:zone.code,needs,auto};
+  const only=new Set([index]);
+  for(const j of list)if(j.auto&&j.needs.some(n=>only.has(n)))only.add(j.i);
+  try{
+   const result=previewSequence(list,only);
+   if(!auto)$('#span'+index).textContent=dayText(dayCount(input.startDate,input.endDate))+' · IST';
+   const changed=result.filter(j=>old&&j.i!==index&&j.startDate!==jobs[j.i].startDate);
+   $('#chainPreview').textContent=changed.length?'Also moves '+changed.map(j=>j.name+' · '+rangeText(j)).join(' / '):'';
+   $('#planError').textContent=timingError(result);
+   return result;
+  }catch(e){$('#planError').textContent=e.message;}
+ };
+ form.addEventListener('input',preview);preview();
+ return preview;
 }

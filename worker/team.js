@@ -1,9 +1,10 @@
+import {planSequence} from './sequence.js';
 // The browser sends commands. Shared state, role checks and revision numbers live here.
 const roles=['admin','vendora','vendorb','vendorc','inspector','citizen','finance'];
 const labels=['Project Manager','Vendor A','Vendor B','Vendor C','Inspector','Citizen','Finance'];
 const work=['Utility trenching','Road resurfacing','Road markings'];
 const checks=[['Trench measurements match the work plan','Utility inspection records reviewed'],['Surface level and finish inspected','Compaction test records reviewed'],['Line alignment checked on site','Marking width and spacing confirmed']];
-const now=()=>new Date().toISOString();
+const now=()=>new Date(Date.now()).toISOString();
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
 const hash=async s=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
@@ -90,7 +91,62 @@ function activity(input,i,site,v){
  const spec=str(input.spec,150);
  return {uid:random(),i,name,short:name,checks:[metric+' confirmed on site','Contract check completed and records reviewed'],
    vendorId:v.id,vendor:v.name,site,...readWindow(input),metric,unit,minimum:number(input.minimum,0.01,unit==='%'?100:1000000),
-   needs:[...new Set(needs)],spec,state:'Unscheduled',history:[],paid:false};
+   needs:[...new Set(needs)],auto:input.auto===true&&needs.length>0,spec,state:'Unscheduled',history:[],paid:false};
+}
+function reflow(p,z,only=null){
+ const changes=[];
+ let result;
+ try{result=planSequence(z.jobs,{only,field:!p.rehearsal,clock:istMinute()});}
+ catch(e){check(false,e.message);}
+ for(const [i,n] of result.entries()){
+  const j=z.jobs[i];
+  if(j.startDate===n.startDate&&j.endDate===n.endDate)continue;
+  const old=windowLabel(j);
+  j.startDate=n.startDate;j.endDate=n.endDate;
+  changes.push({job:j,reason:old+' → '+windowLabel(j)});
+ }
+ return changes;
+}
+function chain(jobs,root){
+ const set=new Set([root]);
+ for(const j of jobs)if(j.auto&&j.needs.some(n=>set.has(n)))set.add(j.i);
+ return set;
+}
+// Create every vendor and its optional assignment in the same versioned write.
+function addCrew(p,rows){
+ const added=new Map();
+ for(const row of rows){
+  const v=addVendor(p,row.name,row.scope);
+  const w=row.work;
+  if(!w){
+   p.events.push({at:now(),stage:'Vendor added',actor:labels[0],scope:p.pin,reason:v.name+' added to the project.'});
+   continue;
+  }
+  const z=p.zones.find(o=>o.code===w.zone);
+  check(z,'Choose a valid work zone.');
+  check(Number.isInteger(w.days)&&w.days>0,'Enter a whole number of days, at least one.');
+  const first=parseDay(w.startDate),last=Date.parse(first)+(w.days-1)*86400000;
+  check(last<=Date.parse('9999-12-31'),'The end date is outside the supported calendar.');
+  const input={name:w.name,needs:w.needs,auto:w.auto,startDate:first,endDate:new Date(last).toISOString().slice(0,10),
+   start:w.start||'08:00',end:w.end||'17:00',spec:w.spec||'Confirm all assigned work is complete against the contract',
+   metric:w.metric||'Completion',minimum:w.minimum??100,unit:w.unit||'%'};
+  const j=activity(input,z.jobs.length,z.code,v);
+  if(z.jobs.some(assigned))j.state='Scheduled';
+  z.jobs.push(j);
+  if(!added.has(z))added.set(z,new Set());
+  added.get(z).add(j.i);
+ }
+ let count=0;
+ for(const [z,only] of added){
+  reflow(p,z,only);dailyHours(p,z);validateWindows(z.jobs);
+  if(z.jobs.some(assigned))validateRelease(p,z.jobs,istMinute(),only);
+  for(const i of only){
+   count++;
+   const j=z.jobs[i];
+   p.events.push({stage:assigned(j)?'Allocated':'Assignment added',actor:labels[0],scope:z.code+' · '+j.vendor+' · '+j.name,at:now(),reason:windowLabel(j)+(j.auto?' · Automatic dates':'')});
+  }
+ }
+ return count;
 }
 function zoneOf(raw,p){
  const code=str(raw.code,4);check(/^[A-Z0-9]+$/.test(code));
@@ -108,7 +164,7 @@ function zoneOf(raw,p){
    if(work[i]===j.name){j.checks=checks[i];j.short=['trenching','resurfacing','markings'][i];}
    z.jobs.push(j);
   }
-  validateWindows(z.jobs);
+  reflow(p,z);validateWindows(z.jobs);
  }
  return z;
 }
@@ -172,11 +228,8 @@ function apply(p,role,b,photos){
   allow('admin');
   const rows=b.vendors??[{name:b.name,scope:b.scope}];
   check(Array.isArray(rows)&&rows.length,'Enter at least one vendor.');
-  for(const item of rows){
-   const v=addVendor(p,item.name,item.scope);
-   audit('Vendor added',v.name+' added to the project.',null);
-  }
-  return rows.length===1?'Vendor added.':rows.length+' vendors added.';
+  const n=addCrew(p,rows);
+  return (rows.length===1?'Vendor added.':rows.length+' vendors added.')+(n?' '+n+' assignment'+(n===1?'':'s')+' saved.':'');
  }
  case 'vendorRename':{
   allow('admin');const v=p.vendors.find(o=>o.id===b.vendorId),name=str(b.name,64);
@@ -208,8 +261,10 @@ function apply(p,role,b,photos){
    if(n.name===j.name&&n.metric===j.metric&&n.unit===j.unit){n.checks=j.checks;n.short=j.short;}
    jobs[j.i]=n;
   }else jobs.push(n);
+  const impacted=chain(jobs,n.i);
+  for(const c of reflow(p,z,impacted))if(c.job!==n)audit('Dependent rescheduled',c.reason,c.job);
   validateWindows(jobs);dailyHours(p,z);
-  if(published)validateRelease(p,jobs,istMinute(),new Set([n.i]));
+  if(published)validateRelease(p,jobs,istMinute(),impacted);
   const reason=editing&&published?str(b.reason,300):'';
   const previous=editing?j.vendor+' · '+j.name+' · '+windowLabel(j)+' → ':'';
   return audit(editing?'Assignment updated':published?'Allocated':'Assignment added',previous+n.vendor+' · '+n.name+' · '+windowLabel(n)+(reason?' · '+reason:''),n);
@@ -239,6 +294,7 @@ function apply(p,role,b,photos){
  case 'dates':{
   allow('admin');
   check(Array.isArray(b.windows)&&b.windows.length===jobs.length);
+  const original=jobs.map(o=>({label:windowLabel(o),auto:!!o.auto}));
   let changed=0;
   const revised=new Set();
   if(jobs.some(assigned)&&!p.rehearsal)check(typeof b.reason==='string'&&b.reason.trim(),'Enter the reason for changing the work schedule.');
@@ -248,10 +304,14 @@ function apply(p,role,b,photos){
    if(!['Scheduled','Unscheduled'].includes(o.state)){
     check(w===null,'Work already started. Only upcoming assignments can move.');continue;
    }
-   const old=windowLabel(o);
    Object.assign(o,readWindow(w));
-   if(windowLabel(o)!==old){
-    revised.add(o.i);audit('Schedule updated',old+' → '+windowLabel(o)+(explanation?' · '+explanation:''),o);changed++;
+   if(typeof w.auto==='boolean')o.auto=w.auto&&o.needs.length>0;
+  }
+  reflow(p,z);
+  for(const o of jobs){
+   const old=original[o.i];
+   if(windowLabel(o)!==old.label||old.auto!==!!o.auto){
+    revised.add(o.i);audit('Schedule updated',old.label+' → '+windowLabel(o)+(o.auto?' · Automatic dates':'')+(explanation?' · '+explanation:''),o);changed++;
    }
   }
   validateWindows(jobs);dailyHours(p,z);
@@ -313,6 +373,23 @@ function apply(p,role,b,photos){
   }else r.reason=str(b.reason,600);
   j.state=ok?'Verified':'Rework';j.correction=ok?'':r.reason;
   r.decision=now();r.by=actor;r.outcome=ok?'Verified':'Returned for rework';
+  if(ok&&!p.rehearsal){
+   const affected=chain(jobs,j.i);
+   // A late sign-off must still be recorded if a fixed downstream booking conflicts.
+   const draft={jobs:jobs.map(o=>({...o}))};
+   try{
+    const moves=reflow(p,draft,affected);
+    validateWindows(draft.jobs);
+    for(const c of moves){
+     const target=jobs[c.job.i];
+     Object.assign(target,{startDate:c.job.startDate,endDate:c.job.endDate});
+     audit('Dependent rescheduled',c.reason+' · Inspector sign-off',target);
+    }
+   }catch(error){
+    if(error.status!==400)throw error;
+    audit('Schedule review needed','A fixed booking prevents automatic handover. Review the remaining work.');
+   }
+  }
   if(ok)for(const report of held(j).filter(x=>x.repair)){report.closed=now();audit('Report resolved',report.id+' · Reinspection passed.');}
   return audit(r.outcome,j.vendor+' revision '+r.rev+' · '+r.reason);
  }
@@ -392,11 +469,10 @@ export async function teamApi(request,db){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
    const id=random(),secret=random(),p={id,...projectFields(b),rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
    for(const input of b.zones){const z=zoneOf(input,p);dailyHours(p,z);separated(p.zones,z);p.zones.push(z);}
-   if(b.vendors!==undefined){
-    check(Array.isArray(b.vendors));
-    for(const item of b.vendors)addVendor(p,item.name,item.scope);
-   }
    p.events.push({at:now(),stage:'Project created',scope:p.pin,actor:labels[0],reason:p.road+' · '+p.zones.length+' work zones · '+(p.rehearsal?'Rehearsal':'Field schedule · IST')});
+   if(b.vendors!==undefined){
+    check(Array.isArray(b.vendors));addCrew(p,b.vendors);
+   }
    check(new TextEncoder().encode(JSON.stringify(p)).length<1700000,'Demo project capacity reached.');
    const keys=await tokens(p,secret),access={};
    for(const r of keyList(p))access[r]=await hash(keys[r]);

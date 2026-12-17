@@ -91,7 +91,7 @@ function showWeek(){
     ${on?`<span class="workBar ${day===j.startDate||!i?'capL':''} ${day===j.endDate||i===days.length-1?'capR':''}"></span>`:''}</div>`;
   }).join('');
   const tint=['Missed start','Overdue','Delayed','Rework'].includes(state)?'amber':state==='Verified'?'green':j.state==='Unscheduled'?'gray':j.state==='In review'?'violet':'bluebar';
-  return `<div class="weekRow ${tint} ${own?'mine':''}"><div class="who">${role==='Planner'&&canMove(j)?`<button class="text rowEdit" title="Edit assignment" data-fleet="assign" data-i="${j.i}">${esc(j.vendor)}</button>`:`<b>${esc(j.vendor)}</b>`}<span>${esc(j.name)}</span></div>${shift}<div class="weekState">${badge(state,style(state))}<small>${esc(extra.slice(3))}</small></div></div>`;
+  return `<div class="weekRow ${tint} ${own?'mine':''}"><div class="who">${role==='Planner'&&canMove(j)?`<button class="text rowEdit" title="Edit assignment" data-fleet="assign" data-i="${j.i}">${esc(j.vendor)}</button>`:`<b>${esc(j.vendor)}</b>`}<span>${esc(j.name)}</span>${j.auto?'<small class="autoTag">Auto · '+dayText(dayCount(j.startDate,j.endDate))+'</small>':''}</div>${shift}<div class="weekState">${badge(state,style(state))}<small>${esc(extra.slice(3))}</small></div></div>`;
  }).join('');
  const warn=jobs.find(j=>['Missed start','Overdue','Delayed','Dates needed'].includes(workState(j)));
  const next=jobs.find(onSite)||jobs.find(j=>j.state==='Scheduled')||jobs[0];

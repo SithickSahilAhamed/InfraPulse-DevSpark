@@ -35,7 +35,8 @@ function appendVendorRow(container,refresh,previous=null,removable=true){
  row.className='crewEntry';
  row.innerHTML=`<div class="flex between"><b></b>${removable?'<button type="button" class="text discardCrew">Remove</button>':''}</div>
  <div class="fields"><label>Vendor or company name<input class="company" maxlength="64" required placeholder="e.g. Southline Utilities" value="${esc(previous?.name||'')}"></label>
- <label>Scope of work (optional)<input class="trade" maxlength="80" placeholder="e.g. Pipeline installation" value="${esc(previous?.scope||'')}"></label></div>`;
+ <label><span class="tradeTitle">Scope of work (optional)</span><input class="trade" maxlength="80" placeholder="e.g. Pipeline installation" value="${esc(previous?.scope||'')}"></label></div>`;
+ if(!previous)addWorkControls(row,container);
  container.append(row);
  if(removable)row.querySelector('button').onclick=()=>{row.remove();refresh();};
  row.querySelector('.company').oninput=e=>e.target.setCustomValidity('');
@@ -45,6 +46,7 @@ function appendVendorRow(container,refresh,previous=null,removable=true){
 function numberVendorRows(container){
  const list=[...container.children];
  list.forEach((row,i)=>{row.querySelector('b').textContent='Vendor '+(i+1);const remove=row.querySelector('button');if(remove)remove.setAttribute('aria-label','Remove vendor '+(i+1));});
+ planCrew(container);
  return list.length;
 }
 function setupVendorRows(){
@@ -52,13 +54,15 @@ function setupVendorRows(){
  const refresh=()=>{
   const count=numberVendorRows(list),sample=$('#startPlan').value==='sample';
   $('#initialCount').textContent='Project vendors · '+(count+(sample?3:0));
-  $('#initialHint').textContent=sample?'The example includes Vendors A, B and C. Add any other contractors here.':count?'Set each vendor’s scope now. Assign dates and zones after creation.':'Add the companies you need now or invite them later.';
+  $('#initialHint').textContent=sample?'The example includes Vendors A, B and C. Add any other contractors here.':count?'Days include weekends. Linked work follows the latest required finish. Schedule each zone when ready.':'Add the companies you need now or invite them later.';
  };
  $('#initialAdd').onclick=()=>appendVendorRow(list,refresh);
  $('#startPlan').onchange=refresh;
+ $('#runMode').addEventListener('change',refresh);
  refresh();
 }
 function readVendorRows(container,taken){
+ if(!planCrew(container,true))return null;
  const known=new Set(taken.map(name=>name.trim().toLowerCase())),vendors=[];
  for(const row of container.children){
   const input=row.querySelector('.company'),name=input.value.trim(),scope=row.querySelector('.trade').value.trim();
@@ -69,13 +73,13 @@ function readVendorRows(container,taken){
    input.setCustomValidity('');
    return null;
   }
-  known.add(name.toLowerCase());vendors.push({name,scope});
+  known.add(name.toLowerCase());vendors.push({name,scope,...(row.work?{work:row.work}:{})});
  }
  return vendors;
 }
 function addVendorForm(previous=null){
  openSheet(previous?'Edit vendor':'Add project vendors',`<form id="vendorEntry">
- <p>${previous?'This keeps the existing private link. Updating the scope leaves assigned activities unchanged.':'Add as many companies as you need. Each gets one private invitation for all its assignments.'}</p>
+ <p>${previous?'This keeps the existing private link. Updating the scope leaves assigned activities unchanged.':'Days include weekends. Linked work starts after the latest required finish. Work in a live zone is scheduled on save. Draft zones still need Schedule work.'}</p>
  <div id="newCrewRows"></div><p id="planError" role="alert"></p>
  <div class="flex space">${previous?'':'<button type="button" id="anotherVendor">+ Add another vendor</button>'}
  <button type="submit" class="primary" id="saveVendors"></button><button type="button" data-fleet="vendors">View vendors</button></div></form>`);
@@ -99,7 +103,7 @@ function workForm(i,preferred){
  if(old&&!canMove(old))return;
  const index=old?i:jobs.length,prev=jobs.slice(0,index);
  const base=prev.reduce((d,j)=>j.endDate>=d?datePlus(j.endDate,1):d,dailyMode()&&project.clock.slice(11)>='17:00'?datePlus(todayIST(),1):todayIST());
- const item=old||{i:index,state:'Unscheduled',startDate:base,endDate:base,start:'08:00',end:'17:00',name:'',metric:'Completion',unit:'%',minimum:100,spec:'',needs:index?[index-1]:[]};
+ const item=old||{i:index,state:'Unscheduled',startDate:base,endDate:base,start:'08:00',end:'17:00',name:'',metric:'Completion',unit:'%',minimum:100,spec:'',auto:true,needs:index?[index-1]:[]};
  const selected=preferred||old?.vendorId||project.vendors[0]?.id||'';
  const live=assigned();
  const units=['%','mm','cm','m','km','m²','m³','kg','t','MPa','units','points'];
@@ -112,8 +116,8 @@ function workForm(i,preferred){
  <p>${dailyMode()?'Daily shift in IST, including weekends.':'The first start and final end use IST.'} Dates reserve this zone through handover.</p>
  ${scheduleInputs(item,index)}<button type="button" id="consecutive" hidden></button>
  ${prev.length?`<b>Required sign-offs</b><p>Select earlier work that must be verified first.</p>
- <div class="requires">${prev.map(j=>`<label><input type="checkbox" name="needs" value="${j.i}" ${item.needs.includes(j.i)?'checked':''}> ${esc(j.name)} · ${esc(j.vendor)} · ${j.endDate?prettyDate(j.endDate):'Dates unset'}</label>`).join('')}</div>`:'<p>This is the first activity in this zone.</p>'}
- </fieldset>
+ <div class="requires">${prev.map(j=>`<label><input type="checkbox" name="needs" value="${j.i}" ${item.needs.includes(j.i)?'checked':''}> ${esc(j.name)} · ${esc(j.vendor)} · ${j.endDate?prettyDate(j.endDate):'Dates unset'}</label>`).join('')}</div>${autoControl(item)}`:'<p>This is the first activity in this zone.</p>'}
+ <output class="chainPreview" id="chainPreview" role="status"></output></fieldset>
  <fieldset><legend>Inspection requirements</legend>
  <label>Contract check<input id="workSpec" required maxlength="150" placeholder="e.g. Confirm installed length against the approved drawing" value="${esc(item.spec)}"></label>
  <div class="fields three"><label>Measurement<input id="workMetric" required maxlength="48" value="${esc(item.metric)}"></label>
@@ -135,11 +139,13 @@ function workForm(i,preferred){
  const cap=()=>{$('#workMin').max=$('#workUnit').value==='%'?'100':'1000000';};
  $('#workUnit').onchange=cap;cap();
  wireDates([item]);
+ const preview=wireWorkDependencies(item,old);
  $('#workEntry').onsubmit=e=>{
   e.preventDefault();
+  const list=preview();if(!list)return;
   const value=id=>$('#'+id).value.trim();
-  const work={vendorId:value('pickVendor'),newVendor:value('newVendorName'),name:value('workName'),spec:value('workSpec'),metric:value('workMetric'),unit:value('workUnit'),minimum:+value('workMin'),...readWindow(index),needs:Array.from(document.querySelectorAll('#workEntry [name=needs]:checked'),x=>+x.value)};
-  const list=jobs.slice();list[index]={...item,...work,site:zone.code};
+  const work={auto:list[index].auto,vendorId:value('pickVendor'),newVendor:value('newVendorName'),name:value('workName'),spec:value('workSpec'),metric:value('workMetric'),unit:value('workUnit'),minimum:+value('workMin'),...readWindow(index),needs:Array.from(document.querySelectorAll('#workEntry [name=needs]:checked'),x=>+x.value)};
+  list[index]={...list[index],...work};
   const issue=timingError(list);
   if(issue){$('#planError').textContent=issue;return;}
   if(!work.name||!work.spec||!work.metric||!(work.vendorId||work.newVendor)){$('#planError').textContent='Complete the assignment fields.';return;}
