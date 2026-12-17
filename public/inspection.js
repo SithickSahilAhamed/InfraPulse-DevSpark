@@ -17,7 +17,7 @@ async function qualityCheck(src){
  const mean=Math.round(sum/y.length),contrast=Math.round(Math.sqrt(Math.max(0,squares/y.length-(sum/y.length)**2)));
  const signature=grid.map((v,i)=>v>grid[i%8===7?i-1:i+1]?'1':'0').join('');
  const note=contrast<2?'Uniform · replace image':mean<40?'Dark · brighten the scene':mean>222?'Overexposed · reduce glare':focus<20?'Possible blur · refocus':'Usable contrast';
- return {blank:contrast<2,mean,contrast,focus,note,width:image.width,height:image.height,signature,grid:grid.map(v=>Math.round(v))};
+ return {regions:surfaceRegions(y),blank:contrast<2,mean,contrast,focus,note,width:image.width,height:image.height,signature,grid:grid.map(v=>Math.round(v))};
 }
 async function getFix(z){
  if(!navigator.geolocation)throw Error('GPS unavailable. Enable browser location access.');
@@ -39,7 +39,14 @@ async function sealImage(j,d,side,file){
  const z=zone;
  const [geo,jpeg]=await Promise.all([getFix(z),compressField(file)]);
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(jpeg))),n=>n.toString(16).padStart(2,'0')).join('');
- const proof=await requestTeam({op:'capture',zone:j.site,i:j.i,side,geo,digest});
+ let proof;
+ try{
+  if(!navigator.onLine)throw Error('Offline');
+  proof=await requestTeam({op:'capture',zone:j.site,i:j.i,side,geo,digest});
+ }catch(err){
+  if(err.status)throw err;
+  proof={pending:true,at:stamp(),geo,digest};
+ }
  d.geo=geo;d.stamps??=[];d.previews??=[];
  d.stamps[side]=proof;d.previews[side]=jpeg;
  for(let k=side+1;k<3;k++){d.stamps[k]=null;d.previews[k]=null;d.images[k]=null;d.times[k]=null;}
@@ -50,7 +57,7 @@ function screenCard(r){
  if(!r?.screen)return '';
  const s=r.screen;
  const panels=s.regions.map(region=>`<div class="diffMini"><strong>${region.pair}</strong><span>${region.change}% brightness change</span><div class="heat" aria-label="${region.cells.length} darker areas">${Array.from({length:64},(_,i)=>'<span class="'+(region.cells.includes(i)?'heatOn':'')+'"></span>').join('')}</div></div>`).join('');
- return `<section class="screenCard"><div class="flex between"><div><b>Evidence quality · ${r.illustrated?'Rehearsal':'Photo screening'}</b>
+ return `<section class="screenCard">${r.stamps?.some(t=>t?.geo?.offline)?'<p class="reviewFlag">Delayed upload · Offline capture times are reported by the device. Receipts show sync times.</p>':''}<div class="flex between"><div><b>Evidence quality · ${r.illustrated?'Rehearsal':'Photo screening'}</b>
  <p>${esc(s.recommendation)}</p></div><strong class="screenScore ${s.pass?'ok':'attention'}">${s.score}/100</strong></div>
  <div class="stageScores">${s.scores.map((v,i)=>`<div><b>${reviewLabels[i]} · ${v}</b><progress max="100" value="${v}"></progress>${r.quality?.[i]?`<small>Light ${r.quality[i].mean} · Focus ${r.quality[i].focus}</small>`:''}</div>`).join('')}</div>
  ${[...s.findings,...s.warnings].map(w=>'<p class="reviewFlag">'+esc(w)+'</p>').join('')}
@@ -69,6 +76,7 @@ async function inspectionFile(j,r){
   for(const [i,src] of r.images.entries()){
    const im=new Image();im.src=src;await im.decode();
    const canvas=document.createElement('canvas');Vision.draw(canvas,im,r.results[i]);
+   if(i===2){const ctx=canvas.getContext('2d');ctx.strokeStyle='#ffb122';ctx.lineWidth=3;for(const b of r.quality[i].regions||[])ctx.strokeRect(b.x*canvas.width/192,b.y*canvas.height/192,b.w*canvas.width/192,b.h*canvas.height/192);}
    images+=`<figure><b>${reviewLabels[i]}</b><img src="${canvas.toDataURL('image/jpeg',.82)}" alt="${reviewLabels[i]}"><figcaption>${esc(r.quality[i].note)} · ${istDate(r.times[i])}</figcaption></figure>`;
   }
  }
@@ -77,7 +85,7 @@ async function inspectionFile(j,r){
  <body><b>InfraPulse · Inspection record · ${project.rehearsal?'Rehearsal':'Field'} · Simulation</b><h1>${esc(project.name)}</h1>
  <h2>${esc(j.site+' · '+j.name+' · '+j.vendor)}</h2><p>Revision ${r.rev} · ${esc(r.outcome)} · ${istDate(r.at)}<br>${slot(j)} · ${esc(j.spec)}<br>Required · ${measurement(j)} · Recorded · ${r.value??'Pending'} ${esc(j.unit||'')}</p>
  <p>${esc(r.geo?.msg||'No GPS confirmation')} · ${r.safety?'Inspector safety review recorded':'Safety review unconfirmed'}</p>
- <div class="figures">${images}</div><p>${esc(Vision.summary(r.results))}</p>
+ <div class="figures">${images}</div><p>${(r.quality?.[2]?.regions||[]).map(b=>surfaceName(j.name,b)).join(' · ')} · Orange boxes are advisory contrast checks only.</p><p>${esc(Vision.summary(r.results))}</p>
  ${screenCard(r).replaceAll('<details>','<details open>')||'<p>Legacy evidence · No screening score</p>'}
  <p>${r.decision?esc(r.by+' · '+istDate(r.decision)+' · '+r.reason):'Awaiting inspector'}</p>
  <p>Private report. Evidence scoring and visual alerts are advisory. No financial or engineering authorization.</p></body></html>`;
@@ -91,14 +99,14 @@ document.addEventListener('click',async e=>{
 });
 function reportButton(j,r){return `<button class="text" data-record="${esc(j.uid)}" data-rev="${r.rev}">Download inspection report</button>`;}
 
-// Only an explicit action saves a local draft. Keep GPS coordinates out of storage.
+// Only an explicit action saves a local draft. A pending offline fix is encrypted until the draft is removed.
 const fieldDraftId=j=>['ip.stage',project.id,j.vendorId,j.uid,j.history.length+1].join('.');
 function removeFieldDraft(j){try{localStorage.removeItem(fieldDraftId(j));}catch{}}
 function draftControls(j){
  let saved=false;
  try{saved=!!localStorage.getItem(fieldDraftId(j));}catch{}
  const d=j.draft;
- return `<div class="note blue"><b>Continuing another day?</b><p>Save compressed photos and receipts on this browser. Use the same vendor link to restore them. Submit or delete to remove this browser’s copy. Use a private device.</p>
+ return `<div class="note blue"><b>Continuing another day?</b><p>${d.stamps?.some(t=>t?.pending)?'<b>Waiting for receipt sync. Keep this page open or restore the draft within seven days.</b> ':''}Save compressed photos, receipts and pending offline GPS readings on this browser. Use the same vendor link to restore them. Submit or delete to remove this browser’s copy. Use a private device.</p>
  <div class="flex"><button type="button" data-stage-action="save" ${d.busy||!d.images[0]||!d.stamps?.[0]?'disabled':''}>Save on this device</button>
  ${saved?'<button type="button" data-stage-action="restore" '+(d.busy||d.images.some(Boolean)?'disabled':'')+'>Restore saved stages</button><button type="button" data-stage-action="delete">Delete saved copy</button>':''}</div></div>`;
 }

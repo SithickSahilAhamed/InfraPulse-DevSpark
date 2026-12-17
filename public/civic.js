@@ -30,7 +30,7 @@ function sharedQR(area=zone.qr||''){
   $('#sign').innerHTML=`<div class="siteSign"><strong>InfraPulse · ${z?z.code+' · '+esc(z.name):'All work zones'}</strong>
    <h2>${esc(project.name)}</h2>${esc(project.road)} · PIN ${project.pin}
    <p>${project.board.department?esc(project.board.department)+' · ':''}Project ${project.id.slice(0,8).toUpperCase()}</p><div class="qr">${svg}</div><b>Scan for progress or report a problem</b><p lang="ta">பணி விவரங்களைப் பார்க்க அல்லது புகார் அளிக்க ஸ்கேன் செய்யவும்</p><small>${location.host} · ${project.rehearsal?'Practice project · ':''}No login required</small></div>
-   <div class="flex space noPaper"><a target="_blank" rel="noopener noreferrer" href="${url}">Open public page ↗</a><button id="copyBoard">Copy public link</button><button id="saveQR">Download QR</button><button id="printBoard" class="primary">Print site board</button>${role==='Planner'?'<button id="editBoard">QR settings</button>':''}</div><p id="boardFeedback" class="noPaper" role="status"></p>`;
+   <div class="flex space noPaper"><a target="_blank" rel="noopener noreferrer" href="${url}">Open public page</a><button id="copyBoard">Copy public link</button><button id="saveQR">Download QR</button><button id="printBoard" class="primary">Print site board</button>${role==='Planner'?'<button id="editBoard">QR settings</button>':''}</div><p id="boardFeedback" class="noPaper" role="status"></p>`;
   $('#copyBoard').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('#boardFeedback').textContent='Public link copied.';}catch{$('#boardFeedback').textContent=url;}};
   $('#saveQR').onclick=()=>{const link=document.createElement('a');link.download='InfraPulse-'+(z?.code||'Project')+'.svg';link.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);};
   $('#printBoard').onclick=()=>window.print();
@@ -66,7 +66,7 @@ function civicQueue(){
  const rows=project.zones.flatMap(z=>z.reports.filter(r=>r.public&&!r.closed).map(r=>({z,r})));
  if(!rows.length)return;
  const section=document.createElement('section');section.className='panel';section.id='publicQueue';
- section.innerHTML='<h3>Public reports · '+rows.length+' open</h3>'+rows.map(({z,r})=>`<div class="row"><b>${r.id} · ${esc(z.jobs[r.i].name)}</b><p>${esc(r.category)} · ${esc(r.reason)}</p>${Date.now()-Date.parse(r.at)>=172800000?'<strong>Escalated · 48h+ · </strong>':''}${r.repair?'Correction ordered':r.hold?'Investigating':'Awaiting inspector'} · ${local(r.at)}</div>`).join('');
+ section.innerHTML='<h3>Public reports · '+rows.length+' open</h3>'+rows.map(({z,r})=>`<div class="row"><b>${r.id} · ${esc(z.jobs[r.i].name)}</b><p>${esc(r.category)} · ${esc(r.reason)}</p>${r.feedback?'<p>Resident follow-up · '+esc(r.feedback.note)+'</p>':''}${r.escalation?'<strong>Reopened · </strong>':Date.now()-Date.parse(r.at)>=172800000?'<strong>Escalated · 48h+ · </strong>':''}${r.repair?'Correction ordered':r.hold?'Investigating':'Awaiting inspector'} · ${local(r.at)}</div>`).join('');
  if(role==='Inspector')section.innerHTML+='<p>Select the report’s work zone to review its evidence below.</p>';
  $('#view').prepend(section);
 }

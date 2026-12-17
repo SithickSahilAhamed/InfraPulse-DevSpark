@@ -4,7 +4,7 @@ const cash=n=>n==null?'Unset':'₹'+Number(n).toLocaleString('en-IN');
 const allWork=()=>project.zones.flatMap(z=>z.jobs);
 const coloured=s=>badge(esc(s),['On track','Recorded','Eligible','Verified'].includes(s)?'good':['High','Finance hold','Report hold','Rework'].includes(s)?'bad':['Watch','Amount needed','In review','Inspection hold'].includes(s)?'warn':'');
 const ledgerButton=(j,action,name,primary=false)=>`<button type="button" class="${primary?'primary':''}" data-ledger="${action}" data-uid="${esc(j.uid)}">${name}</button>`;
-const workJump=(uid,label='Open work')=>`<button type="button" class="text" data-jump="${esc(uid)}">${esc(label)} ↗</button>`;
+const workJump=(uid,label='Open work')=>`<button type="button" class="text" data-jump="${esc(uid)}">${esc(label)}</button>`;
 const formatDay=d=>d?prettyDate(d):'—';
 const deskTiles=items=>'<div class="deskStats">'+items.map(([name,value])=>`<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`).join('')+'</div>';
 const tableBox=(headers,rows)=>rows.length?`<div class="scrollDesk"><table class="deskTable"><thead><tr>${headers.map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p class="emptyDesk">No matching activities. Check the filters or add work to the project.</p>';
@@ -15,14 +15,20 @@ function moneyButtons(j){
  const controls=[ledgerButton(j,'details',j.paid?'Receipt':'Details')];
  if(!j.paid&&role==='Planner')controls.unshift(ledgerButton(j,'award',j.amount?'Edit amount':'Set amount',!j.amount));
  if(!j.paid&&role==='Finance'){
-  if(j.gate==='Eligible')controls.unshift(ledgerButton(j,'settle','Settle',true));
+  if(j.gate==='Eligible'){
+   const ready=j.bill?.rev===j.history.length;
+   controls.unshift(ledgerButton(j,'bill',ready?'Revise invoice':'Prepare invoice',!ready));
+   if(ready)controls.unshift(ledgerButton(j,'settle','Settle',true));
+  }
   controls.push(ledgerButton(j,j.stop?'release':'freeze',j.stop?'Lift hold':'Place hold'));
  }
+ if(role==='Finance'&&j.receipt?.retention&&!j.receipt.released)controls.push(ledgerButton(j,'retention','Release retention'));
  return '<div class="flex">'+controls.join('')+'</div>';
 }
 function moneyForm(j,op){
+ if(['fund','bill','retention'].includes(op))return accountingSheet(j,op);
  const r=j.history.at(-1),gate=esc(j.gate||'Pending');
- const header=`<div class="summaryMoney"><small>${esc(j.site+' · '+j.vendor)}</small><h3>${esc(j.name)}</h3><strong>${cash(j.receipt?.amount??j.amount)}</strong> · ${gate}<p>${slot(j)}</p></div>`;
+ const header=`<div class="summaryMoney"><small>${esc(j.site+' · '+j.vendor)}</small><h3>${esc(j.name)}</h3><strong>${cash(j.receipt?.amount??j.amount)}</strong> · ${gate}<p>${slot(j)}</p></div>${invoiceSummary(j)}`;
  if(op==='details'){
   const receipt=j.receipt;
   const extra=receipt?`<p><b>${esc(receipt.ref)}</b> · ${istDate(receipt.at)} · Revision ${receipt.rev}</p>`:j.paid?'<p>Earlier simulated record · '+istDate(j.paid)+'</p>':'';
@@ -44,7 +50,7 @@ function moneyForm(j,op){
   e.preventDefault();
   const reason=$('#ledgerReason')?.value.trim();
   if($('#ledgerReason')&&!reason){$('#planError').textContent='Enter a reason.';return;}
-  sendTeam(op,{i:j.i,zone:j.site,amount:award?$('#awardValue').valueAsNumber:j.amount,reason});
+  sendTeam(op,{i:j.i,zone:j.site,bill:j.bill?.id,amount:award?$('#awardValue').valueAsNumber:j.amount,reason});
  };
 }
 function settlementList(){
@@ -56,12 +62,12 @@ function paymentsDesk(list){
  const total=groupSum(active),paid=groupSum(active.filter(j=>j.paid)),held=groupSum(active.filter(blockedGate)),eligible=groupSum(active.filter(j=>j.gate==='Eligible'));
  const missing=active.filter(j=>!j.amount).length;
  return deskHeading('Milestone ledger','One INR value per activity. Totals include priced, scheduled work only. All payments are simulated.')+
- deskTiles([['Contracted',cash(total)],['On hold',cash(held)],['Eligible now',cash(eligible)],['Recorded',cash(paid)]])+
+ escrowPanel()+deskTiles([['Contracted',cash(total)],['On hold',cash(held)],['Eligible now',cash(eligible)],['Gross settled',cash(paid)]])+
  `<div class="fundBar" aria-label="Recorded, eligible, held and other contracted amounts">${[paid,eligible,held].map(v=>`<span style="width:${total?100*v/total:0}%"></span>`).join('')}</div>
- <p class="small">Outstanding · ${cash(total-paid)} · ${missing} live activities without amounts · ${list.length-active.length} drafts excluded</p>
+ <p class="small">Unsettled gross · ${cash(total-paid)} · ${missing} live activities without amounts · ${list.length-active.length} drafts excluded</p>
  ${project.board?.budget!=null&&!deskState.vendor&&!deskState.zone?`<div class="note ${total>project.board.budget?'warn':'blue'}">Project budget ${cash(project.board.budget)} · ${total>project.board.budget?'Over budget':'Unallocated'} ${cash(Math.abs(project.board.budget-total))}</div>`:''}
- ${tableBox(['Milestone','Value','Status','Actions'],list.map(j=>`<tr><td><b>${esc(j.site+' · '+j.name)}</b><small>${esc(j.vendor)}</small></td><td>${cash(j.amount)}</td><td>${coloured(j.state==='Unscheduled'?'Draft':j.gate)}${j.receipt?'<small>'+esc(j.receipt.ref)+'</small>':''}</td><td>${moneyButtons(j)}</td></tr>`))}
- <details><summary>What releases a payment?</summary><p>A priced milestone needs inspector verification and all earlier sign-offs. An active investigation, required repair or finance hold on this work or its prerequisites blocks release. Finance records settlement once. Existing signed records predate the 85-point rule and retain their prior decisions.</p></details>`;
+ ${tableBox(['Milestone','Value','Status','Actions'],list.map(j=>`<tr><td><b>${esc(j.site+' · '+j.name)}</b><small>${esc(j.vendor)}</small></td><td>${cash(j.amount)}${j.bill?'<small>Net '+cash(j.bill.net)+' · Retention '+cash(j.bill.retention)+'</small>':''}</td><td>${coloured(j.state==='Unscheduled'?'Draft':j.gate)}${j.receipt?'<small>'+esc(j.receipt.ref)+'</small>':''}</td><td>${moneyButtons(j)}</td></tr>`))}
+ <details><summary>What releases a payment?</summary><p>A priced milestone needs inspector verification and all earlier sign-offs. An active investigation, required repair or finance hold on this work or its prerequisites blocks release. Finance records settlement once. Finance prepares an invoice and funds simulated escrow before settling. Existing signed records retain their prior decisions.</p></details>`;
 }
 function inspectionDesk(list){
  const records=list.flatMap(j=>j.history.map(r=>({j,r}))).sort((a,b)=>b.r.at.localeCompare(a.r.at));
@@ -79,7 +85,7 @@ function vendorDesk(model){
  const vendors=model.vendors.filter(v=>!deskState.vendor||v.id===deskState.vendor);
  return deskHeading('Vendor performance','Results by company. Drafts are excluded once work is scheduled. A score needs an inspection decision.')+
  tableBox(['Contractor','Delivery','Quality score','Returned','Late','Confirmed defects','Delivery risk'],vendors.map(v=>`<tr>
- <td><b>${esc(v.name)}</b><br><button class="text" data-vendor-focus="${esc(v.id)}">View activities ↗</button></td>
+ <td><b>${esc(v.name)}</b><br><button class="text" data-vendor-focus="${esc(v.id)}">View activities</button></td>
  <td>${v.done} / ${v.total} verified<small>${v.refusals} declined</small></td>
  <td>${v.score==null?'Unrated':`<strong>${v.score}/100</strong><progress max="100" value="${v.score}"></progress>`}<small>${v.rated} reviewed</small></td>
  <td>${v.failed}</td><td>${v.late}</td><td>${v.defects}</td><td>${coloured(v.risk)}</td></tr>`))+
@@ -110,22 +116,32 @@ function deliveryDesk(model,list){
  <p>Three or more days of slippage, a declined job, rework or an investigation hold triggers high risk. Pending confirmations, shorter slips and reported delays trigger watch. Rehearsals use sample dates.</p></details>`;
 }
 function renderDesk(){
- const tabs={work:'Workspace'};
- if(role==='Planner')Object.assign(tabs,{delivery:'Analytics',vendors:'Vendor performance'});
- if(['Planner','Inspector','Vendor'].includes(role))tabs.inspections='Inspections';
+ const tabs={work:'Workspace',map:'Zone map'};
+ if(role==='Vendor')tabs.kit='Field kit';
+ if(role==='Planner')Object.assign(tabs,{timeline:'Timeline',delivery:'Analytics',vendors:'Vendors'});
+ if(['Planner','Inspector','Vendor'].includes(role))Object.assign(tabs,{handover:'Handovers',inspections:'Inspections'});
  if(['Planner','Finance'].includes(role))tabs.payments='Payments';
+ if(role==='Planner'||role==='Inspector')tabs.community='Citizen reports';
+ if(role==='Planner')Object.assign(tabs,{command:'Command centre',present:'Presentation'});
  const ds=deskState;
  if(!(ds.tab in tabs))ds.tab='work';
  const tab=ds.tab,box=$('#insights');
  $('#workspace').classList.toggle('showDesk',tab!=='work');
- $('#insightNav').innerHTML=Object.keys(tabs).length>1?Object.entries(tabs).map(([k,v])=>`<button aria-pressed="${k===tab}" data-desk="${k}">${v}</button>`).join(''):'';
- box.hidden=tab==='work';
+ renderTools(tabs);
+ box.hidden=tab==='work'||tab==='map';
  if(box.hidden){box.innerHTML='';requestAnimationFrame(()=>liveMap?.map.invalidateSize());return;}
  if(!project.vendors.some(v=>v.id===ds.vendor))ds.vendor='';
  if(tab==='vendors'||!project.zones.some(z=>z.code===ds.zone))ds.zone='';
  const list=allWork().filter(j=>(role!=='Vendor'||j.vendorId===account.id)&&(!ds.vendor||j.vendorId===ds.vendor)&&(!ds.zone||j.site===ds.zone));
  const opt=(id,name,current)=>`<option value="${esc(id)}" ${id===current?'selected':''}>${esc(name)}</option>`;
  const filters=(role==='Vendor'?'':`<select aria-label="Filter by contractor" data-scope="vendor"><option value="">All vendors</option>${project.vendors.map(v=>opt(v.id,v.name,ds.vendor)).join('')}</select>`)+(tab==='vendors'?'':`<select aria-label="Filter by zone" data-scope="zone"><option value="">All zones</option>${project.zones.map(z=>opt(z.code,z.code+' · '+z.name,ds.zone)).join('')}</select>`);
+ const pages={timeline:schedulePanel,command:commandPanel,handover:handoverPanel,kit:kitPanel,present:presentPanel,community:communityPanel};
+ if(pages[tab]){
+  box.innerHTML='<section class="panel">'+pages[tab]()+'</section>';
+  if(tab==='command')cityControls();
+  if(tab==='kit')kitControls();
+  return;
+ }
  const content=tab==='payments'?paymentsDesk(list):tab==='inspections'?inspectionDesk(list):tab==='vendors'?vendorDesk(deliveryModel(project,todayIST())):deliveryDesk(deliveryModel(project,todayIST()),list);
  box.innerHTML=`<section class="panel"><div class="flex deskFilters">${filters}</div>${content}</section>`;
  box.querySelectorAll('[data-scope]').forEach(s=>s.onchange=()=>{ds[s.dataset.scope]=s.value;renderDesk();});
@@ -145,6 +161,7 @@ function renderDesk(){
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-desk],[data-ledger],[data-jump],[data-risk],[data-vendor-focus]');if(!b||!shared)return;
  const d=b.dataset;
+ if(d.ledger==='fund')return accountingSheet(null,'fund');
  if(d.ledger){const {j}=findPackage(d.uid);if(j)moneyForm(j,d.ledger);return;}
  if(d.jump){openActivity(d.jump);return;}
  if(d.desk)Object.assign(deskState,{tab:d.desk,filter:'',zone:'',vendor:''});

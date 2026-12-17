@@ -1,4 +1,4 @@
-import {screenEvidence} from './metrics.js';
+import {screenEvidence,briefData} from './metrics.js';
 import {planSequence} from './sequence.js';
 // The browser sends commands. Shared state, role checks and revision numbers live here.
 const roles=['admin','vendora','vendorb','vendorc','inspector','citizen','finance'];
@@ -200,7 +200,7 @@ function evidence(b,j,z,photos){
  const results=a.results.map(group=>{check(Array.isArray(group)&&group.length<=300);return group.map(safeObservation);});
  const quality=a.quality.map(photoMetrics);
  const geo=z.strict?locationCheck(z,a.geo):null;
- const times=b.receipts.stamps.length?b.receipts.stamps.map(t=>t.at):a.times.map(t=>new Date(t).toISOString());
+ const times=b.receipts.stamps.length?b.receipts.stamps.map(t=>t.geo.captured||t.at):a.times.map(t=>new Date(t).toISOString());
  const screen=screenEvidence(quality,results,images.includes('illustration'));
  return {at:now(),rev:j.history.length+1,vendor:j.vendor,segment:z.code,activity:j.name,images,times,quality,results,geo,...b.receipts,screen,outcome:'In review',illustrated:images.includes('illustration')};
 }
@@ -220,6 +220,30 @@ function apply(p,role,b,photos){
  const allow=required=>check(role===required,'This invitation does not authorize that action.',403);
  const vendor=()=>{check(j);allow(j.vendorId);};
  switch(b.op){
+ case 'transfer':return handleTransfer(p,z,j,role,b,audit);
+ case 'fund':{
+  allow('finance');const amount=rupees(b.amount);check(amount);
+  const current=costState(p);
+  check(current.deposited+amount<=1e12,'Simulation balance limit reached.');
+  p.funds??=[];p.funds.push({amount,at:now(),reason:str(b.reason,200)});
+  return audit('Simulated deposit','₹'+amount+' · '+p.funds.at(-1).reason,null);
+ }
+ case 'bill':{
+  allow('finance');check(j&&!j.paid&&settlementGate(z,j)==='Eligible','Verification and all clearances are required before billing.');
+  const penalty=number(b.penalty,0,j.amount-1),retention=number(b.retention,0,j.amount-penalty-1);
+  check(Number.isSafeInteger(penalty)&&Number.isSafeInteger(retention),'Use whole rupees.');
+  check(j.amount===b.amount,'Review the updated amount.',409);
+  j.bill={id:'INV-'+random().slice(0,10).toUpperCase(),at:now(),amount:j.amount,penalty,retention,net:j.amount-penalty-retention,reason:str(b.reason,240),rev:j.history.length};
+  notifyTeam(p,['admin',j.vendorId],z,j,'Invoice prepared',j.bill.id+' · Check deductions and retention.');
+  return audit('Invoice prepared',j.bill.id+' · Penalty ₹'+penalty+' · Retention ₹'+retention+' · '+j.bill.reason);
+ }
+ case 'retention':{
+  allow('finance');const r=j?.receipt;
+  check(r?.retention&&!r.released&&j.state==='Verified'&&!openDispute(z,j)&&!held(j).length,'Resolve all holds before releasing retained funds.');
+  r.releaseNote=str(b.reason,240);r.released=now();
+  notifyTeam(p,['admin',j.vendorId],z,j,'Retention released',r.ref+' · Simulation');
+  return audit('Simulated retention released',r.ref+' · ₹'+r.retention+' · '+r.releaseNote);
+ }
  case 'seen':{
   check(role!=='citizen','No team inbox.',403);
   const feed=inbox(p,role);
@@ -298,7 +322,7 @@ function apply(p,role,b,photos){
   if(published)n.state='Scheduled';
   if(editing){
    check(!z.reports.some(r=>r.i===j.i&&!r.closed),'Resolve reports before changing the assignment.');
-   n.uid=j.uid;
+   check(!openDispute(z,j),'Resolve the handover dispute before reassignment.');n.uid=j.uid;
    if(assigned(j)||input.amount===undefined)n.amount=j.amount;
    n.terms=j.terms;n.holds=j.holds;n.stop=j.stop;
    if(n.name===j.name&&n.metric===j.metric&&n.unit===j.unit){n.checks=j.checks;n.short=j.short;}
@@ -314,6 +338,7 @@ function apply(p,role,b,photos){
  }
  case 'unassign':{
   allow('admin');check(j&&['Scheduled','Unscheduled'].includes(j.state),'Started work cannot be removed.');
+  check(!openDispute(z,j),'Resolve the handover dispute first.');
   check(!jobs.some(o=>o.needs.includes(j.i)),'Edit the tasks that depend on this work before removing it.');
   check(!z.reports.some(r=>r.i===j.i)&&(!z.qr||jobs.length>1),'Keep reported work and the last activity on a published board.');
   const reason=assigned(j)?str(b.reason,300):'Draft removed';
@@ -386,6 +411,9 @@ function apply(p,role,b,photos){
    const first=j.needs.map(n=>jobs[n]).find(o=>o.state!=='Verified'||needs(o));
    return audit('Start refused',j.vendor+' cannot start on '+z.code+' until the inspector clears '+first.vendor+'’s '+first.short+' and prerequisites.');
   }
+  const unready=transfers(z,j).find(t=>t.state!=='Signed');
+  if(unready)return audit('Start refused','Site handover required · '+unready.source+' · '+unready.state);
+  if(j.needs.some(n=>held(jobs[n]).length))return audit('Start refused','Prerequisite investigation still open.');
   const other=jobs.find(occupies);
   if(other)return audit('Start refused',other.vendor+' holds '+z.code+' until inspection.');
   if(z.strict)j.arrival=locationCheck(z,b.geo);
@@ -396,9 +424,18 @@ function apply(p,role,b,photos){
   vendor();check(['Active','Rework'].includes(j.state),'Only an active crew can log field progress.');
   const note=str(b.note,400),percent=number(b.percent,0,100);
   check(Number.isInteger(percent),'Use a whole percentage.');
-  const entry={geo:z.strict&&b.photo?locationCheck(z,b.geo):null,note,percent,at:now(),day:istMinute().slice(0,10),delay:b.delay===true,photo:saveFieldPhoto(p,b,photos)};
+  const queued=b.offlineId!==undefined;
+  if(queued){
+   check(/^[a-f0-9-]{36}$/.test(b.offlineId)&&b.uid===j.uid&&j.history.length===b.rev&&Date.parse(b.captured)>=Date.parse(j.startedAt)-15000,'The offline update does not match this work revision.');
+   if(j.updates?.some(x=>x.offlineId===b.offlineId))return 'Already synced.';
+  }
+  const entry={geo:queued?offlinePosition(z,b):z.strict&&b.photo?locationCheck(z,b.geo):null,note,percent,at:now(),day:istMinute().slice(0,10),delay:b.delay===true,photo:saveFieldPhoto(p,b,photos)};
+  if(queued){
+   entry.offlineId=b.offlineId;entry.captured=new Date(b.captured).toISOString();
+   entry.day=new Date(Date.parse(entry.captured)+19800000).toISOString().slice(0,10);
+  }
   notifyTeam(p,['admin','inspector'],z,j,entry.delay?'Delay reported':'Daily progress',j.vendor+' · '+percent+'% · '+entry.day);
-  j.updates??=[];j.updates.push(entry);
+  j.updates??=[];j.updates.push(entry);j.updates.sort((a,b)=>(a.captured||a.at).localeCompare(b.captured||b.at));
   return audit(entry.delay?'Delay reported':'Field update',percent+'% reported · '+entry.day);
  }
  case 'submit':{
@@ -418,6 +455,9 @@ function apply(p,role,b,photos){
    check(b.checks===true,'Confirm both checks.');
    check(r.screen?.pass,'Evidence is below the review threshold. Return it for new photos.');
    check(b.safety===true,'Confirm the on-site safety and evidence checks.');
+   if(r.stamps?.some(t=>t.geo.offline)){
+    check(b.offlineChecked===true,'Verify the delayed upload against the daily records first.');r.offlineChecked=true;
+   }
    r.safety=true;
    number(b.value,j.minimum,j.unit==='%'?100:1000000);
    r.approvedPublic=!!r.sharePublic&&b.approvedPublic===true;
@@ -444,7 +484,10 @@ function apply(p,role,b,photos){
   }
   if(ok)for(const report of held(j).filter(x=>x.repair)){report.closed=now();audit('Report resolved',report.id+' · Reinspection passed.');}
   notifyTeam(p,[j.vendorId,'admin',ok?'finance':null],z,j,ok?'Inspection passed':'Rework required',ok?'Revision '+r.rev+' verified.':r.reason);
-  if(ok)for(const o of jobs)if(o.state==='Scheduled'&&o.needs.includes(j.i)&&o.needs.every(k=>jobs[k].state==='Verified'))notifyTeam(p,[o.vendorId],z,o,'Prerequisites signed off','Check your assignment and current shift before starting.');
+  if(ok)for(const o of jobs)if(o.state==='Scheduled'&&o.needs.includes(j.i)){
+   if(o.vendorId!==j.vendorId)notifyTeam(p,[j.vendorId,o.vendorId],z,o,'Joint site walk required','Open Handovers to record both crews’ findings.');
+   if(o.needs.every(k=>jobs[k].state==='Verified'))notifyTeam(p,[o.vendorId],z,o,'Prerequisites signed off','Check handovers and your shift before starting.');
+  }
   return audit(r.outcome,j.vendor+' revision '+r.rev+' · '+r.reason);
  }
  case 'report':{
@@ -464,6 +507,9 @@ function apply(p,role,b,photos){
   if(b.op==='fix'){
    check(!r.public||o.state==='Verified','Request a correction after sign-off. For pending work use the inspection checklist to return evidence.');
    check(o.state!=='In review'&&!jobs.some(a=>a!==o&&occupies(a)),'Another review or active crew occupies this zone. The hold remains.');
+   for(const next of jobs)for(const record of next.transfers||[])if(record.from===o.uid&&record.dispute&&!record.retired){
+    record.retired={at:now(),by:actor,note:r.finding};record.result='repair';
+   }
    r.repair=true;r.ordered=now();o.state='Rework';o.correction=[o.correction,r.finding].filter(Boolean).join(' · ');
    return audit('Correction ordered',r.id+' · '+r.finding,o);
   }
@@ -473,7 +519,7 @@ function apply(p,role,b,photos){
   allow('admin');check(j&&!j.paid,'Settled amounts are locked.');
   const amount=rupees(b.amount);check(amount,'Enter the milestone value.');
   const reason=j.amount?str(b.reason,240):'Initial amount';
-  j.terms??=[];j.terms.push({at:now(),prior:j.amount??null,amount,reason});j.amount=amount;
+  j.terms??=[];j.terms.push({at:now(),prior:j.amount??null,amount,reason});j.amount=amount;delete j.bill;
   notifyTeam(p,['finance',j.vendorId],z,j,'Milestone amount updated','₹'+amount+' · Simulation');
   return audit('Contract value updated','Amount saved in the project ledger.');
  }
@@ -491,7 +537,10 @@ function apply(p,role,b,photos){
   const gate=settlementGate(z,j);
   if(gate!=='Eligible')return audit('Settlement refused',j.paid?'Duplicate blocked.':gate+' · Resolve the outstanding condition before settlement.');
   check(b.amount===j.amount,'Amount changed. Reopen the settlement review.',409);
-  j.paid=now();j.receipt={ref:'SIM-'+random().slice(0,12).toUpperCase(),amount:j.amount,at:j.paid,rev:j.history.length};
+  const invoice=j.bill;
+  check(invoice&&invoice.id===b.bill&&invoice.rev===j.history.length&&invoice.amount===j.amount,'Prepare and confirm a current invoice.');
+  check(costState(p).available>=invoice.net+invoice.retention,'Insufficient simulated escrow. Record a deposit first.');
+  j.paid=now();j.receipt={bill:invoice.id,net:invoice.net,retention:invoice.retention,penalty:invoice.penalty,ref:'SIM-'+random().slice(0,12).toUpperCase(),amount:j.amount,at:j.paid,rev:j.history.length};
   notifyTeam(p,['admin',j.vendorId],z,j,'Simulated settlement recorded',j.receipt.ref+' · ₹'+j.amount+' · No funds moved.');
   return audit('Simulated settlement recorded',j.vendor+' · Revision '+j.history.length+' · '+j.receipt.ref+' · No funds moved.');
  }
@@ -509,21 +558,26 @@ async function response(p,version,role,message='',secret=null){
  p.clock=istMinute();
  p.inbox=role==='citizen'?[]:inbox(p,role);
  delete p.seenDays;delete p.notices;
+ if(role==='admin'||role==='finance')p.escrow=costState(p);else delete p.funds;
  if(role==='citizen')p.vendors=[];
  if(role.startsWith('vendor'))p.vendors=p.vendors.filter(v=>v.id===role);
  if(role!=='admin'&&!role.startsWith('vendor'))for(const v of p.vendors)delete v.scope;
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
+ if(role==='inspector')p.events=p.events.filter(e=>!['Simulated deposit','Simulated retention released','Invoice prepared','Simulated settlement recorded','Contract value updated','Finance hold placed','Finance hold lifted'].includes(e.stage));
  for(const z of p.zones){
   if(['admin','finance'].includes(role)||role.startsWith('vendor'))for(const o of z.jobs)if(role===o.vendorId||role==='admin'||role==='finance')o.gate=settlementGate(z,o);
+  if(!['citizen','finance'].includes(role))z.handover=z.jobs.filter(assigned).flatMap(j=>transfers(z,j).filter(t=>!role.startsWith('vendor')||t.origin===role||t.receiver===role));
   for(const r of z.reports)if(r.public){
    delete r.digest;delete r.nonce;delete r.ticket;
    if(role!=='inspector'){delete r.photo;delete r.location;}
-   if(role==='finance')delete r.reason;
+   if(role==='finance'){delete r.reason;delete r.feedback;}
   }
   if(role==='citizen')z.reports=z.reports.filter(r=>!r.public).map(({id,i,closed,repair,reason})=>({id,i,closed,repair,reason}));
   if(role.startsWith('vendor'))z.reports=[];
   for(const j of z.jobs){
    const own=role===j.vendorId;
+   delete j.transfers;
+   if(!own&&!['admin','finance'].includes(role))delete j.bill;
    if(!['admin','finance'].includes(role)){delete j.holds;delete j.terms;delete j.stop;if(!own){delete j.receipt;delete j.amount;}}
    if(!own&&!['admin','inspector'].includes(role))delete j.arrival;
    j.phase=phase(p,j,p.clock);
@@ -589,9 +643,14 @@ export async function teamApi(request,db){
    }
    return json({content:photo.content});
   }
-  if(b.op==='read'&&match.version===b.version&&b.clock===istMinute())return json({unchanged:true});
+  if(b.op==='summary')check(role==='admin',denied,403);
+  if(['read','summary'].includes(b.op)&&match.version===b.version&&b.clock===istMinute())return json({unchanged:true});
   const row=await db.prepare('SELECT data,version FROM ip_team WHERE id=?').bind(id).first(),p=normalize(JSON.parse(row.data));
   if(role.startsWith('vendor'))check(p.vendors.some(v=>v.id===role),denied,401);
+  if(b.op==='summary'){
+   p.clock=istMinute();p.escrow=costState(p);
+   return json({summary:briefData(p),id,version:row.version,clock:p.clock});
+  }
   if(b.op==='read'&&row.version===b.version){
    const clock=istMinute();
    return json({unchanged:true,version:row.version,clock,inbox:role==='citizen'?[]:inbox(p,role),phases:p.zones.map(z=>z.jobs.map(j=>phase(p,j,clock)))});
@@ -677,11 +736,26 @@ async function communityApi(db,b){
  check(board&&board.key===b.key,'Public board unavailable.',404);
  const zones=p.zones.filter(z=>z.qr);
  if(b.op==='publicView')return json(projection(p,zones,row.updated_at));
- if(b.op==='publicTrack'){
+ if(b.op==='publicTrack'||b.op==='publicFeedback'){
   const ticket=await hash(str(b.ticket,32));
   for(const zone of zones){
    const r=zone.reports.find(r=>r.public&&r.ticket===ticket);
-   if(r)return json({id:r.id,zone:zone.name,name:zone.jobs[r.i].name,at:r.at,hold:r.hold,ordered:r.ordered,closed:r.closed,escalated:!r.closed&&Date.now()-Date.parse(r.at)>=2*DAY});
+   if(r&&b.op==='publicFeedback'){
+    check(r.closed&&!r.feedback,'Feedback has already been sent or the issue remains open.',409);
+    check(['resolved','recheck'].includes(b.answer),'Select a resolution status.');
+    r.feedback={answer:b.answer,note:str(b.note,360),at:now()};
+    if(b.answer==='recheck'){
+     r.previous={closed:r.closed,finding:r.finding,ordered:r.ordered};delete r.closed;delete r.repair;delete r.ordered;
+     r.escalation=now();r.hold=now();
+    }
+    const target=zone.jobs[r.i],label=b.answer==='recheck'?'Citizen requested reinspection':'Resolution confirmed';
+    notifyTeam(p,['admin','inspector'],zone,target,label,r.id);
+    p.events.push({stage:label,at:now(),actor:'Public QR',scope:zone.code+' · '+target.name,reason:r.id});
+    const data=JSON.stringify(p);check(new TextEncoder().encode(data).length<1800000,'Project capacity reached.');
+    const change=await db.prepare('UPDATE ip_team SET data=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(data,now(),id,row.version).run();
+    check(change.meta.changes,'Refresh the report.',409);return json({ok:true});
+   }
+   if(r)return json({id:r.id,feedback:r.feedback?.answer,zone:zone.name,name:zone.jobs[r.i].name,at:r.at,hold:r.hold,ordered:r.ordered,closed:r.closed,escalated:!r.closed&&(!!r.escalation||Date.now()-Date.parse(r.at)>=2*DAY)});
   }
   check(false,'Tracking code not found on this project.',404);
  }
@@ -749,6 +823,11 @@ function inbox(p,role){
  const today=istMinute().slice(0,10),tomorrow=new Date(Date.parse(today)+86400000).toISOString().slice(0,10);
  const seen=p.seenDays?.[role]||[];
  const items=[];
+ if(['admin','inspector'].includes(role))for(const z of p.zones)for(const r of z.reports){
+  if(!r.public||r.closed||Date.now()-Date.parse(r.at)<2*DAY)continue;
+  const id='escalation-'+z.code+'-'+r.n;
+  items.push({id,zone:z.code,uid:z.jobs[r.i].uid,title:'Overdue citizen report',detail:r.id+' · Open 48 hours or longer',label:z.name,read:seen.includes(id),reminder:true});
+ }
  for(const z of p.zones)for(const j of z.jobs){
   if(role!==j.vendorId&&role!=='admin')continue;
   const accepted=j.response?.status==='Accepted';
@@ -846,7 +925,12 @@ async function stampStage(p,role,b,secret){
  const z=p.zones.find(z=>z.code===b.zone),j=z?.jobs[b.i];
  check(j&&role===j.vendorId&&['Active','Rework'].includes(j.state),'Start your assigned work before capturing evidence.',403);
  check(z.strict&&[0,1,2].includes(b.side)&&/^[a-f0-9]{64}$/.test(b.digest));
- const stamp={at:now(),geo:locationCheck(z,b.geo),digest:b.digest};
+ const stamp={at:now(),geo:b.offlineStage===true?offlinePosition(z,{...b,photo:true}):locationCheck(z,b.geo),digest:b.digest};
+ if(stamp.geo.offline){
+  check(b.uid===j.uid&&b.rev===j.history.length&&Date.parse(b.captured)>=Date.parse(j.startedAt)-15000,'This offline photo belongs to an earlier work revision.');
+  stamp.geo.captured=new Date(b.captured).toISOString();
+  stamp.geo.msg='Offline · device time only · '+stamp.geo.msg;
+ }
  stamp.signature=await sealSignature(secret,p,j,b.side,stamp);
  return json(stamp);
 }
@@ -865,7 +949,7 @@ async function checkBundle(p,z,j,a,secret){
   if(!z.strict)continue;
   const s=a.stamps?.[i];
   check(s&&s.digest===digest&&s.signature===await sealSignature(secret,p,j,i,s),'Photo or location receipt changed. Capture the stage again.');
-  check((!i||s.at>=seals[i-1].at)&&s.at<=now(),'Collect the stages in Before, During, After order.');
+  check((!i||(s.geo.captured||s.at)>=(seals[i-1].geo.captured||seals[i-1].at))&&s.at<=now(),'Collect the stages in Before, During, After order.');
   seals.push({at:s.at,geo:s.geo});
  }
  return {fingerprints:hashes,stamps:seals};
@@ -874,7 +958,8 @@ function photoMetrics(q){
  check(!q.blank,'Replace blank images.');
  const {mean,contrast,focus,width,height,signature,grid}=q;
  check(Array.isArray(grid)&&grid.length===64&&grid.every(v=>Number.isInteger(v)&&v>=0&&v<=255)&&typeof signature==='string'&&/^[01]{64}$/.test(signature),'Run the latest image analysis before submitting.');
- return {blank:false,note:str(q.note,90),mean:number(mean,0,255),contrast:number(contrast,2,255),focus:number(focus,0,2000000),width:number(width,1,100000),height:number(height,1,100000),signature,grid};
+ const regions=Array.isArray(q.regions)?q.regions.slice(0,4).map(b=>({x:number(b.x,0,191),y:number(b.y,0,191),w:number(b.w,1,192-b.x),h:number(b.h,1,192-b.y),linear:b.linear===true})):[];
+ return {regions,blank:false,note:str(q.note,90),mean:number(mean,0,255),contrast:number(contrast,2,255),focus:number(focus,0,2000000),width:number(width,1,100000),height:number(height,1,100000),signature,grid};
 }
 function rupees(value){
  if(value===null||value===undefined)return null;
@@ -884,6 +969,7 @@ function rupees(value){
 function settlementGate(z,j){
  if(j.paid)return 'Recorded';
  if(j.stop)return 'Finance hold';
+ if(openDispute(z,j))return 'Handover hold';
  const seen=new Set(),stack=[j];
  while(stack.length){
   const o=stack.pop();
@@ -892,9 +978,84 @@ function settlementGate(z,j){
   if(o.state!=='Verified')return o===j?'Awaiting verification':'Prerequisite pending';
   const r=o.history.at(-1);
   if(!r||r.outcome!=='Verified'||r.value<o.minimum||!Number.isFinite(r.value)||r.screen&&!r.screen.pass||z.strict&&!r.geo?.ok)return 'Inspection hold';
-  if(o!==j&&o.stop)return 'Prerequisite hold';
+  if(o!==j&&(o.stop||openDispute(z,o)))return 'Prerequisite hold';
   stack.push(...o.needs.map(n=>z.jobs[n]));
  }
  if(!j.amount)return 'Amount needed';
  return 'Eligible';
+}
+
+// A transfer belongs to one specific pair of jobs and one verified source revision.
+function transferFor(z,j,a){
+ const rev=a.history.length;
+ const current=(j.transfers||[]).findLast(t=>t.from===a.uid&&t.rev===rev&&t.toVendor===j.vendorId&&!t.retired);
+ const held=z.reports.some(r=>r.i===a.i&&!r.closed&&(!r.public||r.hold||r.repair));
+ const state=a.state!=='Verified'?'Awaiting verification':current?.dispute?'Disputed':held?'Investigation hold':current?.certificate?'Signed':current?.release?'Awaiting receiver':'Awaiting release';
+ return {uid:j.uid,from:a.uid,rev,state,held,record:current,previous:(j.transfers||[]).filter(x=>x.from===a.uid&&x.retired&&x.toVendor===j.vendorId),source:a.name,sourceVendor:a.vendor,origin:a.vendorId,receiver:j.vendorId,destination:j.name,company:j.vendor,zone:z.code};
+}
+function transfers(z,j){
+ return j.needs.map(n=>z.jobs[n]).filter(a=>a.vendorId!==j.vendorId).map(a=>transferFor(z,j,a));
+}
+function handleTransfer(p,z,j,role,b,audit){
+ check(j?.state==='Scheduled','Only pending assignments need a handover.');
+ const a=z.jobs.find(o=>o.uid===b.from);
+ check(a&&j.needs.includes(a.i)&&a.vendorId!==j.vendorId&&a.state==='Verified','Verify the preceding work first.');
+ const t=transferFor(z,j,a);
+ check(t.rev===b.rev,'The work revision changed.',409);
+ const inspector=b.action==='clear'||b.action==='repair';
+ check(inspector?role==='inspector':role===(b.action==='release'?a.vendorId:j.vendorId),'Only the designated participant may sign.',403);
+ const entry={at:now(),by:inspector?'Inspector':role===a.vendorId?a.vendor:j.vendor,note:str(b.note,480)};
+ if(!inspector){
+  check(b.checked===true,'Confirm the joint site walk and safety check.');
+  if(z.strict)entry.geo=locationCheck(z,b.geo);
+ }
+ let record=t.record,title;
+ if(b.action==='release'){
+  check(t.state==='Awaiting release','Release unavailable.');
+  record={from:a.uid,rev:t.rev,toVendor:j.vendorId,release:entry};
+  j.transfers??=[];j.transfers.push(record);title='Site released for handover';
+ }else if(inspector){
+  check(t.state==='Disputed','This dispute has already been reviewed.');
+  if(b.action==='repair'){
+   check(!z.jobs.some(occupies),'Another crew occupies the zone.');
+   a.state='Rework';a.correction=entry.note;
+  }
+  record.retired=entry;record.result=b.action;title=b.action==='clear'?'Repeat joint inspection':'Handover repair ordered';
+ }else{
+  check(t.state==='Awaiting receiver'&&['receive','dispute'].includes(b.action),'Wait for the outgoing crew to release the site.');
+  if(b.action==='receive'){
+   check(j.response?.status==='Accepted','Accept your assignment first.');
+   record.receive=entry;record.certificate='HO-'+random().slice(0,12).toUpperCase();title='Handover signed';
+  }else{record.dispute=entry;title='Handover disputed';}
+ }
+ notifyTeam(p,['admin','inspector',a.vendorId,j.vendorId],z,j,title,a.name+' / '+j.name);
+ return audit(title,a.name+' · R'+t.rev+' · '+entry.note+(record.certificate?' · '+record.certificate:''));
+}
+// The request owns its parsed zones. Reuse the dispute index across gate checks.
+const disputeIndex=new WeakMap();
+function openDispute(z,j){
+ let set=disputeIndex.get(z);
+ if(!set){
+  set=new Set();
+  for(const o of z.jobs)for(const t of o.transfers||[])if(!t.retired&&t.dispute){set.add(o.uid);set.add(t.from);}
+  disputeIndex.set(z,set);
+ }
+ return set.has(j.uid);
+}
+function costState(p){
+ let deposited=p.funds?.reduce((s,x)=>s+x.amount,0)||0,spent=0,reserved=0;
+ for(const z of p.zones)for(const j of z.jobs){
+  if(!j.receipt?.bill)continue;
+  spent+=j.receipt.net+(j.receipt.released?j.receipt.retention:0);
+  if(!j.receipt.released)reserved+=j.receipt.retention;
+ }
+ return {deposited,spent,reserved,available:deposited-spent-reserved};
+}
+function offlinePosition(z,b){
+ const time=Date.parse(b.captured),age=Date.now()-time;
+ check(age>=-15000&&age<=7*DAY,'Offline updates must sync within seven days.');
+ if(!z.strict||!b.photo)return null;
+ const g=b.geo;
+ check(g&&Math.abs(Date.parse(g.at)-time)<=300000,'Offline reading does not match capture time.');
+ return {...locationCheck(z,{...g,at:now()}),at:new Date(g.at).toISOString(),offline:true};
 }

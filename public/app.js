@@ -214,6 +214,8 @@ const onSite=j=>active(j)||j.state==='In review';
 function prerequisite(j){
  const wait=pending(j);
  if(wait.length)return j.vendor+' cannot start on '+zone.code+' until the inspector verifies '+wait.map(v=>v.vendor+'’s '+v.short).join(' and ')+'.';
+ const handoff=shared&&zone.handover?.find(t=>t.uid===j.uid&&t.state!=='Signed');
+ if(handoff)return 'Site handover required · '+handoff.source+' · '+handoff.state;
  const occupied=jobs.find(o=>o!==j&&onSite(o));
  if(occupied)return occupied.vendor+' holds '+zone.code+' until inspection. The inspector must release the zone.';
  return '';
@@ -355,6 +357,7 @@ function vendorView(){
  html+='<section class="panel">'+title(esc(j.vendor)+' · '+esc(j.name),scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(state,style(state)))+
    '<div class="note blue"><b>Contract check</b> · '+esc(j.spec)+' · '+measurement(j)+'</div>';
  html+=actuals(j);
+ if(shared)html+=walkNotice(j)+invoiceSummary(j);
  if(active(j)&&shared){
   if(gateMessage(j))html+='<div class="note warn">'+esc(gateMessage(j))+'</div>';
   html+=vendorControls(j);
@@ -372,7 +375,7 @@ function vendorView(){
   html+='<h3>Evidence · Revision '+(j.history.length+1)+'</h3><p>Record all stages before covering work. JPG, PNG or WebP. Times show when images were added.</p>';
   if(!dailyMode())html+='<div class="flex space">'+button('pair',state==='Rework'?'Use corrected evidence':'Use illustrated evidence','','camera',d.busy?'disabled':'')+button('test','Model test only','','info',d.busy?'disabled':'')+'</div>';
   if(d.test)html+='<div class="note warn">Model test only · These photos cannot be submitted. Choose illustrated evidence to return.</div>';
-  if(shared&&zone.strict)html+='<div class="note blue">Use fresh photos in stage order. Selecting each image sends its fingerprint and GPS reading for a server timestamp. Changing an earlier stage resets later stages. Coordinates are not retained.</div>';
+  if(shared&&zone.strict)html+='<div class="note blue">Use fresh photos in stage order. Photo fingerprints and GPS readings sync when connected. Save drafts before closing this tab. Offline photos require an extra inspection check. Changing an earlier stage clears the later ones.</div>';
   html+=photos(d,!d.test);
   if(shared&&zone.strict&&!d.test)html+=draftControls(j);
   if(shared&&!d.test&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label><label><input type="checkbox" id="publicConsent">Allow public before and after photos if the inspector approves. Avoid faces, identifiers and private details.</label>';
@@ -401,7 +404,7 @@ function photos(d,editable=false) {
       ${boxes?'<p class="small">'+(boxes.map(o=>o.label+' '+Math.round(o.score*100)+'%').join(' · ')||'No supported objects detected.')+'</p>':''}
       ${editable?'<input aria-label="'+side+'" type="file" data-side="'+i+'" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" '+(shared&&zone.strict?'capture="environment" ':'')+(d.busy?'disabled':'')+'>':''}</figure>`;
   }).join('');
-  return '<div class="pair '+(d.test?'':'triplet')+'">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(shared&&d.results?screenCard(d):'');
+  return '<div class="pair '+(d.test?'':'triplet')+'">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(shared&&d.results?surfaceView(d)+screenCard(d):'');
 }
 function paintBoxes(d,root=$('#view')) {
   if(!d?.results) return;
@@ -496,6 +499,7 @@ function submit(){
  if(role!=='Vendor'||!active(j)||d.test||d.busy||d.results?.length!==3)return;
  if(!gpsOK(d))return refuse('Evidence refused',j,'A fresh, accurate reading inside the zone is required. Check device location again.');
  if(d.quality?.some(x=>x.blank))return refuse('Evidence refused',j,'Replace blank or nearly uniform images, then rerun analysis.');
+ if(shared&&d.stamps?.some(t=>t?.pending)){syncStages();return notice('Wait for photo receipts to sync. Check device location and submit again.',true);}
  if(shared)return sendTeam('submit',{i:current});
  const r={at:stamp(),rev:j.history.length+1,vendor:j.vendor,segment:j.site,activity:j.name,images:d.images,times:d.times,
   geo:d.geo,quality:d.quality,results:d.results,outcome:'In review',illustrated:d.images.some(src=>src.startsWith('data:image/svg'))};
@@ -521,6 +525,7 @@ function inspectorView(){
    '<div class="note blue"><b>Contract minimum · '+measurement(j)+'</b><label>Recorded measurement ('+esc(j.unit||metrics[j.i][1])+')<input type="number" min="0" step="any" id="measured" placeholder="Enter site record"></label><span class="small">Enter the site record. YOLOv8 cannot measure this.</span></div>'+
    j.checks.map((check,i)=>'<label><input type="checkbox" id="check'+i+'">'+esc(check)+'</label>').join('')+
    (shared?'<label><input type="checkbox" id="safetyReview">I inspected site safety, checked each stage for reuse and reviewed all visual alerts.</label>':'')+
+   (shared&&r.stamps?.some(t=>t.geo.offline)?'<label class="note warn"><input type="checkbox" id="offlineChecked"> I verified offline capture times against independent work records.</label>':'')+
    (shared&&r.sharePublic?'<label><input type="checkbox" id="releasePublic">Publish before and after on the public QR page. I checked both for sensitive details.</label>':'')+
    '<label>Reason for rework<textarea maxlength="600" id="reason" placeholder="Required when returning work"></textarea></label><div class="flex">'+button('return','Return for rework','danger')+button('verify','Verify milestone','primary','check',shared&&!r.screen?.pass?'disabled':'')+'</div>';
  }else if(j.state==='Verified')html+='<div class="flex">'+nextAction()+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
@@ -536,7 +541,7 @@ function decide(verify){
  if(verify&&(!Number.isFinite(value)||value<j.minimum||(j.unit||metrics[j.i][1])==='%'&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
  if(shared&&verify&&!r.screen?.pass)return refuse('Verification refused',j,'Return the evidence for fresh photos. This submission did not pass screening.');
  if(shared&&verify&&!$('#safetyReview').checked)return refuse('Verification refused',j,'Confirm safety and evidence review.');
- if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,safety:verify,approvedPublic:$('#releasePublic')?.checked===true,checks:verify});
+ if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,safety:verify,offlineChecked:$('#offlineChecked')?.checked===true,approvedPublic:$('#releasePublic')?.checked===true,checks:verify});
  r.reason=verify?j.checks.join(' · ')+' · '+j.spec+' · '+metrics[j.i][0]+' '+value+' '+metrics[j.i][1]:reason;
  r.outcome=verify?'Verified':'Returned for rework';r.decision=stamp();r.by=actor();r.value=value;
  j.state=verify?'Verified':'Rework';j.correction=verify?'':reason;
@@ -550,7 +555,7 @@ function decide(verify){
 function citizenView(){
  const choices=jobs.filter(j=>shared?j.reportable:j.state==='Verified'&&!j.paid);
  let html=title('Community progress',esc(project.road)+' · '+scope(),button('qr','Site QR code','','pin'))+cards(true);
- if(shared&&zone.qr)html+=`<section class="panel"><h2>Citizen photo reports</h2><p>Compare your photo with approved vendor evidence, report issues and track a private receipt.</p><a href="/p/${project.id}/${project.board.key}/${zone.qr}" target="_blank" rel="noopener noreferrer">Open public page ↗</a></section>`;
+ if(shared&&zone.qr)html+=`<section class="panel"><h2>Citizen photo reports</h2><p>Compare your photo with approved vendor evidence, report issues and track a private receipt.</p><a href="/p/${project.id}/${project.board.key}/${zone.qr}" target="_blank" rel="noopener noreferrer">Open public page</a></section>`;
  html+='<section class="panel"><h2>'+(shared?'Team discrepancy report':'Report a discrepancy')+'</h2>';
  if(shared)html+='<p>For invited reviewers. Filing this report immediately holds simulated settlement.</p>';
  if(choices.length)html+='<label>Verified milestone &nbsp;<select id="target">'+choices.map(j=>'<option value="'+j.i+'">'+esc(j.name)+'</option>').join('')+'</select></label>'+

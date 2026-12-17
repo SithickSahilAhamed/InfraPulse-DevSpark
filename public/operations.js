@@ -50,7 +50,7 @@ function openInbox(){
   const jump=j||!n.uid;
   return `<article class="logLine ${n.read?'':'unread'}"><small>${esc(n.zone)} · ${n.at?istDate(n.at):'Today · IST'}${n.read?'':' · Unread'}</small>
    <h3>${esc(n.title)}</h3><b>${esc(n.label)}</b><p>${esc(n.detail)}</p>
-   ${jump?`<button data-notice="${i}" class="text">Open work →</button>`:''}</article>`;
+   ${jump?`<button data-notice="${i}" class="text">Open work</button>`:''}</article>`;
  }).join('')||'<p>No notifications yet.</p>'}</div><p id="planError" role="alert"></p>`);
  for(const b of sheet.querySelectorAll('[data-notice]'))b.onclick=()=>{
   const note=feed[+b.dataset.notice],{j}=findPackage(note.uid);
@@ -145,7 +145,7 @@ function dailyHistory(single){
   ...(j.updates||[]).map(u=>({...u,j,type:'daily'})),...(single?j.extensions||[]:[]).map(r=>({...r,j,type:'extension'}))
  ]).sort((a,b)=>b.at.localeCompare(a.at));
  openSheet(single?'Activity history':'Project daily log',`<p>Newest first · IST · Crew estimates require inspection.</p><div class="activityLog">${entries.map((r,n)=>`<article class="logLine">
- <small>${istDate(r.at)} · ${esc(r.j.site)} · ${esc(r.j.vendor)}</small>
+ <small>${r.captured?'Offline capture · '+istDate(r.captured)+' · Synced ':''}${istDate(r.at)} · ${esc(r.j.site)} · ${esc(r.j.vendor)}</small>
  <h3>${esc(r.j.name)}</h3>
  ${r.type==='daily'?`<b>${r.percent}% complete${r.delay?' · Delay reported':''}</b><progress value="${r.percent}" max="100"></progress><p>${esc(r.note)}</p>`:
  `<b>Extension · +${dayText(r.days)} · ${r.status}</b><p>${esc(r.reason)}</p><small>${prettyDate(r.original)} → ${prettyDate(r.target)}${r.decision?' · '+istDate(r.decision):''}</small><p>${esc(r.finding||'')}</p>`}
@@ -162,13 +162,17 @@ function progressForm(){
  ${photoControls(false)}
  <label><input type="checkbox" id="delay"> Flag a delay for the project manager</label>
  <p>This adds a dated entry. Request an extension separately to change the deadline. Inspection is required for completion.</p>
- <p id="planError" role="alert"></p><button class="primary">Share update</button></form>`);
+ <p id="planError" role="alert"></p><div class="flex"><button class="primary">Share update</button><button value="queue">Save &amp; sync automatically</button></div><p>Offline? Save here with an optional photo. Use this private device to sync within seven days. Keep the workspace open or return using the same link.</p></form>`);
  const photo=connectPhoto(false);
- $('#progressForm').onsubmit=e=>{
+ $('#progressForm').onsubmit=async e=>{
   e.preventDefault();
   try{
    const note=$('#workNote').value.trim();if(!note)throw Error('Enter a progress note.');
-   sendTeam('progress',{i:j.i,note,percent:$('#pct').valueAsNumber,delay:$('#delay').checked,...photo()});
+   const data={i:j.i,note,percent:$('#pct').valueAsNumber,delay:$('#delay').checked,...photo()};
+   if(e.submitter?.value==='queue'||!navigator.onLine){
+    for(const b of e.target.querySelectorAll('button'))b.disabled=true;
+    try{await saveQueued(j,data);}finally{for(const b of e.target.querySelectorAll('button'))b.disabled=false;}
+   }else sendTeam('progress',data);
   }catch(error){$('#planError').textContent=error.message;}
  };
 }

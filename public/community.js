@@ -188,7 +188,18 @@ function track(ticket='',ref=''){
   try{
    const r=await api('publicTrack',{ticket});if(!out.isConnected||ticket!==token.value.trim())return;
    $('error').textContent='';
-   out.textContent=[r.id+' · '+r.zone+' · '+r.name,t('Received','பெறப்பட்டது')+' · '+time(r.at),r.hold&&t('Investigation opened','ஆய்வு தொடங்கியது')+' · '+time(r.hold),r.ordered&&t('Correction ordered','திருத்தம் கோரப்பட்டது')+' · '+time(r.ordered),r.escalated&&t('Escalated for review after 48h','48 மணி நேரத்திற்குப் பிறகு மேலாய்வுக்கு அனுப்பப்பட்டது'),r.closed?t('Resolved','தீர்வு காணப்பட்டது')+' · '+time(r.closed):r.ordered?t('Awaiting reinspection','மறு ஆய்வு நிலுவை'):r.hold?t('Under investigation','ஆய்வில்'):t('Awaiting inspector','ஆய்வாளர் பரிசீலனைக்காக')].filter(Boolean).join('\n');
+   out.textContent=[r.id+' · '+r.zone+' · '+r.name,t('Received','பெறப்பட்டது')+' · '+time(r.at),r.hold&&t('Investigation opened','ஆய்வு தொடங்கியது')+' · '+time(r.hold),r.ordered&&t('Correction ordered','திருத்தம் கோரப்பட்டது')+' · '+time(r.ordered),r.escalated&&t('Escalated for review','மேலாய்வுக்கு அனுப்பப்பட்டது'),r.closed?t('Resolved','தீர்வு காணப்பட்டது')+' · '+time(r.closed):r.ordered?t('Awaiting reinspection','மறு ஆய்வு நிலுவை'):r.hold?t('Under investigation','ஆய்வில்'):t('Awaiting inspector','ஆய்வாளர் பரிசீலனைக்காக')].filter(Boolean).join('\n');
+   if(r.feedback)out.append(document.createTextNode('\n'+(r.feedback==='resolved'?t('You confirmed the resolution','தீர்வை உறுதி செய்தீர்கள்'):t('You requested a second review','மறுஆய்வு கோரினீர்கள்'))));
+   if(r.closed&&!r.feedback){
+    clearInterval(watch);
+    const f=document.createElement('form');
+    f.innerHTML=`<label>${t('Did this resolve your report?','பிரச்சினை தீர்ந்ததா?')}<select required><option value="">${t('Choose','தேர்வு செய்க')}</option><option value="resolved">${t('Yes, resolved','ஆம், தீர்ந்தது')}</option><option value="recheck">${t('No, request reinspection','இல்லை, மீண்டும் ஆய்வு செய்யவும்')}</option></select></label><label>${t('Feedback for the review team','ஆய்வுக் குழுவிற்கான கருத்து')}<textarea required maxlength="360"></textarea></label><button class="primary">${t('Send feedback','கருத்தை அனுப்பு')}</button>`;
+    out.append(f);
+    f.onsubmit=async e=>{e.preventDefault();f.querySelector('button').disabled=true;
+     try{await api('publicFeedback',{ticket,answer:f.querySelector('select').value,note:f.querySelector('textarea').value.trim()});if(out.isConnected)begin();}
+     catch(err){fail(err);f.querySelector('button').disabled=false;}
+    };
+   }
   }catch(e){if(out.isConnected){out.textContent='';fail(e);}}
  }
  function begin(){clearInterval(watch);lookup();watch=setInterval(lookup,10000);}

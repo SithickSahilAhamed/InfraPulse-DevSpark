@@ -10,6 +10,19 @@ async function send(r,op,data={},status=200){
  const res=await teamApi(new Request('https://test/api/team',{method:'POST',headers:{'content-type':'application/json','x-infra-key':keys[r]||'unknown'},body:JSON.stringify({op,zone:'A1',version,...data})}),shim);
  const obj=await res.json();assert.equal(res.status,status,[op,r,obj.error].join(' '));if(obj.version)version=obj.version;return obj;
 }
+async function handover(a,b,i=1){
+ const res=await send('admin','read',{version:0}),t=res.project.zones[0].handover.find(t=>t.uid===res.project.zones[0].jobs[i].uid);
+ const info={i,from:t.from,rev:t.rev,note:'Walk completed, safe access',checked:true,geo:gps()};
+ await send(a,'transfer',{...info,action:'release'});
+ return send(b,'transfer',{...info,action:'receive'});
+}
+async function invoice(i=0,amount=45000,penalty=0,retention=0){
+ const draft=await send('finance','bill',{i,amount,penalty,retention,reason:'Trial contract'});
+ const bill=draft.project.zones[0].jobs[i].bill.id;
+ await send('finance','settle',{i,amount,bill},400);
+ await send('finance','fund',{amount,reason:'Demo balance'});
+ return {i,amount,bill};
+}
 const zone={code:'A1',name:'Test zone',lat:10,lon:70,radius:75,jobs:[0,1,2].map(i=>({startDate:'2026-12-17',endDate:'2026-12-17',start:'1'+i+':00',end:'1'+(i+1)+':00',amount:45000,vendor:'Company '+i,needs:i?[i-1]:[],minimum:10,spec:'Test check'}))};
 const created=await send('','create',{rehearsal:true,pin:'400001',name:'test',road:'test',zones:[zone]});
 keys=created.links;
@@ -70,8 +83,10 @@ await send('inspector','verify',{i:0,rev:1,checks:true,safety:true,value:11});
 await send('citizen','report',{i:0,reason:'Uneven'});
 assert.match((await send('finance','settle',{i:0,amount:45000})).message,/hold/);
 await send('inspector','resolve',{n:0,finding:'Inspected'});
-assert.match((await send('finance','settle',{i:0,amount:45000})).message,/No funds/);
+assert.match((await send('finance','settle',await invoice())).message,/No funds/);
 assert.match((await send('finance','settle',{i:0,amount:45000})).message,/Duplicate/);
+assert.match((await send('vendorb','start',{i:1})).message,/handover/);
+await handover('vendora','vendorb');
 assert.match((await send('vendorb','start',{i:1})).message,/exclusive access/);
 console.log('PASS all 7 roles, missing or wrong access, map conflict, stale writes, concurrent start, photo permissions and consent, measurements, complaint hold, settlement and handover')
 
@@ -118,6 +133,7 @@ await send('vendora','accept',{i:0});await send('vendorb','accept',{i:1});
  await send('admin','dates',{windows:revised},400);
  await send('admin','dates',{windows:revised,reason:'Delayed site handover'});
 await send('vendorb','accept',{i:1});
+ await handover('vendora','vendorb');
  assert.match((await send('vendorb','start',{geo:gps(),i:1})).message,/exclusive access/);
  const late=await send('','create',{pin:'400001',name:'Late test',road:'test',zones:[liveZone]});
  keys=late.links;
@@ -178,7 +194,7 @@ assert.equal((await send('citizen','read',{version:0})).project.vendors.length,0
 await send('citizen','report',{i:3,reason:'Inspect'});
 assert.match((await send('finance','settle',{i:3,amount:45000})).message,/hold/);
 await send('inspector','resolve',{n:0,finding:'Cleared'});
-await send('finance','settle',{i:3,amount:45000});
+await send('finance','settle',await invoice(3));
 console.log('PASS blank project, 9+ vendors, 11 assignments, multiple zones, reused links, reassignment, access revocation, photo isolation, custom measurement, reports and finance.');
 // Old three-slot records should retain the same seven existing invitations.
 const starter=await send('','create',{pin:'400001',name:'Migration',road:'Test',rehearsal:true,zones:[zone]});
@@ -256,7 +272,12 @@ await send('inspector','verify',{i:0,rev:2,value:10,checks:true,safety:true,appr
 assert.ok((await visit('publicTrack',{ticket:receipt.ticket})).closed);
 const pair=await visit('publicPhotos');
 assert.deepEqual(pair.images,[repaired[0],repaired[2]]);
-assert.ok((await send('finance','settle',{i:0,amount:45000})).project.zones[0].jobs[0].paid);
+await visit('publicFeedback',{ticket:receipt.ticket,answer:'recheck',note:'Still a loose edge'});
+assert.equal((await visit('publicTrack',{ticket:receipt.ticket})).escalated,true);
+await send('inspector','read',{version:0});
+await send('inspector','resolve',{n:0,finding:'Edge inspected again'});
+await visit('publicFeedback',{ticket:receipt.ticket,answer:'resolved',note:'thanks'},409);
+assert.ok((await send('finance','settle',await invoice())).project.zones[0].jobs[0].paid);
 const clock=Date.now;
 try{
  const expired=await visit('publicCode');
@@ -347,7 +368,7 @@ await send(added.vendorId,'accept',{i:3});
   assert.deepEqual(getDates(signoff).slice(1),[['2028-01-03','2028-01-04'],['2028-01-05','2028-01-05']]);
   await send(b.id,'accept',{i:1});
   assert.match((await send(b.id,'start',{geo:gps(),i:1})).message,/still ahead/);
-  setClock('2028-01-03T08:00');
+  setClock('2028-01-03T08:00');await handover(a.id,b.id);
   assert.equal((await send(b.id,'start',{geo:gps(),i:1})).project.zones[0].jobs[1].state,'Active');
  }finally{Date.now=original;}
  console.log('PASS atomic vendor schedules, dependency chains, zone conflicts, calendar rollover, late inspection and live release.');
@@ -428,6 +449,7 @@ await send(added.vendorId,'accept',{i:3});
  assert.ok((await read('inspector')).inbox.some(n=>n.title==='Inspection requested'));
  await send('inspector','verify',{i:0,rev:1,checks:true,safety:true,value:100});
  assert.ok((await read(b)).inbox.some(n=>n.title==='Prerequisites signed off'));
+ await handover(a,b);
  assert.equal(at(await send(b,'start',{i:1}),1).state,'Active');
  const fixed=crew('Fixed',0);
  fixed.work.startDate='2027-01-04';
@@ -476,7 +498,10 @@ await send(added.vendorId,'accept',{i:3});
  assert.match((await send('finance','settle',{i:0,amount:90000})).message,/Finance hold/);
  await send('finance','release',{i:0,reason:'Document checked'});
  await send('finance','settle',{i:0,amount:90001},409);
- const paid=job(await send('finance','settle',{i:0,amount:90000}));
+ const paid=job(await send('finance','settle',await invoice(0,90000,5000,10000)));
+ assert.equal(paid.receipt.net,75000);
+ assert.equal((await send('finance','retention',{i:0,reason:'Passed final checks'})).project.escrow.spent,85000);
+ await send('finance','retention',{i:0,reason:'Duplicate'},400);
  assert.equal(paid.receipt.amount,90000);assert.match(paid.receipt.ref,/^SIM-/);
  await send('admin','award',{i:0,amount:10,reason:'test'},400);
  for(const who of ['inspector','citizen']){const js=await read(who);assert.equal(js.amount,undefined);assert.equal(js.receipt,undefined);}
@@ -505,4 +530,74 @@ await send(added.vendorId,'accept',{i:3});
  env.shared.key='role one';await click('restore');assert.equal(j.draft.images[0],'compressed-image');assert.equal(j.draft.geo,null);
  assert.equal(j.draft.stamps[0].at,'time');await click('delete');assert.equal(saved.size,0);
  console.log('PASS field draft encrypted storage, incorrect key, recovery, location reset and removal.');
+}
+
+{
+ const realNow=Date.now;
+ try{
+  setClock('2028-03-01T09:00');
+  const start=await send('','create',{...custom,rehearsal:false,zones:[{...zone,jobs:zone.jobs.map((j,i)=>({...j,startDate:'2028-03-0'+(i+1),endDate:'2028-03-0'+(i+1),start:'08:00',end:'17:00'}))}]});keys=start.links;
+  const tasks=res=>res.project.zones[0].jobs;
+  await send('admin','schedule');
+  await send('vendora','accept',{i:0});await send('vendorb','accept',{i:1});
+  const source=tasks(await send('vendora','start',{i:0,geo:gps()}))[0];
+  const geo=gps(),captured=geo.at;
+  const body={uid:source.uid,rev:0,captured,geo,offlineId:crypto.randomUUID(),i:0,percent:75,note:'offline daily log',photo:evidence.images[0],consent:true};
+  setClock('2028-03-01T13:00');
+  await send('vendora','progress',{...body,uid:'wrong-work'},400);
+  await send('vendora','progress',{...body,geo:{...geo,accuracy:900}},400);
+  const offline=tasks(await send('vendora','progress',body))[0].updates[0];
+  assert.equal(offline.geo.offline,true);assert.equal(offline.geo.lat,undefined);
+  assert.equal(tasks(await send('vendora','progress',body))[0].updates.length,1);
+  const kit=await sealed('vendora');
+  const args={i:0,geo,digest:kit.stamps[0].digest,uid:source.uid,rev:0,offlineStage:true,side:0,captured};
+  await send('vendora','capture',{...args,rev:1},400);
+  kit.stamps[0]=await send('vendora','capture',args);
+  assert.equal(kit.stamps[0].geo.offline,true);
+  assert.equal(kit.stamps[0].geo.captured,captured);
+  await send('vendora','submit',{i:0,evidence:kit});
+  const approval={i:0,rev:1,value:60,checks:true,safety:true};
+  await send('inspector','verify',approval,400);
+  await send('inspector','verify',{...approval,offlineChecked:true});
+  const turn={i:1,from:source.uid,note:'Joint site walk',checked:true,rev:1,geo:gps(),action:'release'};
+  await send('vendorb','transfer',turn,403);
+  await send('admin','transfer',turn,403);
+  await send('vendora','transfer',{...turn,geo:{...gps(),lon:68}},400);
+  await send('vendora','transfer',turn);
+  await send('vendorb','transfer',{...turn,action:'dispute',note:'Uneven edge'});
+  assert.equal(tasks(await send('finance','read',{version:0}))[0].gate,'Handover hold');
+  await send('finance','bill',{i:0,amount:45000,penalty:0,retention:0,reason:'try'},400);
+  setClock('2028-03-02T09:00');
+  assert.match((await send('vendorb','start',{i:1,geo:gps()})).message,/Disputed/);
+  await send('vendorb','transfer',{...turn,action:'clear'},403);
+  await send('inspector','transfer',{...turn,action:'clear',note:'Inspect again'});
+  const signed=await handover('vendora','vendorb');
+  assert.ok(signed.project.zones[0].handover[0].record.certificate);
+  assert.equal(signed.project.zones[0].handover[0].previous.length,1);
+  assert.equal((await send('citizen','read',{version:0})).project.zones[0].handover,undefined);
+  await send('vendorc','fund',{amount:15000,reason:'test'},403);
+  await send('finance','fund',{amount:15000,reason:'secret finance memo'});
+  const summary=await send('admin','summary');
+  assert.equal(summary.summary.total,3);assert.equal(summary.summary.done,1);
+  assert.equal(summary.links,undefined);assert.equal(JSON.stringify(summary).includes('secret finance memo'),false);
+  assert.equal((await send('admin','summary',{clock:summary.clock})).unchanged,true);
+  await send('vendorb','summary',{},403);
+  const inspection=await send('inspector','read',{version:0});
+  assert.equal(JSON.stringify(inspection).includes('secret finance memo'),false);
+  assert.equal(tasks(await send('vendorb','start',{i:1,geo:gps()}))[1].state,'Active');
+  console.log('PASS V25 offline field timestamps, sync replay, reviewer acknowledgement, handover roles, dispute, holds, certificate and financial privacy.');
+ }finally{Date.now=realNow;}
+}
+{
+ const vm=await import('node:vm');
+ const ctx=vm.createContext({setInterval:()=>{},document:{addEventListener:()=>{}},dayCount:(a,b)=>(Date.parse(b)-Date.parse(a))/86400000+1});
+ for(const f of ['outlook','survey'])vm.runInContext(fs.readFileSync('./public/'+f+'.js','utf8'),ctx);
+ const testJob=(i,needs,endDate,vendorId)=>({i,needs,vendorId,startDate:'2028-01-01',start:'10:00',end:'17:00',endDate,state:'Scheduled'});
+ const graph=ctx.criticalPlan({zones:[{jobs:[testJob(0,[],'2028-01-02','a'),testJob(1,[0],'2028-01-04','b')]},{jobs:[testJob(0,[],'2028-01-02','a')]}]});
+ assert.equal(graph.duration,6);assert.equal(graph.collisions.length,1);assert.equal(graph.tasks[2].float,4);
+ const luma=new Float32Array(192*192).fill(170);assert.equal(ctx.surfaceRegions(luma).length,0);
+ for(let x=32;x<130;x++)luma[192*80+x]=20;
+ const features=ctx.surfaceRegions(luma);assert.equal(features[0].linear,true);
+ assert.match(ctx.surfaceName('Road',features[0]),/crack/);
+ console.log('PASS CPM float and crew collisions, uniform image abstention and synthetic linear contrast regions.');
 }

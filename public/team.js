@@ -8,9 +8,9 @@ function teamBoot(){
   if(solo)loadBundle();
   $('#solo').hidden=!solo;$('#online').hidden=solo;
   $('#teamTab').setAttribute('aria-pressed',String(!solo));$('#soloTab').setAttribute('aria-pressed',String(solo));
-  $('#loginProject').textContent=solo?project.name:'One project for every crew';
-  $('#loginZone').textContent=solo?project.road+' · '+siteLabel():'Schedule work, inspect evidence and track every handover on a shared map.';
-  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice in this tab':'Shared workspace · V16 · Online');
+  $('#loginProject').textContent=solo?project.name:'One corridor. One shared plan.';
+  $('#loginZone').textContent=solo?project.road+' · '+siteLabel():'Coordinate crews, review site photos and sign off each handover.';
+  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice in this tab':'Shared workspace · V25 · Online');
  };
  $('#soloTab').onclick=()=>toggle(true);$('#teamTab').onclick=()=>toggle(false);
  toggle(location.hash==='#citizen');
@@ -18,6 +18,16 @@ function teamBoot(){
  const fieldHelp=$('#modeHelp').textContent;
  $('#runMode').onchange=()=>{$('#modeHelp').textContent=$('#runMode').value==='field'?fieldHelp:'Practice the full sequence now with illustrated evidence. Inspection and handover rules still apply.';};
  setupVendorRows();
+ $('#configure25').onclick=e=>{
+  const field=$('#createForm');field.hidden=!field.hidden;$('#customFoot').hidden=field.hidden;
+  e.currentTarget.setAttribute('aria-expanded',String(!field.hidden));e.currentTarget.textContent=field.hidden?'Create a custom project':'Hide project setup';
+  if(!field.hidden)$('#teamName').focus();
+ };
+ $('#runSample').onclick=()=>{
+  const zones=example().zones;
+  zones.forEach((z,i)=>{Object.assign(z,{lat:18.9384,lon:i?72.834:72.837});for(const j of z.jobs)j.amount=[120000,240000,45000][j.i];});
+  joinProject('',{op:'create',rehearsal:true,name:'DevSpark Road Restoration',road:'Main Road',pin:'400001',zones});
+ };
  $('#createForm').onsubmit=e=>{
   e.preventDefault();
   const zones=example().zones;
@@ -213,7 +223,7 @@ async function sendTeam(op,extra={}){
   if(sending)body.evidence=await shareEvidence(sending.draft);
   const data=await submitOperation(body);
   if(sending)removeFieldDraft(sending);
-  if(['award','settle','freeze','release','decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
+  if(['transfer','fund','bill','retention','award','settle','freeze','release','decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
   const addedZone=op==='vendorAdd'&&body.vendors?.find(v=>v.work)?.work.zone;
   await adopt(data,body.plan?.code||addedZone);
   if(op==='seen')openInbox();
@@ -276,6 +286,7 @@ function sharedFrame(){
   if(['switchUser','crew','new','import',...roles].includes(el.dataset.act))el.remove();
  }
  if(role==='Citizen')$('#view details')?.remove();
+ if(role==='Vendor'&&queuedKeys().length&&!queueBusy)queueMicrotask(syncOutbox);
  $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${esc(account.label)}</strong><span id="sync"></span></div><div class="flex">${role!=='Citizen'?'<button id="inbox">Notifications</button>':''}${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
  if($('#invite'))$('#invite').onclick=inviteTeam;
  if(sheet.open&&$('.inviteList')){sheet.close();inviteTeam();}

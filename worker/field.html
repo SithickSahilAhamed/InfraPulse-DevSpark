@@ -3,27 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>InfraPulse V16 · Team DevSpark</title>
+<title>InfraPulse V25 · Team DevSpark</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="assets/leaflet.css">
 <link rel="stylesheet" href="team.css">
+<link rel="stylesheet" href="worksite.css">
 </head>
 <body>
 <header><div class="wrap flex between">
-  <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark · V16</span></div>
-  <div class="flex"><div class="flex" id="saves"><button class="text" id="loadDemo">Get offline solo demo</button><span id="availability" role="status"></span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Offline solo demo</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Solo demo ZIP</a></div><button data-act="reset" id="reset" hidden>Reset demo</button></div>
+  <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">Team DevSpark · V25</span></div>
+  <div class="flex"><div class="flex" id="saves"><button class="text" id="loadDemo">Get legacy solo demo</button><span id="availability" role="status"></span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Offline solo demo</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Solo demo ZIP</a></div><button data-act="reset" id="reset" hidden>Reset demo</button></div>
 </div></header>
 <main id="loginPage" hidden>
   <div class="loginBox">
     <section class="loginArt">
-      <div class="eyebrow">FIELD OPERATIONS</div>
+      <div class="eyebrow">INFRASTRUCTURE OPERATIONS</div>
       <h2 id="loginProject"></h2>
       <p id="loginZone"></p>
       <img id="loginRoad" alt="Schematic road work zone">
       <div class="demoLine"><i></i> Team DevSpark · Demo workspace</div>
     </section>
     <section class="loginContent">
-      <h1 id="loginTitle" tabindex="-1">Sign in to InfraPulse</h1>
+      <h1 id="loginTitle" tabindex="-1">Open your workspace</h1>
       <div class="modes"><button id="teamTab" aria-pressed="true">Shared project</button><button id="soloTab" aria-pressed="false">Solo demo</button></div>
       <div id="online">
       <form id="joinForm" autocomplete="off">
@@ -31,8 +32,11 @@
        <div class="joinLine"><input type="password" id="joinKey" autocomplete="off" placeholder="Paste the link from your manager" required><button class="primary">Join project</button></div>
       </form>
       <p id="joinError" role="alert"></p>
-      <div class="divider">or start a new project</div>
-      <form id="createForm">
+      <div class="divider">or start a project</div>
+      <div class="startCard"><div><b>Roadwork rehearsal</b><p>Three crews, two zones and a guided inspection. No GPS required.</p></div>
+      <button type="button" class="primary" id="runSample">Start team rehearsal</button></div>
+      <button id="configure25" type="button" aria-expanded="false">Create a custom project</button>
+      <form id="createForm" hidden>
        <label>Project name<input id="teamName" value="DevSpark Road Restoration" required maxlength="64"></label>
        <div class="fields"><label>Road or corridor<input id="teamRoad" value="Main Road" required maxlength="48"></label>
        <label>PIN code<input id="teamPin" value="400001" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label></div>
@@ -48,7 +52,7 @@
        <p id="modeHelp" class="small" aria-live="polite">Crews start during their shift. Set your actual work zone before scheduling. Live GPS and three site photos are required. The mode stays fixed for this project.</p>
        <button class="primary">Create as Project Manager</button>
       </form>
-      <p class="small loginFoot">Two sample zones in Mumbai. Set their locations on the map before scheduling. Use fictional project data only.</p>
+      <p class="small loginFoot" id="customFoot" hidden>Two sample zones in Mumbai. Set their locations on the map before scheduling. Use fictional project data only.</p>
       </div>
       <div id="solo" hidden><p>Practice with three sample vendors here. To manage your own vendors, choose Shared project and select Team rehearsal or Field schedule.</p>
       <div id="accountChoices" role="group" aria-label="Demo accounts"></div>
@@ -78,7 +82,7 @@
   <div id="toolbar" class="flex between"></div>
   <nav aria-label="Current demo account"></nav>
   <div id="memoryWarning" class="note warn" hidden>Browser storage is unavailable or full. Keep this tab open and export before refreshing.</div>
-  <div id="insightNav"></div><div id="insights" hidden></div><div id="operations"></div>
+  <div id="insightNav"></div><div id="insights" hidden></div><div id="roleView"></div><div id="operations"></div>
   <div id="weekly" hidden></div>
   <section class="panel" id="mapPanel" hidden>
     <div class="flex between"><div><h2>Work zone map</h2><p id="mapLabel"></p></div><div class="flex"><a id="mapCoords" target="_blank" rel="noopener"></a><button id="fit">Show all zones</button><button id="place" data-act="edit">Edit location</button></div></div>
@@ -107,7 +111,12 @@
 <script src="compare.js"></script>
 <script src="civic.js"></script>
 <script src="operations.js"></script>
+<script src="survey.js"></script>
 <script src="inspection.js"></script>
+<script src="outlook.js"></script>
+<script src="fieldkit.js"></script>
+<script src="transfer.js"></script>
+<script src="control.js"></script>
 <script src="desk.js"></script>
 <script src="app.js"></script>
 </body>
