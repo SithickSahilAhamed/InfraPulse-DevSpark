@@ -106,7 +106,7 @@ function accountBar(){
  '<div class="flex">'+button('switchUser','Switch account','','Vendor')+button('logout','Sign out')+'</div>';
 }
 const allowed={
- Planner:['add','new','edit','planSummary','reportPrint','schedule','conflict','reset','clear','cancel','qr','export'],
+ Planner:['dates','add','new','edit','planSummary','reportPrint','schedule','conflict','reset','clear','cancel','qr','export'],
  Vendor:['start','pair','test','run','submit','locate','revision'],
  Inspector:['review','return','verify','fix','resolve','cert','revision','export'],
  Citizen:['qr','report','import'],
@@ -120,7 +120,6 @@ function permitted(action){
 const sessionKey='InfraPulse.FieldDemo.v2';
 const assigned=()=>jobs[0].state!=='Unscheduled';
 const active=j=>['Active','Rework'].includes(j.state);
-const slot=j=>j.start+' – '+j.end;
 const actor=()=>account?account.label+' (@'+account.id+')':'Demo';
 const ref=(i)=>'data-id="'+i+'"';
 const siteLabel=()=>zone.code+' · '+zone.name;
@@ -128,7 +127,7 @@ const scope=()=>esc(siteLabel());
 const uid=()=>crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 function makeZone(code,name){
  return {code,name,radius:75,lat:null,lon:null,strict:false,reports:[],jobs:specs.map(([name,short,checks],i)=>({
-  name,short,checks,i,vendor:'Vendor '+'ABC'[i],start:['08:00','11:00','14:00'][i],end:['11:00','14:00','17:00'][i],
+  name,short,checks,i,vendor:'Vendor '+'ABC'[i],startDate:defaultDate(i),endDate:defaultDate(i),start:['08:00','11:00','14:00'][i],end:['11:00','14:00','17:00'][i],
   needs:i?[i-1]:[],site:code,state:'Unscheduled',history:[],paid:false,draft:draft(),minimum:[900,95,100][i],spec:planChecks[i]
  }))};
 }
@@ -183,19 +182,17 @@ function boot(){
  showLogin(location.hash==='#citizen'?accountFor('Citizen'):accounts[0]);
 }
 // Allocations use a physical segment and half-open time intervals.
-function overlapping(a,b){return a.site===b.site&&a.start<b.end&&b.start<a.end;}
+
 function schedule(){
  if(role!=='Planner'||assigned())return;
- for(const j of jobs){
-  const other=jobs.find(o=>o!==j&&overlapping(j,o));
-  if(other)return refuse('Allocation refused',j,j.vendor+' overlaps '+other.vendor+' on '+zone.code+'. Edit the plan.');
- }
+ if(jobs.some(j=>!j.startDate))return showDates();
+ const problem=timingError(jobs);if(problem)return notice(problem,true);
  for(const j of jobs){j.state='Scheduled';log('Allocated',j,slot(j)+' · '+zone.name+' · '+j.spec);}
  current=jobs.find(j=>j.needs.length)?.i??0;
  update('All vendors scheduled on '+zone.code+'. '+(jobs[current].needs.length?'Try '+jobs[current].vendor+' early to see the dependency check.':'Request a start from Vendor.'));
 }
 function conflict(){
- const attempt={...jobs[1],start:jobs[0].start,end:jobs[0].end};
+ const attempt={...jobs[1],startDate:jobs[0].startDate,endDate:jobs[0].endDate,start:jobs[0].start,end:jobs[0].end};
  const holder=jobs.find(j=>overlapping(attempt,j));
  if(holder)refuse('Allocation refused',attempt,attempt.vendor+' cannot book '+zone.code+'. '+holder.vendor+' holds '+slot(holder)+'. Choose another window or zone.');
 }
@@ -246,7 +243,7 @@ function cards(publicView=false){
   const hint=({Ready:'Ready to request a start',Active:'Crew working on '+zone.code,'In review':'Awaiting inspector decision',Verified:'Inspector signed off',Rework:'Corrections required',
     Blocked:pending(j).length?'Waiting for '+pending(j).map(k=>k.vendor).join(' + '):'Zone occupied'})[state]||(need?'Requires '+need+' sign-off':'No prerequisites');
   return `<article class="card c${i}"><div class="flex between"><div class="icon">${icon('ABC'[i])}</div>${badge(state,style(state))}</div>
-   <h3>${esc(j.vendor)}</h3><div class="activity">${j.name}</div><div class="clock">${icon('clock')}${slot(j)}</div>
+   <h3>${esc(j.vendor)}</h3><div class="activity">${j.name}</div><div class="clock">${icon('clock')}<span><b>${rangeText(j)}</b><br>${shiftText(j)}</span></div>
    <div class="hint">${icon(state==='Verified'?'check':state==='Blocked'||(need&&state==='Unscheduled')?'lock':'info')}${esc(hint)}</div>
    ${!publicView&&assigned()?button('crew','Open '+esc(j.vendor),'text space','',ref(i)):''}</article>`;
  }).join('')+'</div>';
@@ -261,7 +258,8 @@ function plannerView(){
   next.state==='In review'?button('Inspector','Review evidence','primary','Inspector'):
   button('crew','Open '+esc(next.vendor),'primary','Vendor',ref(next.i));
  const open=reports.filter(r=>!r.closed).length;
- return title('Work sequence','Exclusive access on '+zone.code+' · Simulated workday',
+ return title('Work sequence','Exclusive access on '+zone.code+' · Planned dates in IST',
+   (jobs.some(canMove)?button('dates','Edit schedule','','clock'):'')+
    (assigned()?button('planSummary','View plan')+button('conflict','Try conflicting allocation','','conflict'):button('edit','Edit plan','','Planner'))+action)+
    (open?'<div class="note warn flex between">'+open+' unresolved citizen report(s) on '+zone.code+button('Inspector','Investigate')+'</div>':'')+cards()+
    '<section class="panel overview">'+title('Project overview',esc(project.road)+' · PIN '+project.pin,button('reportPrint','Print progress report','','download'))+
@@ -289,13 +287,15 @@ function showSetup(mode){
  <p>When enabled, each submission requires a fresh device reading inside the circle. The reading cannot authenticate uploaded photos.</p>
  <label><input type="checkbox" id="strict" ${z.strict?'checked':''}>Require location check</label>
  <div class="fields three">${field('lat','Latitude',z.lat,'type="number" min="-85" max="85" step="any"') }${field('lon','Longitude',z.lon,'type="number" min="-180" max="180" step="any"') }${field('radius','Radius (m)',z.radius,'type="number" min="5" max="5000"')}</div></details>
- <h3 class="space">Activities and prerequisites</h3><p>Choose earlier activities that need sign-off. Time windows cannot overlap on this zone.</p>
+ <h3 class="space">Activities and prerequisites</h3><p>Choose earlier activities that need sign-off. Work windows cannot overlap in this zone.</p>${timingIntro()}
  ${z.jobs.map((j,i)=>`<fieldset><legend>${i+1} · ${j.name}</legend>
- <div class="fields three">${field('vendor'+i,'Contractor',j.vendor,'required maxlength="28"') }${field('start'+i,'Start',j.start,'required type="time"') }${field('end'+i,'End',j.end,'required type="time"')}</div>
+ ${field('vendor'+i,'Contractor',j.vendor,'required maxlength="28"')}
+ ${scheduleInputs(j,i)}
  ${field('min'+i,'Minimum '+metrics[i][0].toLowerCase()+' ('+metrics[i][1]+')',j.minimum,'type="number" min="0.01" step="any" required '+(i===1?'max="100"':''))}
  ${field('spec'+i,'Contract check',j.spec,'required maxlength="150"')}
  ${i?'<div class="flex"><b>Requires</b>'+z.jobs.slice(0,i).map(v=>`<label><input type="checkbox" data-needs="${i}" value="${v.i}" ${j.needs.includes(v.i)?'checked':''}>${v.name}</label>`).join('')+'</div>':''}</fieldset>`).join('')}
  <p id="planError" role="alert"></p><div class="flex space"><button class="primary" type="submit">${fresh?'Create project':adding?'Create zone':'Save work plan'}</button></div></form>`);
+ wireDates(z.jobs);
  mapEditor(z,mode);
 }
 function applySetup(form){
@@ -312,12 +312,11 @@ function applySetup(form){
  }
  for(const j of z.jobs){
   const i=j.i;
-  j.minimum=+val('min'+i);j.vendor=val('vendor'+i);j.spec=val('spec'+i);j.start=val('start'+i);j.end=val('end'+i);
+  j.minimum=+val('min'+i);j.vendor=val('vendor'+i);j.spec=val('spec'+i);Object.assign(j,readWindow(i));
   j.needs=Array.from(form.querySelectorAll('[data-needs="'+i+'"]:checked'),c=>+c.value);
-  if(!j.vendor||!j.spec||j.start>=j.end)return fail('Enter a contractor, check and valid time range for '+j.name+'.');
-  if(z.jobs.slice(0,i).some(o=>overlapping(o,j)))return fail('Conflicting allocation on '+code+'. Separate the work windows.');
-  if(j.needs.some(n=>z.jobs[n].end>j.start))return fail('Prerequisites must finish before '+j.name+'.');
+  if(!j.vendor||!j.spec)return fail('Enter a contractor and contract check for '+j.name+'.');
  }
+ const issue=timingError(z.jobs);if(issue)return fail(issue);
  if(new Set(z.jobs.map(j=>j.vendor.toLowerCase())).size<2)return fail('Use at least two independent contractors.');
  if(shared)return sendTeam('plan',{mode,plan:z});
  if(fresh){
@@ -592,7 +591,7 @@ function resolveReport(n,fix){
 function financeView(){
  return title('Settlement eligibility','Simulation only. No payments are sent.',button('reportPrint','Print progress report','','download'))+'<div class="grid">'+jobs.map(j=>{
   const state=finance(j);
-  return `<article class="card"><h3>${esc(j.vendor)}</h3><p>${zone.code} · ${j.name}</p><div class="space">${badge(state,j.paid?'blue':state==='Eligible'?'good':state==='On hold'?'warn':'')}</div>
+  return `<article class="card"><h3>${esc(j.vendor)}</h3><p>${zone.code} · ${j.name}</p><p>${slot(j)}</p><div class="space">${badge(state,j.paid?'blue':state==='Eligible'?'good':state==='On hold'?'warn':'')}</div>
   <p>${j.paid?local(j.paid):state==='On hold'?'Investigation required · '+openReports(j).map(r=>r.id).join(', '):state==='Eligible'?'Verified with no open reports.':'Awaiting verification.'}</p>
   ${button('settle',j.paid?'Test duplicate prevention':'Record simulated settlement',state==='Eligible'?'primary space':'space','','data-id="'+j.i+'"')}
   ${j.state==='Verified'?button('cert','Print certificate','text space','download',ref(j.i)):''}</article>`;
@@ -731,6 +730,7 @@ document.addEventListener('click',event=>{
    const r=jobs[role==='Vendor'?current:review].history[i];
    openSheet('Revision '+r.rev+' · '+r.outcome,photos(r)+'<p>'+esc(r.reason||'Awaiting review')+'</p>');paintBoxes(r,sheet);break;
   }
+  case 'dates':showDates();break;
   case 'planSummary':planSummary();break;
   case 'locate':locate();break;
   case 'schedule':schedule();break;

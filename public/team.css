@@ -26,3 +26,25 @@
 #view:empty{display:none}
 @media(max-width:650px){.joinLine{grid-template-columns:1fr}#online input{font-size:16px}#mapPanel{padding:12px}#workMap{height:205px}.inviteRow .flex{flex-direction:column-reverse}.inviteRow button{padding:7px 10px}#mapPanel button{font-size:12px;padding:7px}}
 
+
+.datesGrid{display:grid;grid-template-columns:1fr 1fr minmax(100px,.56fr);gap:8px 14px;align-items:end;margin:10px 0 16px}
+.datesGrid label{margin:0;min-width:0;font-weight:600;font-size:14px}
+.datesGrid input{height:44px;min-width:0;max-width:100%;color-scheme:light}
+.datesGrid output{font-size:14px;font-weight:600;min-height:44px;display:flex;justify-content:center;align-items:center;color:#1452ad;background:#e1edff;border-radius:8px;padding:6px;text-align:center}
+.datesGrid output.bad{color:#972e24;background:#ffe8e5}
+#consecutive{margin:5px 0 0}
+.clock{font-size:14px;align-items:flex-start}
+.clock svg{margin-top:2px}
+.clock b{font-weight:600;color:#263f5f}
+#calendar p,#plan p{font-size:14px}
+@media(max-width:610px){
+ .datesGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 8px}
+ .datesGrid label:nth-child(3){grid-row:3}
+ .datesGrid output{grid-row:3;grid-column:2}
+ #sheet .datesGrid input{padding:7px 5px;font-size:14px}
+ #sheet fieldset{padding:10px}
+}
+@media(max-width:375px){
+ .datesGrid{display:flex;flex-direction:column;align-items:stretch}
+}
+

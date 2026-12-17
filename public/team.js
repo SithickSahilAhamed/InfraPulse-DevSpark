@@ -153,7 +153,7 @@ async function sendTeam(op,extra={}){
  try{
   if(op==='submit')body.evidence=await shareEvidence(jobs[current].draft);
   const data=await requestTeam(body);
-  if(op==='plan')sheet.close();
+  if(op==='plan'||op==='dates')sheet.close();
   await adopt(data,body.plan?.code);
  }catch(e){
   if(e.status===409){sheet.close();writing=false;await pollProject();}
@@ -192,7 +192,8 @@ function sharedAction(action,i){
  if(writing&&action!=='dismiss'){notice('Saving your change…');return true;}
  switch(action){
  case 'qr':sharedQR();break;
- case 'schedule':case 'conflict':sendTeam(action);break;
+ case 'schedule':if(jobs.some(j=>!j.startDate))showDates();else sendTeam(action);break;
+ case 'conflict':sendTeam(action);break;
  case 'start':sendTeam(action,{i:current});break;
  case 'settle':sendTeam(action,{i});break;
  default:return false;

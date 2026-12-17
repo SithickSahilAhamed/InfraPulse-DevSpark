@@ -14,6 +14,31 @@ function check(condition,msg='Invalid project data.',status=400){
 }
 function str(s,n=80){check(typeof s==='string'&&s.trim()&&s.length<=n);return s.trim();}
 function number(n,min,max){check(Number.isFinite(n)&&n>=min&&n<=max);return n;}
+function parseDay(value){
+ check(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>='0001-01-01'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value,'Choose valid calendar dates.');
+ return value;
+}
+function readWindow(j){
+ const startDate=parseDay(j.startDate),endDate=parseDay(j.endDate),start=str(j.start,5),end=str(j.end,5);
+ check([start,end].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)),'Choose a valid start and end time.');
+ check(startDate+'T'+start<endDate+'T'+end,'End must be after start.');
+ return {startDate,endDate,start,end};
+}
+const begin=j=>j.startDate+'T'+j.start;
+const finish=j=>j.endDate+'T'+j.end;
+function validateWindows(jobs){
+ for(const [i,j] of jobs.entries()){
+  if(!j.startDate&&!['Scheduled','Unscheduled'].includes(j.state))continue; // Legacy work already under way
+  readWindow(j);
+  check(!jobs.slice(0,i).some(o=>o.startDate&&begin(j)<finish(o)&&begin(o)<finish(j)),'Vendor schedules overlap in this zone.');
+  check(j.needs.every(n=>!jobs[n].endDate||finish(jobs[n])<=begin(j)),'Each prerequisite must finish before the next activity.');
+ }
+}
+function windowLabel(j){
+ if(!j.startDate)return j.start+' – '+j.end+' IST';
+ const days=1+(Date.parse(j.endDate)-Date.parse(j.startDate))/86400000;
+ return j.startDate+' '+j.start+' – '+j.endDate+' '+j.end+' IST · '+days+(days===1?' day':' days');
+}
 function zoneOf(raw){
  const code=str(raw.code,4);
  check(/^[A-Z0-9]+$/.test(code));
@@ -21,13 +46,11 @@ function zoneOf(raw){
  check(Array.isArray(raw.jobs)&&raw.jobs.length===3);
  for(let i=0;i<3;i++){
   const j=raw.jobs[i];
-  const start=str(j.start,5),end=str(j.end,5);
-  check([start,end].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))&&start<end);
-  check(!z.jobs.some(o=>start<o.end&&o.start<end),'Overlapping shifts on '+code+'.');
-  check(Array.isArray(j.needs)&&j.needs.length<=i&&j.needs.every(n=>Number.isInteger(n)&&n>=0&&n<i&&z.jobs[n].end<=start),'Invalid prerequisites.');
-  z.jobs.push({i,name:work[i],short:['trenching','resurfacing','markings'][i],checks:checks[i],vendor:str(j.vendor,28),site:code,start,end,
+  check(Array.isArray(j.needs)&&j.needs.length<=i&&j.needs.every(n=>Number.isInteger(n)&&n>=0&&n<i),'Invalid prerequisites.');
+  z.jobs.push({i,name:work[i],short:['trenching','resurfacing','markings'][i],checks:checks[i],vendor:str(j.vendor,28),site:code,...readWindow(j),
    minimum:number(j.minimum,0.01,i===1?100:1000000),needs:[...new Set(j.needs)],spec:str(j.spec,150),state:'Unscheduled',history:[],paid:false});
  }
+ validateWindows(z.jobs);
  check(new Set(z.jobs.map(j=>j.vendor.toLowerCase())).size>=2,'Two independent vendors are required.');
  return z;
 }
@@ -97,12 +120,30 @@ function apply(p,role,b,photos){
   }
   return audit('Work plan saved',n.code+' · '+n.name+' · '+n.lat+', '+n.lon);
  }
+ case 'dates':{
+  allow('admin');
+  check(Array.isArray(b.windows)&&b.windows.length===jobs.length);
+  let changed=0;
+  for(const o of jobs){
+   const w=b.windows[o.i];
+   if(!['Scheduled','Unscheduled'].includes(o.state)){
+    check(w===null,'Work already started. Only upcoming assignments can move.');continue;
+   }
+   const old=windowLabel(o);
+   Object.assign(o,readWindow(w));
+   if(windowLabel(o)!==old){audit('Schedule updated',old+' → '+windowLabel(o),o);changed++;}
+  }
+  validateWindows(jobs);
+  check(jobs.some(o=>['Scheduled','Unscheduled'].includes(o.state)),'All work has started.');
+  return (changed?'Vendor dates saved.':'Schedule unchanged.')+(jobs.some(assigned)?'':' Schedule the vendors to activate the work.');
+ }
  case 'schedule':
   allow('admin');check(!jobs.some(assigned),'Zone already scheduled.');
-  for(const o of jobs){o.state='Scheduled';audit('Allocated',o.start+' – '+o.end+' · '+z.name,o);}
+  validateWindows(jobs);
+  for(const o of jobs){o.state='Scheduled';audit('Allocated',windowLabel(o)+' · '+z.name,o);}
   return 'All three crews scheduled on '+z.code+'.';
  case 'conflict':
-  allow('admin');check(jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+jobs[0].start+' – '+jobs[0].end+' on '+z.code+'.',jobs[1]);
+  allow('admin');check(jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'.',jobs[1]);
  case 'start':{
   vendor();check(j.state==='Scheduled','This package cannot be started now.');
   if(needs(j)){
