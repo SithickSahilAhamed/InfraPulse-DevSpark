@@ -33,3 +33,47 @@
 .flowZone .complete span{color:#02644c;background:#e3f6ee}
 #managerPlan [hidden],#mapPanel [hidden]{display:none!important}
 @media(max-width:680px){#managerPlan .fields,#plan .fields.three{display:grid;grid-template-columns:1fr}.managerBar select{margin:4px 0}.flowZone li span{font-size:12px}#managerPlan .crewEntry{padding:10px}}
+
+/* Project map, location picker and the two adjoining spacing corrections. */
+#workspace.pmHome:not(.showDesk) #mapPanel{margin-top:16px}
+#managerPlan #newSite #newMode{display:block;width:100%;margin:5px 0 0;height:43px;padding:9px 10px;text-overflow:ellipsis}
+#managerPlan #newSite label:has(>#newMode){display:block}
+:is(#workMap,#editMap).leaflet-container{
+ border-radius:12px;isolation:isolate;overflow:hidden;container-type:inline-size;
+ outline:1px solid #1c314615;outline-offset:-1px;
+}
+#managerPlan #editMap{height:clamp(240px,31vh,290px)}
+:is(#workMap,#editMap) .ipZoneKey{
+ pointer-events:none;user-select:none;box-sizing:border-box;
+ margin:10px 0 0 10px;padding:10px 12px;
+ color:#303740;background:rgba(255,255,255,.96);border:1px solid #1e293b13;
+ box-shadow:0 2px 9px #14283a24;border-radius:9px;
+ font:500 11px/1.35 Inter,Arial,sans-serif;
+}
+:is(#workMap,#editMap) .ipKeyTitle{
+ font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:#616873;
+ font-weight:700;margin-bottom:6px;
+}
+:is(#workMap,#editMap) .ipKeyLine{display:flex;align-items:center;gap:7px;margin-top:4px}
+:is(#workMap,#editMap) .ipKeyLine i{box-sizing:border-box;width:11px;height:11px;border-radius:2px;flex:none}
+:is(#workMap,#editMap) .ipZonePin{display:grid;place-items:center;background:none;border:0}
+:is(#workMap,#editMap) .ipZonePin span{
+ display:block;min-width:22px;padding:0 4px;text-align:center;
+ font:700 11px/20px Inter,Arial,sans-serif;letter-spacing:-.1px;
+ background:#fffffff7;color:#242a30;border-radius:4px;border:1px solid #b4b8ba;
+ box-shadow:0 1px 4px #24354642;white-space:nowrap;
+}
+:is(#workMap,#editMap) .ipZoneFocus span{border-color:#475569;box-shadow:0 0 0 2px #ffffffdb,0 2px 5px #20354847}
+:is(#workMap,#editMap) .leaflet-control-zoom{overflow:hidden;border:1px solid #14283a22;border-radius:8px;box-shadow:0 2px 6px #14283a24}
+:is(#workMap,#editMap) .leaflet-control-attribution{font:500 10px/1.45 Inter,Arial,sans-serif;background:#ffffffe6;padding:2px 5px;color:#495766;border-top-left-radius:5px}
+:is(#workMap,#editMap) .leaflet-control-attribution a{color:#345d71}
+:is(#workMap,#editMap) .leaflet-control-scale-line{font-size:10px;background:#ffffffc9;border-color:#596270;color:#30383f}
+:is(#workMap,#editMap) .ipMapStatus[hidden]{display:none}
+@container (max-width:520px){
+ :is(#workMap,#editMap) .ipZoneKey{max-width:44cqw;width:max-content;font-size:10px;padding:6px 8px;margin:7px 0 0 7px}
+ :is(#workMap,#editMap) .ipKeyTitle{font-size:9px;margin-bottom:3px}
+ :is(#workMap,#editMap) .ipKeyLine{gap:5px;margin-top:3px}
+ :is(#workMap,#editMap) .ipKeyLine i{width:9px;height:9px}
+ :is(#workMap,#editMap) .leaflet-control-attribution{max-width:74cqw;font-size:9px;text-align:right}
+ :is(#workMap,#editMap) .leaflet-control-scale-line{max-width:21cqw}
+}

@@ -263,9 +263,21 @@ function sharedFrame(){
 function buildMap(node,center,zoom){
  const m=L.map(node,{scrollWheelZoom:false,attributionControl:false}).setView(center,zoom);
  L.control.attribution({prefix:false}).addTo(m);
- InfraStreets.attach(m);
+ InfraStreets.attach(m,node);
  L.control.scale({imperial:false}).addTo(m);
  return m;
+}
+// Display only. Keep workflow status, scheduling and selection in their existing handlers.
+function mapZoneKind(z){
+ if(z.jobs.some(j=>onSite(j)||(j.state==='Scheduled'&&j.phase==='Open'&&j.response?.status!=='Declined')))return 'booked';
+ // Verified work alone does not establish an excavation restriction.
+ if(z.digLock===true)return 'locked';
+ return z.jobs.length&&z.jobs.every(j=>j.state==='Unscheduled')?'proposed':'idle';
+}
+function mapZoneIcon(code,focus=false){
+ const label=document.createElement('span');
+ label.textContent=code;
+ return L.divIcon({className:'ipZonePin'+(focus?' ipZoneFocus':''),html:label,iconSize:[46,32],iconAnchor:[23,16]});
 }
 function showMap(){
  $('#mapPanel').hidden=false;sampleRibbon();
@@ -289,12 +301,13 @@ function showMap(){
  const {map,layer}=liveMap;layer.clearLayers();
  located.forEach(z=>{
   const focus=z===zone,pos=[z.lat,z.lon],state=!z.jobs.length?'No work':z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.some(onSite)?'Occupied':z.jobs[0].state==='Unscheduled'?'Unscheduled':'Scheduled';
-  const color=state==='Verified'?'#047354':state==='Occupied'?'#a64608':focus?'#155ee7':'#43566e';
+  const kind=mapZoneKind(z);
   const choose=()=>{if(!focus&&!writing){selectZone(project,z);changeRole(role);}};
-  L.circle(pos,{radius:z.radius,color,weight:focus?3:2,fillOpacity:.16}).addTo(layer).on('click',choose);
-  const marker=L.divIcon({className:'sitePin',html:`<span style="background:${color}">${esc(z.code)}</span>`,iconSize:[48,30],iconAnchor:[24,15]});
-  L.marker(pos,{icon:marker,title:z.name+' · '+state,zIndexOffset:focus?500:0}).bindTooltip(esc(z.name)+' · '+state,{permanent:focus,direction:'bottom',offset:[0,14]}).addTo(layer).on('click',choose);
+  L.circle(pos,{radius:z.radius,...InfraStreets.zoneStyle(kind,focus)}).addTo(layer).on('click',choose);
+  const marker=mapZoneIcon(z.code,focus);
+  L.marker(pos,{icon:marker,title:z.name+' · '+state,zIndexOffset:focus?500:0}).bindTooltip(esc(z.name)+' · '+state,{direction:'bottom',offset:[0,10]}).addTo(layer).on('click',choose);
  });
+ InfraStreets.refresh(map);
  if(liveMap.signature!==signature){liveMap.fitOnOpen=true;if($('#workMap').offsetWidth)$('#fit').click();}
  else if(zone.code!==liveMap.code)map.panTo(center);
  liveMap.signature=signature;liveMap.code=zone.code;
@@ -303,19 +316,27 @@ function showMap(){
 function mapEditor(z,mode){
  if(editMap)editMap.remove();
  const map=editMap=buildMap($('#editMap'),[z.lat??(mode==='new'?null:zone.lat)??18.93892,z.lon??(mode==='new'?null:zone.lon)??72.83721],16);
- if(mode!=='new')for(const other of project.zones)if(other!==z&&other.lat!=null&&other.lon!=null)L.circle([other.lat,other.lon],{radius:other.radius,color:'#697985',interactive:false}).addTo(map).bindTooltip(esc(other.code),{permanent:true});
+ if(mode!=='new')for(const other of project.zones)if(other!==z&&other.lat!=null&&other.lon!=null){
+  const point=[other.lat,other.lon];
+  L.circle(point,{radius:other.radius,...InfraStreets.zoneStyle(mapZoneKind(other)),interactive:false}).addTo(map);
+  L.marker(point,{icon:mapZoneIcon(other.code),interactive:false,keyboard:false}).addTo(map);
+ }
+ InfraStreets.refresh(map);
  const inputs=['lat','lon','radius'].map(id=>$('#'+id));
  for(const el of inputs)el.required=true;
- const circle=L.circle(map.getCenter(),{radius:z.radius,color:'#155ee7',interactive:false});
- const pin=L.marker(map.getCenter(),{icon:L.divIcon({className:'sitePin',html:'<span style="background:#125fc5">Site</span>',iconSize:[48,30],iconAnchor:[24,15]}),interactive:false});
+ const circle=L.circle(map.getCenter(),{radius:z.radius,...InfraStreets.zoneStyle('proposed',true),interactive:false});
+ const code=$('#zoneCode');
+ const pin=L.marker(map.getCenter(),{icon:mapZoneIcon(z.code,true),interactive:false});
+ if(code)code.addEventListener('input',()=>pin.setIcon(mapZoneIcon(code.value.trim().slice(0,4)||z.code,true)));
  const message=$('#positionResult'),locate=$('#usePosition');
  let revision=0;
  function redraw(move){
   revision++;message.textContent='';
   const [lat,lon,radius]=inputs.map(el=>el.valueAsNumber);
-  if(inputs.some(el=>!el.validity.valid)){circle.remove();pin.remove();message.textContent='Select a site and enter a valid radius.';return;}
+  if(inputs.some(el=>!el.validity.valid)){circle.remove();pin.remove();InfraStreets.refresh(map);message.textContent='Select a site and enter a valid radius.';return;}
   pin.setLatLng([lat,lon]).addTo(map);
   circle.setLatLng([lat,lon]).setRadius(radius).addTo(map);
+  InfraStreets.refresh(map);
   if(move)map.fitBounds(circle.getBounds(),{maxZoom:17,padding:[24,24],animate:false});
  }
  map.on('click',e=>{
