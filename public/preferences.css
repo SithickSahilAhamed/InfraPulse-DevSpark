@@ -1,0 +1,61 @@
+#startLang{width:auto;max-width:155px;padding:6px 12px;min-height:36px;font-size:14px;margin:0}
+#openVendor{width:100%;margin:10px 0 0;color:var(--blue);border-color:#a7c4e7}
+#portalGate{width:min(95vw,560px);padding:26px}
+#portalGate::backdrop{background:#091d39a8}
+#portalGate .primary{width:100%}
+#portalGate [role=alert],#prefError{color:#a42826}
+#portalGate h2{margin:0}
+#accessForm label,.vendorAccess label,#profileForm label{display:block;font-size:15px;font-weight:600}
+.vendorAccess{padding:12px 16px;margin:16px 0;background:white;border:1px solid #cadceb;border-radius:12px}
+.vendorAccess .tempEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
+.vendorAccess p{font-size:14px;margin:6px 0;grid-column:1/-1}
+.vendorAccess .revealPass{margin-bottom:5px}
+#portalGate [hidden],#profileForm [hidden],.vendorAccess [hidden],#inlineLogin[hidden],#startLang[hidden]{display:none!important}
+.projectTile{display:grid;grid-template-columns:1fr;align-items:start;gap:6px;text-align:left;width:100%;padding:16px;margin:10px 0;overflow-wrap:anywhere}
+.projectTile b{font-size:13px;color:#0c56b0}
+.projectTile strong{font-size:18px}
+.projectJob{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+.projectJob small{font-size:13px}
+#identity strong{overflow-wrap:anywhere}
+nav{flex-wrap:wrap;gap:10px}
+nav>.flex{flex-wrap:wrap;min-width:0}
+#profileForm .accountCard{display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;background:#eaf3ff;color:#123759;margin:14px 0;overflow-wrap:anywhere}
+#profileForm .avatar{display:grid;place-items:center;flex:none;background:#124a92;color:#fff;font-size:20px;font-weight:700;border-radius:50%;width:46px;height:46px}
+#profileForm .accountCard p{margin:4px 0 0}
+.prefTabs{display:grid;grid-template-columns:1fr 1fr;background:#ecf2f7;padding:5px;border-radius:10px}
+.prefTabs button{border:0;background:transparent}
+.prefTabs button[aria-pressed=true]{background:white;color:#1559ae;box-shadow:0 2px 6px #23456a20}
+#profileForm .checkPref{display:flex;gap:10px;align-items:center;padding:12px 0;margin:0;border-bottom:1px solid var(--line)}
+#profileForm .checkPref input{width:19px;height:19px;margin:0;accent-color:#1559ae}
+#profileForm section{margin:20px 0}
+html.reader body :is(button,p,li,td,th,label,select,input,textarea,.small,.badge,.muted){font-size:max(17px,1.08rem)!important}
+html.calm *,html.calm *:before,html.calm *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+:root:not(:lang(en)) body{line-height:1.6}
+:root:not(:lang(en)) #accountChoices{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+:root:not(:lang(en)) button{white-space:normal;overflow-wrap:anywhere;line-height:1.5;min-width:0}
+:root:not(:lang(en)) .loginBox{max-width:1180px}
+:root:not(:lang(en)) .loginContent{min-width:0}
+@media(max-width:660px){#portalGate{padding:16px}.vendorAccess .tempEntry{display:block}#startLang{max-width:114px}#profileForm .fields{display:block}#profileForm .prefTabs{display:flex;flex-wrap:wrap}nav>.flex button{font-size:13px;padding:8px 10px}#profileButton,#settingsButton,#myProjectMenu{flex-grow:1}.vendorAccess{padding:10px}}
+@media screen{
+ html.night{color-scheme:dark;--ink:#e3eeff;--muted:#bed0e6;--line:#344b65;--pale:#0c1929;--blue:#8dc0ff}
+ html.night :is(body,main#loginPage,header,footer,#workspace,#toolbar,nav){background:#0c1929;color:var(--ink)}
+ html.night :is(.loginContent,.loginBox,dialog,.panel,.card,.shiftPanel,fieldset,.crewEntry,.vendorAccess,.vendorRow,.row,.log,details,.team25 #insightNav,.flowZone,.projectTile,.prefTabs,.note,.overview,article,.tableBox,table,tr,td,th,.weekTable,.weekRow,.weekRow>div,.weekHeader,.task25,.roleHead,.note.blue,.task,.stage,.tile,.weekHint,.loginContent #accountChoices button){background-color:#142840!important;border-color:#354f6b!important;color:var(--ink)!important}
+ html.night :is(.panel,.card,dialog,nav,.loginContent,footer,#insights,#toolbar,#audit,.shiftPanel,#roleView,#insightNav) :is(h1,h2,h3,h4,label,legend,strong,b,small,p,summary,.muted,.hint,.clock,.activity,.team,.small,.text){color:#d6e6fb!important}
+ html.night :is(button,select,input,textarea,.flowZone h3,#profileForm .accountCard,.loginContent #accountChoices button[aria-pressed=true],.prefTabs button[aria-pressed=true],.weekRow button,.zoneChip){background-color:#203c5a!important;color:#f0f6ff!important;border-color:#486580!important}
+ html.night :is(.primary,button[aria-pressed=true],button:hover,.loginContent #accountChoices button[aria-pressed=true]){background-color:#1759aa!important;color:#fff!important;border-color:#87baff!important}
+ html.night :is(input,textarea)::placeholder{color:#a9bcd1}
+ html.night .leaflet-container :is(a,span){color:revert}
+ html.night .leaflet-container .sitePin span{color:white}
+ html.night .projectTile b,html.night #mapCoords,html.night #managerPlan .stepTitle{color:#94cbff}
+ html.night :is(#accessError,#prefError,#planError,#managerError,.bad,#loginError){color:#ffafaa!important}
+}
+.cameraButton{display:flex;width:100%;align-items:center;gap:6px;white-space:normal;margin-top:10px}
+.captureInfo,.captureNote{display:grid;gap:3px;margin:10px 0;padding:12px;border-radius:10px;background:#eef6ff;border:1px solid #c7dff5;color:#1b4164;font-size:13px;overflow-wrap:anywhere}
+.captureInfo strong{font-size:14px}
+.captureInfo .digest{font:12px/1.5 monospace}
+.captureNote p{font-size:14px;margin:4px 0}
+#cameraPanel video{display:block;width:100%;height:min(52vh,460px);background:#0d2438;object-fit:contain;border-radius:12px}
+#cameraStatus{font-size:15px;font-weight:620;min-height:30px}
+.uploadChoice{font-size:13px}
+html.night .captureInfo,html.night .captureNote{background:#122e4d;color:#deedfb;border-color:#416482}
+@media(max-width:760px){.triplet.pair{display:grid;grid-template-columns:minmax(0,1fr)}}

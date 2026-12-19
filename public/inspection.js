@@ -19,11 +19,13 @@ async function qualityCheck(src){
  const note=contrast<2?'Uniform · replace image':mean<40?'Dark · brighten the scene':mean>222?'Overexposed · reduce glare':focus<20?'Possible blur · refocus':'Usable contrast';
  return {regions:surfaceRegions(y),blank:contrast<2,mean,contrast,focus,note,width:image.width,height:image.height,signature,grid:grid.map(v=>Math.round(v))};
 }
-async function getFix(z){
+async function getFix(z,allowOutside=false){
  if(!navigator.geolocation)throw Error('GPS unavailable. Enable browser location access.');
  const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,()=>reject(Error('Location unavailable. Allow precise location and retry.')),{enableHighAccuracy:true,maximumAge:0,timeout:15000}));
  const g={lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy,at:new Date(pos.timestamp).toISOString()};
  const m=distance(z,g),msg=Math.round(m)+' m from centre · ±'+Math.ceil(g.accuracy)+' m accuracy';
+ if(!Number.isFinite(m)||!Number.isFinite(g.accuracy))throw Error('Set a valid site location and try again.');
+ if(m+g.accuracy>z.radius&&allowOutside)return {...g,metres:m,ok:false,msg:'Outside or uncertain · '+msg};
  if(m+g.accuracy>z.radius)throw Error('GPS outside or too uncertain for the '+z.radius+' m boundary. '+msg);
  return {...g,metres:m,ok:true,msg:'Inside zone · '+msg};
 }
@@ -85,7 +87,7 @@ async function inspectionFile(j,r){
  <body><b>InfraPulse · Inspection record · ${project.rehearsal?'Rehearsal':'Field'} · Simulation</b><h1>${esc(project.name)}</h1>
  <h2>${esc(j.site+' · '+j.name+' · '+j.vendor)}</h2><p>Revision ${r.rev} · ${esc(r.outcome)} · ${istDate(r.at)}<br>${slot(j)} · ${esc(j.spec)}<br>Required · ${measurement(j)} · Recorded · ${r.value??'Pending'} ${esc(j.unit||'')}</p>
  <p>${esc(r.geo?.msg||'No GPS confirmation')} · ${r.safety?'Inspector safety review recorded':'Safety review unconfirmed'}</p>
- <div class="figures">${images}</div><p>${(r.quality?.[2]?.regions||[]).map(b=>surfaceName(j.name,b)).join(' · ')} · Orange boxes are advisory contrast checks only.</p><p>${esc(Vision.summary(r.results))}</p>
+ <div class="figures">${images}</div>${r.images?.map((_,i)=>captureInfo(r,i)).join('')||''}<p>${(r.quality?.[2]?.regions||[]).map(b=>surfaceName(j.name,b)).join(' · ')} · Orange boxes are advisory contrast checks only.</p><p>${esc(Vision.summary(r.results))}</p>
  ${screenCard(r).replaceAll('<details>','<details open>')||'<p>Legacy evidence · No screening score</p>'}
  <p>${r.decision?esc(r.by+' · '+istDate(r.decision)+' · '+r.reason):'Awaiting inspector'}</p>
  <p>Private report. Evidence scoring and visual alerts are advisory. No financial or engineering authorization.</p></body></html>`;

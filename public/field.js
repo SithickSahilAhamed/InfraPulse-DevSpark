@@ -52,20 +52,22 @@ function showWeek(){
  const box=$('#weekly');
  if(!shared||!account||role==='Citizen'||role==='Finance'){box.hidden=true;return;}
  box.hidden=false;
+ const visibleJobs=role==='Vendor'?jobs.filter(j=>j.vendorId===account.id):jobs;
+ if(role==='Vendor'&&!visibleJobs.length){box.hidden=true;return;}
  const tools=role==='Planner'?managerTools():'';
  if(!jobs.length){
   box.innerHTML=`<section class="panel shiftPanel"><div class="flex between"><h2>Work schedule · ${scope()}</h2>${tools}</div>
    <p class="space">${role==='Planner'?'Add a contractor or assign the first activity. Each vendor can handle multiple assignments.':'The project manager has not added work in this zone yet.'}</p></section>`;
   return;
  }
- const today=todayIST(),anchor=jobs.find(j=>j.state!=='Verified'&&j.startDate)?.startDate||jobs[0].startDate||today;
+ const today=todayIST(),anchor=visibleJobs.find(j=>j.state!=='Verified'&&j.startDate)?.startDate||visibleJobs[0].startDate||today;
  const key=project.id+':'+zone.code;
  if(key!==weekKey){weekKey=key;viewWeek=null;}
  const first=viewWeek||(anchor>datePlus(today,6)||anchor<today?anchor:today);
  const days=Array.from({length:7},(_,i)=>datePlus(first,i)).filter(Boolean);
  const short=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
  const time=project.clock?.slice(11)||'';
- const timeline=jobs.map(j=>{
+ const timeline=visibleJobs.map(j=>{
   const state=workState(j);
   const entry=j.updates?.at(-1);
   const own=role==='Vendor'&&current===j.i;

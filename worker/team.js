@@ -1,3 +1,4 @@
+import {planAccounts,hasMembership,vendorApi} from './accounts.js';
 import {screenEvidence,briefData} from './metrics.js';
 import {planSequence} from './sequence.js';
 // The browser sends commands. Shared state, role checks and revision numbers live here.
@@ -66,7 +67,7 @@ const legacyId=i=>'vendor'+'abc'[i];
 const vendorKey=()=> 'vendor'+random().slice(0,16);
 const units=['%','mm','cm','m','km','m²','m³','kg','t','MPa','units','points'];
 const legacyMetric=i=>['Trench depth','Compaction','Line width'][i];
-const keyList=p=>[...coreRoles,...p.vendors.map(v=>v.id)];
+const keyList=p=>[...coreRoles,...p.vendors.filter(v=>!v.username).map(v=>v.id)];
 function normalize(p){
  if(p.vendors)return p;
  p.vendors=[];
@@ -583,7 +584,7 @@ async function response(p,version,role,message='',secret=null){
  if(role==='admin'||role==='finance')p.escrow=costState(p);else delete p.funds;
  if(role==='citizen')p.vendors=[];
  if(role.startsWith('vendor'))p.vendors=p.vendors.filter(v=>v.id===role);
- if(role!=='admin'&&!role.startsWith('vendor'))for(const v of p.vendors)delete v.scope;
+ if(role!=='admin'&&!role.startsWith('vendor'))for(const v of p.vendors){delete v.scope;delete v.username;}
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
  if(role==='inspector')p.events=p.events.filter(e=>!['Simulated deposit','Simulated retention released','Invoice prepared','Simulated settlement recorded','Contract value updated','Finance hold placed','Finance hold lifted'].includes(e.stage));
  for(const z of p.zones){
@@ -615,6 +616,7 @@ async function response(p,version,role,message='',secret=null){
    if(!own&&role!=='inspector'){
     if(role==='citizen'||role.startsWith('vendor')){j.history=[];delete j.correction;}
     else for(const r of j.history){delete r.images;delete r.quality;
+     for(const receipt of r.stamps||[])if(receipt?.geo){delete receipt.geo.lat;delete receipt.geo.lon;}
      if(role!=='admin'){delete r.reuseNote;delete r.times;delete r.fingerprints;delete r.stamps;}}
    }
   }
@@ -626,29 +628,32 @@ export async function teamApi(request,db){
   check(request.method==='POST'&&request.headers.get('content-type')?.startsWith('application/json'),'Use JSON POST.',405);
   check(+request.headers.get('content-length')<1024000,'Upload is too large.',413);
   let b=await request.json();
+  if(['vendorLogin','vendorProjects','vendorProfile','vendorLogout'].includes(b.op))return json(await vendorApi(db,request,b));
   if(b.op==='walkthrough')return json(walkthrough(b.days));
   const demo=b.op==='fortDemo';if(demo)b={...fortPlan(),op:'create'};
   if(typeof b.op==='string'&&b.op.startsWith('public'))return await communityApi(db,b);
   if(b.op==='create'){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
-   const id=random(),secret=random(),p={id,...projectFields(b),rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
+   const id=random(),secret=random(),p={id,...projectFields(b),cameraRequired:b.cameraRequired===true&&b.rehearsal!==true,rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
    for(const input of b.zones){const z=zoneOf(input,p);dailyHours(p,z);separated(p.zones,z);p.zones.push(z);}
    p.events.push({at:now(),stage:'Project created',scope:p.pin,actor:labels[0],reason:p.road+' · '+p.zones.length+' work zones · '+(p.rehearsal?'Rehearsal':'Field schedule · IST')});
    if(b.vendors!==undefined){
     check(Array.isArray(b.vendors));addCrew(p,b.vendors);
    }
    if(demo)fillFort(p);
+   const accountWrites=await planAccounts(db,p,b);
    check(new TextEncoder().encode(JSON.stringify(p)).length<1700000,'Demo project capacity reached.');
    const keys=await tokens(p,secret),access={};
    for(const r of keyList(p))access[r]=await hash(keys[r]);
-   await db.prepare('INSERT INTO ip_team (id,version,access,data,updated_at) VALUES (?,1,?,?,?)').bind(id,JSON.stringify(access),JSON.stringify(p),now()).run();
+   await db.batch([db.prepare('INSERT INTO ip_team (id,version,access,data,updated_at) VALUES (?,1,?,?,?)').bind(id,JSON.stringify(access),JSON.stringify(p),now()),...accountWrites]);
    return response(p,1,'admin','Save your Project Manager link before signing out.',secret);
   }
   const key=request.headers.get('x-infra-key')||'', [id,role,secret]=key.split('.');
   const denied='Invalid project invitation. Ask the Project Manager for your role link.';
   check(/^[a-f0-9]{32}\.(?:[a-z]{5,12}|vendor[a-f0-9]{16})\.[a-f0-9]{32}$/.test(key)&&(roles.includes(role)||/^vendor[a-f0-9]{16}$/.test(role)),denied,401);
   const match=await db.prepare('SELECT access,version FROM ip_team WHERE id=?').bind(id).first();
-  check(match&&JSON.parse(match.access)[role]===await hash(key),denied,401);
+  check(match&&(JSON.parse(match.access)[role]===await hash(key)||
+   (role.startsWith('vendor')&&await hasMembership(db,id,role,secret))),denied,401);
   if(b.op==='fieldPhoto'){
    const row=await db.prepare('SELECT data FROM ip_team WHERE id=?').bind(id).first();
    const project=normalize(JSON.parse(row.data)),image=str(b.image,32);
@@ -697,10 +702,11 @@ export async function teamApi(request,db){
   }
   const before=JSON.parse(row.data);
   const photos=[],message=apply(p,role,b,photos);
+  const accountWrites=role==='admin'&&['vendorAdd','vendorRemove','vendorRename','assign'].includes(b.op)?await planAccounts(db,p,b,normalize(before)):[];
   if(['approveDelay','assign','unassign','vendorAdd','schedule','dates','verify'].includes(b.op))assignmentChanges(p,normalize(before),b);
   const data=JSON.stringify(p);
   check(new TextEncoder().encode(data).length<1800000,'Demo project capacity reached. Export the audit log.');
-  const rosterChange=role==='admin'&&['vendorAdd','vendorRemove','assign'].includes(b.op);
+  const rosterChange=role==='admin'&&['vendorAdd','vendorRemove','vendorRename','assign'].includes(b.op);
   const access=JSON.parse(match.access);
   if(rosterChange){
    const keys=await tokens(p,secret);
@@ -709,7 +715,7 @@ export async function teamApi(request,db){
   }
   const writes=[db.prepare('UPDATE ip_team SET data=?,access=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(data,JSON.stringify(access),now(),id,row.version)];
   for(const f of photos)writes.push(db.prepare('INSERT INTO ip_photo (id,team,slot,content) SELECT ?,?,?,? WHERE changes()=1').bind(f.id,id,f.slot,f.content));
-  const [changed]=await db.batch(writes);
+  const [changed]=await db.batch([...writes,...accountWrites]);
   check(changed.meta.changes===1,conflict,409);
   return response(p,row.version+1,role,message,rosterChange?secret:null);
  }catch(e){
@@ -932,14 +938,15 @@ function saveFieldPhoto(p,b,photos){
  const id=random();photos.push({id,slot:-2,content:b.photo});return id;
 }
 
-function locationCheck(z,g){
+function locationCheck(z,g,allowOutside=false){
  check(g&&Number.isFinite(g.lat)&&Number.isFinite(g.lon)&&Number.isFinite(g.accuracy),'Allow location access and get a fresh GPS reading.');
  const age=Date.now()-Date.parse(g.at);
  check(age>=-15000&&age<=300000,'GPS reading expired. Check your location again.');
  const point={lat:number(g.lat,-90,90),lon:number(g.lon,-180,180)};
  const metresAway=metres(z,point),accuracy=number(g.accuracy,0,100000);
- check(metresAway+accuracy<=z.radius,'Outside the zone or GPS uncertainty crosses the boundary. Move closer and retry.');
- return {ok:true,metres:Math.round(metresAway),accuracy:Math.ceil(accuracy),at:new Date(g.at).toISOString(),
+ const inside=metresAway+accuracy<=z.radius;
+ check(inside||allowOutside,'Outside the zone or GPS uncertainty crosses the boundary. Move closer and retry.');
+ return {ok:inside,metres:Math.round(metresAway),accuracy:Math.ceil(accuracy),at:new Date(g.at).toISOString(),
   msg:Math.round(metresAway)+' m from centre · ±'+Math.ceil(accuracy)+' m reported accuracy'};
 }
 async function sealSignature(secret,p,j,side,stamp){
@@ -950,8 +957,16 @@ async function sealSignature(secret,p,j,side,stamp){
 async function stampStage(p,role,b,secret){
  const z=p.zones.find(z=>z.code===b.zone),j=z?.jobs[b.i];
  check(j&&role===j.vendorId&&['Active','Rework'].includes(j.state),'Start your assigned work before capturing evidence.',403);
- check(z.strict&&[0,1,2].includes(b.side)&&/^[a-f0-9]{64}$/.test(b.digest));
- const stamp={at:now(),geo:b.offlineStage===true?offlinePosition(z,{...b,photo:true}):locationCheck(z,b.geo),digest:b.digest};
+ const camera=b.source==='camera';
+ check(!p.cameraRequired||camera,'Use the in-app camera to capture this stage.');
+ check((z.strict||camera)&&[0,1,2].includes(b.side)&&/^[a-f0-9]{64}$/.test(b.digest));
+ const stamp={at:now(),geo:b.offlineStage===true?offlinePosition(z,{...b,photo:true}):locationCheck(z,b.geo,!z.strict),digest:b.digest};
+ if(camera){
+  const at=Date.parse(b.captured);
+  check(stamp.geo&&Math.abs(at-Date.parse(b.geo.at))<=30000&&at>=Date.parse(j.startedAt)-15000,'Retake the photo with a fresh location reading.');
+  if(!stamp.geo.offline)check(at<=Date.now()+15000&&Date.now()-at<120000,'Capture time expired. Retake the photo.');
+  Object.assign(stamp.geo,{source:'camera',captured:new Date(at).toISOString(),lat:b.geo.lat,lon:b.geo.lon});
+ }
  if(stamp.geo.offline){
   check(b.uid===j.uid&&b.rev===j.history.length&&Date.parse(b.captured)>=Date.parse(j.startedAt)-15000,'This offline photo belongs to an earlier work revision.');
   stamp.geo.captured=new Date(b.captured).toISOString();
@@ -972,8 +987,9 @@ async function checkBundle(p,z,j,a,secret){
   if(!digest)continue;
   check(!previous.has(digest),'That photo has already been used in this project. Capture fresh evidence for each stage.');
   previous.add(digest);
-  if(!z.strict)continue;
+  if(!z.strict&&!a.stamps?.some(t=>t?.geo?.source==='camera'))continue;
   const s=a.stamps?.[i];
+  if(p.cameraRequired||!z.strict)check(s?.geo?.source==='camera','Use the in-app camera for all three stages.');
   check(s&&s.digest===digest&&s.signature===await sealSignature(secret,p,j,i,s),'Photo or location receipt changed. Capture the stage again.');
   check((!i||(s.geo.captured||s.at)>=(seals[i-1].geo.captured||seals[i-1].at))&&s.at<=now(),'Collect the stages in Before, During, After order.');
   seals.push({at:s.at,geo:s.geo});

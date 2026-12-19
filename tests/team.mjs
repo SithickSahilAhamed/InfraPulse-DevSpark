@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const db=new DatabaseSync(':memory:');
 db.exec(fs.readFileSync('./drizzle/0000_team.sql','utf8'));
+db.exec(fs.readFileSync('./drizzle/0001_vendor.sql','utf8'));
 const shim={prepare(q){return {bind(...values){const stmt=db.prepare(q);return {first(){return stmt.get(...values)},run(){return {meta:stmt.run(...values)}}}}}},batch(a){return a.map(s=>s.run())}};
 let version=1,keys={};
 async function send(r,op,data={},status=200){
@@ -721,4 +722,91 @@ await send(added.vendorId,'accept',{i:3});
  assert.deepEqual(ctx.stageHistory(other,'Planner').map(e=>e.stage),['Project created','Assignment added']);
  assert.ok(!JSON.stringify(other.events).includes('Pave'));
  console.log('PASS manager maps, automatic dates, dependency stages, session filtering and project isolation for the same PIN.');
+}
+
+{
+ const projectPlan=(name,user,mode='new')=>({name,road:'Office Road',pin:'400001',rehearsal:true,
+  zones:[{code:'A1',name:'Office',lat:18.937,lon:72.83,radius:60,jobs:[]}],
+  vendors:[{name:'Vendor team',scope:'Drainage',login:{mode,username:user,...(mode==='new'?{password:temp}:{})},
+   work:{zone:'A1',name:'Drainage',days:3,startDate:'2027-03-01',needs:[]}}]});
+ const temp=crypto.randomUUID(),personal=crypto.randomUUID(),user='road.vendor';
+ const a=await send('','create',projectPlan('Road A',user));
+ const b=await send('','create',projectPlan('Road B',user,'existing'));
+ const c=await send('','create',projectPlan('Road C','separate.vendor'));
+ const aRole=a.project.vendors[0].id;
+ assert.equal(a.links[aRole],undefined);
+ assert.ok(!JSON.stringify(a).includes(temp));
+ await send('','create',projectPlan('Duplicate',user),400);
+ await send('','create',projectPlan('Unknown','unknown.vendor','existing'),400);
+ await send('','vendorLogin',{username:user,password:'invalid'},401);
+ const activate=await send('','vendorLogin',{username:user,password:temp});
+ assert.deepEqual(activate,{activate:true});
+ const login=await send('','vendorLogin',{username:user,password:temp,nextPassword:personal});
+ assert.deepEqual(login.projects.map(o=>o.name).sort(),['Road A','Road B']);
+ assert.deepEqual(login.projects[0].jobs.map(o=>o.name),['Drainage']);
+ await send('','vendorLogin',{username:user,password:temp},401);
+ const key=(project,session)=>[project.id,project.vendors[0].id,session].join('.');
+ keys={admin:a.links.admin,portal:login.session,a:key(a.project,login.session),b:key(b.project,login.session),c:key(c.project,login.session)};
+ assert.equal((await send('a','read',{version:0})).project.name,'Road A');
+ assert.equal((await send('b','read',{version:0})).project.name,'Road B');
+ await send('c','read',{version:0},401);
+ await send('a','schedule',{},403);
+ await send('admin','schedule');
+ for(const op of ['verify','return','settle','vendorAdd','plan','report'])await send('a',op,{i:0},403);
+ await send('portal','vendorProfile',{profile:{lang:'ta',theme:'dark',name:'Test',role:'admin'}});
+ const again=await send('','vendorLogin',{username:user,password:personal});
+ assert.equal(again.profile.lang,'ta');assert.equal(again.profile.theme,'dark');assert.equal(again.profile.role,undefined);
+ await send('portal','vendorLogout');
+ await send('a','read',{version:0},401);
+ await send('portal','vendorProjects',{},401);
+ keys.another=key(a.project,again.session);
+ assert.equal((await send('another','read',{version:0})).role,aRole);
+ const stored=db.prepare('SELECT * FROM ip_accounts WHERE username=?').get(user);
+ for(const secret of [temp,personal,login.session])assert.ok(!JSON.stringify(stored).includes(secret));
+ console.log('PASS vendor activation, scoped multi-project access, role enforcement, profile sync and logout.');
+}
+{
+ const vm=await import('node:vm');
+ const source=fs.readFileSync('public/languages.js','utf8');
+ const catalog=vm.runInNewContext(source.slice(0,source.indexOf('let uiLang'))+';[...dictionary.values()]');
+ assert.ok(catalog.length>90);
+ for(const row of catalog)assert.ok(row.length===6&&row.every(x=>x.trim().length),row[0]);
+ const client=fs.readFileSync('public/app.js','utf8');
+ assert.doesNotMatch(client,/model test only|usePair\(|switch to|switch account|switchUser|button\('(Inspector|Planner|Finance|Citizen|Vendor|crew)'/i);
+ console.log('PASS six-language catalogue and isolated role controls.');
+}
+
+{
+ const orig=Date.now;
+ try{
+  setClock('2027-02-02T10:00');
+  const init=await send('','create',{...custom,cameraRequired:true,rehearsal:false,zones:[{...zone,jobs:[{...zone.jobs[0],startDate:'2027-02-02',endDate:'2027-02-04',start:'08:00',end:'17:00'}]}]});
+  keys=init.links;
+  await send('admin','schedule');await send('vendora','accept',{i:0});await send('vendora','start',{geo:gps(),i:0});
+  const shot={i:0,side:0,geo:gps(),source:'camera',captured:gps().at,digest:'a'.repeat(64)};
+  await send('vendora','capture',{...shot,source:'file'},400);
+  await send('vendora','capture',{...shot,captured:'2026-12-01'},400);
+  await send('vendora','capture',{...shot,geo:{...gps(),lon:69}},400);
+  await send('inspector','capture',shot,403);
+  const stamps=[];
+  for(const [side,src] of evidence.images.entries()){
+   const digest=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(src))).toString('hex');
+   const stamp=await send('vendora','capture',{...shot,side,digest});
+   assert.equal(stamp.geo.source,'camera');assert.equal(stamp.geo.lat,10);
+   stamps.push(stamp);
+  }
+  const bundle={...evidence,geo:gps(),stamps};
+  const changed=structuredClone(bundle);
+  changed.stamps[0].geo.lat=11;
+  await send('vendora','submit',{i:0,evidence:changed},400);
+  const changedImage=structuredClone(bundle);changedImage.images[1]+='x';
+  await send('vendora','submit',{i:0,evidence:changedImage},400);
+  await send('vendora','submit',{i:0,evidence:bundle});
+  const record=async r=>(await send(r,'read',{version:0})).project.zones[0].jobs[0].history[0];
+  assert.equal((await record('inspector')).stamps[1].geo.lon,70);
+  assert.equal((await record('admin')).stamps[1].geo.lon,undefined);
+  assert.equal((await record('finance')).stamps,undefined);
+  assert.equal((await record('citizen')),undefined);
+  console.log('PASS in-app camera receipts, altered images, geotag privacy, stale timestamp and out-of-zone rejection.');
+ }finally{Date.now=orig;}
 }

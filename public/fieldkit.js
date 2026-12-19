@@ -78,7 +78,7 @@ async function syncStages(){
    for(const [side,record] of d.stamps.entries()){
     if(!record?.pending)continue;
     try{
-     const saved=await requestTeam({op:'capture',zone:j.site,i:j.i,side,geo:record.geo,digest:record.digest,offlineStage:true,captured:record.at,uid:j.uid,rev:j.history.length});
+     const saved=await requestTeam({op:'capture',zone:j.site,i:j.i,side,geo:record.geo,digest:record.digest,offlineStage:true,source:record.geo.source,captured:record.at,uid:j.uid,rev:j.history.length});
      if(d.stamps[side]!==record)continue;
      d.stamps[side]=saved;
      if(jobs[current]?.uid===j.uid&&!d.busy&&deskState.tab==='work')update('Photo receipt synced. Check location again before submitting.');

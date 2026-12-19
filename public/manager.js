@@ -70,7 +70,7 @@ function newManagerProject(){
  <div class="fields"><label>Road or corridor<input id="newRoad" required maxlength="48" placeholder="e.g. Main Road"></label>
  <label>PIN code<input id="newPin" required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="400001"></label></div>
  <div class="fields"><label>First work zone · A1<input id="newLane" required maxlength="32" placeholder="e.g. East lane"></label>
- <label>Schedule<select id="newMode"><option value="demo">Rehearsal · GPS optional</option><option value="field">Field · GPS and IST shifts required</option></select></label></div>
+ <label>Schedule<select id="newMode"><option value="demo">Rehearsal · GPS optional</option><option value="field">Field · Camera, GPS and IST shifts</option></select></label></div>
  ${locationFields(z)}
  <p>Start with A1. You can add more zones after creation.</p>
  <div class="flex between"><button type="button" id="samplePoint">Use Mumbai sample</button><button type="submit" class="primary">Next · Add vendors</button></div>
@@ -120,7 +120,7 @@ function newManagerProject(){
   const crew=readVendorRows(rows,[]);
   if(!crew)return;
   const rehearsal=val('newMode')==='demo';
-  const body={op:'create',name:val('newName'),road:val('newRoad'),pin:val('newPin'),rehearsal,vendors:crew,
+  const body={op:'create',name:val('newName'),road:val('newRoad'),pin:val('newPin'),rehearsal,cameraRequired:!rehearsal,vendors:crew,
    zones:[{code:'A1',name:val('newLane'),lat:+val('lat'),lon:+val('lon'),radius:+val('radius'),strict:!rehearsal,jobs:[]}]};
   creating=true;
   sheet.oncancel=e=>e.preventDefault();

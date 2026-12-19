@@ -18,12 +18,12 @@ function searchableRows(selector){
  };
 }
 function roster(){
- openSheet('Project vendors',`<p>Each vendor has one private link for all their work across zones. Use Invite team to share it.</p>
+ openSheet('Project vendors',`<p>Use the same username across projects. Choose Edit vendor to set up an older vendor’s login.</p>
  <div class="flex space"><button data-fleet="addVendor" class="primary">+ Add vendor</button><button data-fleet="invite">Invite team</button></div>
  ${project.vendors.length?`<label>Assign work in<select id="assignZone">${project.zones.map(z=>`<option value="${z.code}" ${zone===z?'selected':''}>${esc(z.code+' · '+z.name)}</option>`).join('')}</select></label>`:''}
  <div class="vendorRows">${project.vendors.map(v=>{
   const list=workFor(v.id);
-  return `<div class="vendorRow"><div><b>${esc(v.name)}</b>${v.scope?`<p class="tradeHint">${esc(v.scope)}</p>`:''}
+  return `<div class="vendorRow"><div><b>${esc(v.name)}</b>${v.username?'<p translate="no">@'+esc(v.username)+'</p>':'<p>Private link</p>'}${v.scope?`<p class="tradeHint">${esc(v.scope)}</p>`:''}
   <p>${list.length?list.map(j=>esc(j.site+' · '+j.name+' · '+statusInZone(j))).join('<br>'):'No work assigned'}</p></div>
   <div class="flex"><button data-fleet="assign" data-vendor="${v.id}">Assign work</button><button class="text" data-fleet="rename" data-vendor="${v.id}">Edit vendor</button>${list.length?'':`<button class="text" data-fleet="removeVendor" data-vendor="${v.id}">Remove</button>`}</div></div>`;
  }).join('')||'<p class="space">Add your first contractor, then assign an activity.</p>'}</div>`);
@@ -36,6 +36,7 @@ function appendVendorRow(container,refresh,previous=null,removable=true){
  row.innerHTML=`<div class="flex between"><b></b>${removable?'<button type="button" class="text discardCrew">Remove</button>':''}</div>
  <div class="fields"><label>Vendor or company name<input class="company" maxlength="64" required placeholder="e.g. Southline Utilities" value="${esc(previous?.name||'')}"></label>
  <label><span class="tradeTitle">Scope of work (optional)</span><input class="trade" maxlength="80" placeholder="e.g. Pipeline installation" value="${esc(previous?.scope||'')}"></label></div>`;
+ vendorFields(row,previous);
  if(!previous)addWorkControls(row,container);
  container.append(row);
  if(removable)row.querySelector('button').onclick=()=>{row.remove();refresh();};
@@ -61,7 +62,7 @@ function readVendorRows(container,taken){
    input.setCustomValidity('');
    return null;
   }
-  known.add(name.toLowerCase());vendors.push({name,scope,...(row.work?{work:row.work}:{})});
+  known.add(name.toLowerCase());vendors.push({name,scope,...vendorDetails(row),...(row.work?{work:row.work}:{})});
  }
  return vendors;
 }
@@ -100,7 +101,7 @@ function workForm(i,preferred){
  <label>Vendor<select id="pickVendor">${project.vendors.map(v=>`<option value="${v.id}" ${selected===v.id?'selected':''}>${esc(v.name)}${v.scope?' · '+esc(v.scope):''}</option>`).join('')}<option value="" ${selected?'':'selected'}>+ New vendor</option></select></label>
  <label>Activity<input id="workName" maxlength="80" required value="${esc(item.name)}" placeholder="e.g. Stormwater drain installation"></label>
  </div><label id="newVendorLine">New vendor name<input id="newVendorName" maxlength="64" placeholder="Enter a company name"></label>
- <fieldset><legend>Schedule</legend>
+ <div id="inlineLogin"></div><fieldset><legend>Schedule</legend>
  <p>${dailyMode()?'Daily shift in IST, including weekends.':'The first start and final end use IST.'} Dates reserve this zone through handover.</p>
  ${scheduleInputs(item,index)}<button type="button" id="consecutive" hidden></button>
  ${prev.length?`<b>Required sign-offs</b><p>Select earlier work that must be verified first.</p>
@@ -118,9 +119,11 @@ function workForm(i,preferred){
  <p id="planError" role="alert"></p>
  <div class="flex space"><button class="primary" type="submit">${old?'Save changes':live?'Assign and schedule':'Add assignment'}</button>
  ${old?`<button type="button" class="danger" data-fleet="removeWork" data-i="${i}">Remove assignment</button>`:''}</div></form>`);
+ vendorFields($('#inlineLogin'));
  let lastSuggestion='';
  const choose=()=>{
   const id=$('#pickVendor').value,activity=$('#workName'),suggestion=contractorById(id)?.scope||'';
+  $('#inlineLogin').hidden=$('#inlineLogin fieldset').disabled=!!id;
   $('#newVendorLine').hidden=!!id;$('#newVendorName').required=!id;
   if(!old&&(!activity.value||activity.value===lastSuggestion))activity.value=suggestion;
   lastSuggestion=suggestion;
@@ -139,7 +142,7 @@ function workForm(i,preferred){
   const issue=timingError(list);
   if(issue){$('#planError').textContent=issue;return;}
   if(!work.name||!work.spec||!work.metric||!(work.vendorId||work.newVendor)){$('#planError').textContent='Complete the assignment fields.';return;}
-  sendTeam('assign',{...(old?{i}:{}),work,reason:$('#workReason')?.value.trim()});
+  sendTeam('assign',{...vendorDetails($('#inlineLogin')),...(old?{i}:{}),work,reason:$('#workReason')?.value.trim()});
  };
 }
 function removeForm(id,i){

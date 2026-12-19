@@ -9,11 +9,12 @@
 <link rel="stylesheet" href="team.css">
 <link rel="stylesheet" href="worksite.css">
 <link rel="stylesheet" href="manager.css">
+<link rel="stylesheet" href="preferences.css">
 </head>
 <body>
 <header><div class="wrap flex between">
   <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">V35</span></div>
-  <div class="flex"><button data-act="reset" id="reset" hidden>Reset demo</button></div>
+  <div class="flex"><select id="startLang" aria-label="Language"></select><button data-act="reset" id="reset" hidden>Reset demo</button></div>
 </div></header>
 <main id="loginPage" hidden>
   <div class="loginBox">
@@ -38,6 +39,7 @@
         <p id="loginError" role="alert"></p>
         <button class="primary" type="submit">Sign in</button>
       </form>
+      <button type="button" id="openVendor">Vendor sign-in</button>
       <p class="small loginFoot">Practice stays in this tab. New projects are shared online through private links. Use fictional data.</p></div>
     </section>
   </div>
@@ -76,6 +78,7 @@
 <script src="downloads.js"></script>
 <script src="scene.js"></script>
 <script src="vision.js"></script>
+<dialog id="portalGate" aria-label="Vendor sign-in"></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <script src="assets/qr.js"></script>
 <script src="assets/leaflet.js"></script><script src="assets/vt.js"></script><script src="streets.js"></script>
@@ -95,6 +98,6 @@
 <script src="transfer.js"></script>
 <script src="control.js"></script>
 <script src="desk.js"></script>
-<script src="release35.js"></script><script src="manager.js"></script><script src="app.js"></script>
+<script src="release35.js"></script><script src="manager.js"></script><script src="camera.js"></script><script src="accounts.js"></script><script src="languages.js"></script><script src="preferences.js"></script><script src="app.js"></script>
 </body>
 </html>

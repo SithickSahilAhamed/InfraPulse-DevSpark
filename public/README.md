@@ -10,13 +10,13 @@ Open the [hosted demo](https://infrapulse-devspark-a1-85d498.mastermind-i-6484.c
 
 1. Choose **New project** and enter the project name, road, six-digit PIN and first work zone. Select a rehearsal or a field schedule.
 2. Tap the map, enter coordinates or select **Use my location** and allow GPS. Check the pin and radius. The PIN is a project label and does not locate the site. **Use Mumbai sample** selects a rehearsal location. If street data is unavailable, the grid and coordinate inputs still work.
-3. Select **Next · Add vendors**. Add each company, activity, start date and number of days. Add dependencies or keep the default sequence. Uncheck **Assign work now** for an unassigned contractor.
-4. Select **Create project**. Save your private Project Manager link from **Invite team**. Keep one link for each project. Opening a role link grants that role to its holder. Share only the appropriate link with each person.
+3. Select **Next · Add vendors**. Enter each company, its work, the start date and duration. Choose **New vendor account** and set a unique username and temporary password of at least 12 characters. For a returning vendor, choose **Existing vendor account** and confirm their exact username before granting access. Add dependencies or keep the default sequence. Uncheck **Assign work now** for an unassigned contractor.
+4. Select **Create project**. Save your private Project Manager link from **Invite team**. Keep one link for each project. Opening a role link grants that role to its holder. Share each non-vendor role link privately. Send a new vendor their temporary credentials separately. Account-based vendors sign in on the home page, replace the temporary password, then choose **My projects**. They can switch between assigned projects without switching roles.
 5. Add zones or edit draft locations before selecting **Schedule work**. Check the **Decision timeline** for the current stages across that project's zones. **Stage history** records workflow changes. The project selector lists shared projects opened as manager in this tab and clears at sign-out.
 
 ## Practice project
 
-The following instructions cover the local sample. Switching roles keeps practice data in this tab. Large photos can exceed tab storage. Export the stage history before resetting the sample.
+The following instructions cover the local sample. Signing out keeps practice data in this tab. Large photos can exceed tab storage. Export the stage history before resetting the sample.
 
 ## Sign in and switch roles
 
@@ -32,14 +32,16 @@ Choose a tile to fill the username and demo password, then select **Sign in**. S
 | Citizen | citizen | Progress and discrepancies |
 | Finance | finance | Settlement and reporting |
 
-Select **Switch account** or an action such as **Open Vendor A** to return to sign-in with that account selected. Use **Sign out** to return to the login page. The current tab keeps the project when switching accounts. Reloading requires signing in again. A contractor name edited by the planner keeps its original activity account. Scan a public site QR to view the separate citizen snapshot without a login.
+Sign out before selecting another practice role. Practice accounts are public examples. Shared projects require the project invitation or a vendor account. **Profile** and **Settings** are saved separately per role on this device. Registered vendor profiles follow the account. Six languages are available for navigation and common actions. Detailed instructions and server messages may remain in English.
 
-There is no authentication server. These credentials are public examples. The UI limits role actions for rehearsal only. Never enter real passwords or sensitive records. A person with browser access can choose any of these roles and inspect or change local state.
+## Camera evidence
+
+**Take photo** opens an in-app camera for each stage. Grant camera and location access on an HTTPS device. New field projects require three camera receipts in order. The device time, GPS fix, accuracy, server time and SHA-256 fingerprint refer to the captured JPEG. The inspector can check the recorded coordinates. Offline capture times come from the device. File uploads in practice or rehearsal are labelled separately. A receipt cannot establish that a browser, GPS sensor or photographed scene is genuine.
 
 ## Five-minute demonstration
 
-1. In Planner, schedule A1. Try a conflicting allocation and request Vendor B's start early. Show that Vendor A must be verified. Schedule A2 to show how a different zone with the same PIN can have the same hours. Return to A1.
-2. Open Vendor A, request start, choose **Use illustrated evidence**, run YOLOv8 and submit all three stages. The optional **Model test only** uses two unrelated photos for detection testing. It cannot be submitted. Select the illustrated set to return.
+1. In Planner, schedule A1. Check that Vendor B must wait for the inspector’s sign-off. Show that Vendor A must be verified. Schedule A2 to show how a different zone with the same PIN can have the same hours. Return to A1.
+2. Open Vendor A, request start, choose **Use illustrated evidence**, run YOLOv8 and submit all three stages.
 3. As Inspector, confirm both checks. Enter 899 to demonstrate a refusal against the example 900 mm trench depth minimum. Return for rework with a reason. Have A submit corrected evidence and verify a new revision with a fictional reading of 920. In Planner, B should be ready while C remains blocked.
 4. Repeat B and C individually. Use sample records of 96% and 105 mm respectively. Check the printable certificate after each approval. Open the project report to see the status of both zones.
 5. In Citizen, report a loose cover against A. Try finance settlement to see the hold. As Inspector, record a finding. Confirming a defect reopens work and requires new evidence and reinspection. Resolving without rework documents why no correction was required. After clearance, Finance can record simulated settlement once. Export the audit.

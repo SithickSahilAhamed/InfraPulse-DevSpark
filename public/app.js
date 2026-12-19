@@ -35,7 +35,7 @@ const specs=[
 ];
 
 const esc=escapeHTML;
-const draft=()=>({images:[null,null,null],times:[],results:null,test:false,busy:false,msg:'',error:false});
+const draft=()=>({images:[null,null,null],times:[],results:null,busy:false,msg:'',error:false});
 const planChecks=['Depth and cover recorded before backfill','Surface and compaction records signed','Width and spacing match the marking plan'];
 let projects=[], project,zone,jobs,reports,events,current,review,role='Planner';
 // Fixed training identities, intentionally visible to presenters.
@@ -62,6 +62,7 @@ function showLogin(preferred=accounts[0]){
  const wasSignedIn=!!account;
  if(account){log('Signed out',zone.code,'Returned to demo sign-in.');save();}
  account=null;role=null;
+ if(wasSignedIn)loginPreferences();
  $('#workspace').hidden=true;
  $('#reset').hidden=true;
  $('#view').replaceChildren();
@@ -105,18 +106,18 @@ function signIn(){
 }
 function accountBar(){
  return '<div class="flex identity" id="identity" tabindex="-1">'+icon(account.role)+'<strong>'+account.label+'</strong><span class="muted">@'+account.id+'</span></div>'+
- '<div class="flex">'+button('switchUser','Switch account','','Vendor')+button('logout','Sign out')+'</div>';
+ '<div class="flex">'+button('logout','Sign out')+'</div>';
 }
 const allowed={
  Planner:['dates','add','new','edit','planSummary','reportPrint','schedule','conflict','reset','clear','cancel','qr','export'],
- Vendor:['progress','start','pair','test','run','submit','locate','revision'],
+ Vendor:['progress','start','pair','run','submit','locate','revision'],
  Inspector:['review','return','verify','fix','resolve','cert','revision','export'],
  Citizen:['qr','report','import'],
  Finance:['reportPrint','cert','settle','export']
 };
 function permitted(action){
  return account && account.role===role && (role!=='Vendor'||(shared?(current<0?['zone','logout','dismiss','closeSheet'].includes(action):jobs[current]?.vendorId===account.id):account.slot===current)) &&
-  (['closeSheet','zone','print','dismiss','switchUser','logout','crew',...roles].includes(action)||allowed[role].includes(action));
+  (['closeSheet','zone','print','dismiss','logout'].includes(action)||allowed[role].includes(action));
 }
 
 const sessionKey='InfraPulse.FieldDemo.v2';
@@ -179,6 +180,7 @@ function boot(){
   if(state){
    projects=state.projects;
    for(const p of projects)for(const z of p.zones)for(const j of z.jobs){
+    if(j.draft.test)j.draft=draft();
     if(j.draft.busy){j.draft.busy=false;j.draft.msg='Analysis interrupted. Run again.';}
    }
    const p=projects.find(p=>p.id===state.p);selectZone(p,p.zones.find(z=>z.code===state.z));
@@ -201,7 +203,8 @@ function schedule(){
  const problem=timingError(jobs);if(problem)return notice(problem,true);
  for(const j of jobs){j.state='Scheduled';log('Allocated',j,slot(j)+' · '+zone.name+' · '+j.spec);}
  current=jobs.find(j=>j.needs.length)?.i??0;
- update('All vendors scheduled on '+zone.code+'. '+(jobs[current].needs.length?'Try '+jobs[current].vendor+' early to see the dependency check.':'Request a start from Vendor.'));
+ update('Work scheduled for '+zone.code+'.');
+
 }
 function conflict(){
  const attempt={...jobs[1],startDate:jobs[0].startDate,endDate:jobs[0].endDate,start:jobs[0].start,end:jobs[0].end};
@@ -266,23 +269,16 @@ function cards(publicView=false){
   return `<article class="card c${i%3}"><div class="flex between"><div class="icon">${icon('ABC'[i%3])}</div>${badge(state,style(state))}</div>
    <h3>${esc(j.vendor)}</h3><div class="activity">${esc(j.name)}</div><div class="clock">${icon('clock')}<span><b>${rangeText(j)}</b><br>${shiftText(j)}</span></div>
    <div class="hint">${icon(state==='Verified'?'check':state==='Blocked'||(need&&state==='Unscheduled')?'lock':'info')}${esc(hint)}</div>
-   ${!publicView?actuals(j):''}${shared&&!publicView&&canMove(j)?`<button class="text space" data-fleet="assign" data-i="${j.i}">Edit assignment</button>`:''}${!publicView&&assigned()?button('crew','Open '+esc(j.vendor),'text space','',ref(i)):''}</article>`;
+   ${!publicView?actuals(j):''}${shared&&!publicView&&canMove(j)?`<button class="text space" data-fleet="assign" data-i="${j.i}">Edit assignment</button>`:''}</article>`;
  }).join('')+'</div>';
 }
 function plannerView(){
- const next=jobs.find(onSite)||jobs.find(j=>status(j)==='Ready');
- const early=jobs.find(j=>j.state==='Scheduled'&&pending(j).length);
- const tryEarly=early&&!jobs.some(j=>j.state!=='Scheduled')&&!events.some(e=>e.stage==='Start refused'&&e.scope.startsWith(zone.code+' ·'));
- const action=shared?'':!assigned()?button('schedule','Schedule all three vendors','primary','Planner'):
-  tryEarly?button('crew','Try '+esc(early.vendor)+' early','primary','Vendor',ref(early.i)):
-  !next?button('Finance','View finance','primary','Finance'):
-  next.state==='In review'?button('Inspector','Review evidence','primary','Inspector'):
-  button('crew','Open '+esc(next.vendor),'primary','Vendor',ref(next.i));
+ const action=!shared&&!assigned()?button('schedule','Schedule work','primary','Planner'):'';
  const open=reports.filter(r=>!r.closed).length;
  return title('Work sequence','Exclusive access on '+zone.code+' · Planned dates in IST',
    (!shared&&jobs.some(canMove)?button('dates','Edit schedule','','clock'):'')+
    (assigned()?button('planSummary','View plan')+(fieldMode()||jobs.length<2?'':button('conflict','Try conflicting allocation','','conflict')):button('edit',shared?'Edit zone':'Edit plan','','Planner'))+action)+
-   (open?'<div class="note warn flex between">'+open+' unresolved citizen report(s) on '+zone.code+button('Inspector','Investigate')+'</div>':'')+cards()+
+   (open?'<div class="note warn flex between">'+open+' unresolved citizen report(s) on '+zone.code+'</div>':'')+cards()+
    '<section class="panel overview">'+title('Project overview',esc(project.road)+' · PIN '+project.pin,button('reportPrint','Print progress report','','download'))+
    project.zones.map((z,i)=>`<div class="flex between line"><b>${esc(z.code+' · '+z.name)}</b><span>${z.jobs.filter(j=>j.state==='Verified').length}/${z.jobs.length} verified</span><span>${esc(z.jobs.find(onSite)?.vendor||'No crew on site')}</span>${button('zone',z===zone?'Selected':'Open zone','text','',ref(i)+(z===zone?' disabled':''))}</div>`).join('')+'</section>';
 }
@@ -350,7 +346,7 @@ function distance(a,b){
  return 12742000*Math.asin(Math.sqrt(Math.min(1,d)));
 }
 function gpsOK(d){return !zone.strict||(d.geo?.ok&&Date.now()-Date.parse(d.geo.at)<300000);}
-const stages=d=>d.test?['BEFORE','AFTER']:['BEFORE','DURING','AFTER'];
+const stages=()=>['BEFORE','DURING','AFTER'];
 function vendorView(){
  const j=jobs[current],d=j.draft,state=workState(j),last=j.history.at(-1);
  let html=title('Vendor workspace','Signed in for '+esc(j.name.toLowerCase())+' on '+zone.code+'.');
@@ -367,63 +363,58 @@ function vendorView(){
    if(prerequisite(j))html+='<p>'+esc(prerequisite(j))+'</p>';
    return html+'</section>';
   }
-  const blocker=pending(j)[0]||jobs.find(onSite);
   html+='<p>'+esc(!assigned()?'The Project Manager must schedule the packages.':[gateMessage(j),prerequisite(j)].filter(Boolean).join(' ')||'All prerequisites satisfied.')+'</p><div class="flex space">'+
-   (!assigned()?button('Planner','Go to Project Manager'):button('start','Request start','primary','Vendor',fieldMode()&&state!=='Ready'?'disabled':'')+(blocker?button('crew','Open '+esc(blocker.vendor),'','',ref(blocker.i)):''))+'</div>';
+   (assigned()?button('start','Request start','primary','Vendor',state!=='Ready'?'disabled':''):'')+'</div>';
  }else if(active(j)){
   if(state==='Rework')html+='<div class="note warn">Correction required · '+esc(j.correction)+'</div>';
-  html+='<h3>Evidence · Revision '+(j.history.length+1)+'</h3><p>Record all stages before covering work. JPG, PNG or WebP. Times show when images were added.</p>';
-  if(!dailyMode())html+='<div class="flex space">'+button('pair',state==='Rework'?'Use corrected evidence':'Use illustrated evidence','','camera',d.busy?'disabled':'')+button('test','Model test only','','info',d.busy?'disabled':'')+'</div>';
-  if(d.test)html+='<div class="note warn">Model test only · These photos cannot be submitted. Choose illustrated evidence to return.</div>';
+  html+='<h3>Evidence · Revision '+(j.history.length+1)+'</h3><p>Record each stage before covering work. Use the in-app camera for a timestamp and geotag.</p>';
+  if(!dailyMode()&&!project.cameraRequired)html+='<div class="flex space">'+button('pair',state==='Rework'?'Use corrected evidence':'Use illustrated evidence','','camera',d.busy?'disabled':'')+'</div>';
   if(shared&&zone.strict)html+='<div class="note blue">Use fresh photos in stage order. Photo fingerprints and GPS readings sync when connected. Save drafts before closing this tab. Offline photos require an extra inspection check. Changing an earlier stage clears the later ones.</div>';
-  html+=photos(d,!d.test);
-  if(shared&&zone.strict&&!d.test)html+=draftControls(j);
-  if(shared&&!d.test&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label><label><input type="checkbox" id="publicConsent">Allow public before and after photos if the inspector approves. Avoid faces, identifiers and private details.</label>';
-  if(!d.test)html+=zone.strict?'<div class="flex space">'+button('locate','Check device location','','pin')+'<span>'+esc(d.geo?.msg||'Required within five minutes of submission.')+'</span></div>':'<p class="small">GPS check disabled for this zone</p>';
+  html+=photos(d,true);
+  if(shared&&zone.strict)html+=draftControls(j);
+  if(shared&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label><label><input type="checkbox" id="publicConsent">Allow public before and after photos if the inspector approves. Avoid faces, identifiers and private details.</label>';
+  html+=zone.strict?'<div class="flex space">'+button('locate','Check device location','','pin')+'<span>'+esc(d.geo?.msg||'Required within five minutes of submission.')+'</span></div>':'<p class="small">Rehearsal · Zone enforcement is off. Camera photos still record GPS.</p>';
   html+='<div class="flex space">'+button('run',d.busy?'Analyzing…':d.error?'Retry analysis':'Run YOLOv8','primary','',d.busy||!d.images.every(Boolean)?'disabled':'')+
-   button('submit','Submit evidence','','check',!d.results||d.busy||d.test||(shared&&waitingDelay(j))?'disabled':'')+
+   button('submit','Submit evidence','','check',!d.results||d.busy||(shared&&waitingDelay(j))?'disabled':'')+
    '<span id="aiState" role="status" class="'+(d.error?'bad':'muted')+'">'+esc(d.msg)+'</span></div>'+limits();
  }else{
-  html+='<p>'+(state==='Verified'?'Inspector verified revision '+last.rev+'.':'Revision '+last.rev+' is awaiting inspection.')+'</p>'+
-  (state==='In review'?button('Inspector','Switch to Inspector','primary space','Inspector'):nextAction());
+  html+='<p>'+(state==='Verified'?'Inspector verified revision '+last.rev+'.':'Revision '+last.rev+' is awaiting inspection.')+'</p>';
  }
  return html+historyView(j)+'</section>';
 }
-function nextAction(){
- const next=jobs.find(j=>status(j)==='Ready');
- return next?button('crew','Open '+esc(next.vendor),'primary space','Vendor',ref(next.i)):button('Citizen','Go to citizen view','primary space');
-}
-
 const limits=()=>'<p class="small space">YOLOv8n · COCO · Local CPU. False detections are possible, especially on illustrations. Not detected does not mean absent. Object counts cannot certify depth, hidden work, compaction, materials, marking compliance or completion.</p>';
 function photos(d,editable=false) {
   const pair=stages(d).map((side,i)=>{
     const boxes=d.results?.[i];
     const preview=d.images[i]?'<img alt="'+side+' preview" src="'+d.images[i]+'">':'Choose an image';
-    return `<figure><strong>${side}</strong><div class="small muted">${d.images[i]?(d.test?'Calibration':d.images[i].startsWith('data:image/svg')?'Illustration':shared&&d.rev?'Shared preview':'Local image')+' · '+local(d.times[i]):'Awaiting image'}</div><div class="preview">${preview}</div>
+    return `<figure><strong>${side}</strong><div class="small muted">${d.images[i]?(d.images[i].startsWith('data:image/svg')?'Illustration':d.stamps?.[i]?.geo?.source==='camera'?'Camera frame':shared&&d.rev?'Shared preview':'Local image')+' · '+local(d.times[i]):'Awaiting image'}</div><div class="preview">${preview}</div>
       ${d.quality?.[i]?'<p class="small '+(d.quality[i].blank?'bad':'muted')+'">'+esc(d.quality[i].note)+'</p>':''}
       ${boxes?'<p class="small">'+(boxes.map(o=>o.label+' '+Math.round(o.score*100)+'%').join(' · ')||'No supported objects detected.')+'</p>':''}
-      ${editable?'<input aria-label="'+side+'" type="file" data-side="'+i+'" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" '+(shared&&zone.strict?'capture="environment" ':'')+(d.busy?'disabled':'')+'>':''}</figure>`;
+      ${captureInfo(d,i)}${editable?captureTools(d,i,side):''}</figure>`;
   }).join('');
-  return '<div class="pair '+(d.test?'':'triplet')+'">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(shared&&d.results?surfaceView(d)+screenCard(d):'');
+  return '<div class="pair triplet">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(d.results||editable?captureNotes():'')+(shared&&d.results?surfaceView(d)+screenCard(d):'');
 }
 function paintBoxes(d,root=$('#view')){attachOverlay(d,root);}
 function historyView(j) {
   return j.history.map(r=>`<div class="row space"><div><b>Revision ${r.rev} · ${r.outcome}</b><p>${r.decision?('Inspector · '+local(r.decision)+' · '+escapeHTML(r.reason)):'Submitted '+local(r.at)}</p></div>${shared?reportButton(j,r):''}${button('revision','View evidence','text','',ref(r.rev-1))}</div>`).join('');
 }
-function usePair(test) {
-  if(test&&!window.localAssets)return notice('Model files are loading. Try again when the download links appear.',true);
+function useIllustrations() {
   const j=jobs[current];
   if(role!=='Vendor'||!active(j)||j.draft.busy) return;
   const d=j.draft=draft();
-  d.test=test; d.illustrated=!test;
-  d.images=test?['bus','sport'].map(key=>'data:image/jpeg;base64,'+localAssets[key]):
-    [0,.5,1].map(n=>roadScene(j.i%3+n,j.state==='Rework'));
+  d.illustrated=true;
+  d.images=[0,.5,1].map(n=>roadScene(j.i%3+n,j.state==='Rework'));
   d.times=d.images.map(stamp);
   update();
 }
 async function selectImage(input) {
   const j=jobs[current], d=j.draft, side=Number(input.dataset.side), file=input.files[0];
-  if(!file||role!=='Vendor'||!active(j)||d.test||d.busy) return;
+  if(!file||role!=='Vendor'||!active(j)||d.busy) return;
+  if(shared&&project.cameraRequired)return notice('Use the in-app camera for field evidence.',true);
+  if(d.stamps?.some(t=>t?.geo?.source==='camera')){
+   if(side!==0)return notice('Use the camera for all three stages, or upload a new Before file first.',true);
+   Object.assign(d,draft(),{stamps:[],previews:[],geo:null});
+  }
   if(shared&&zone.strict&&file.size>15000000)return notice('Choose a photo under 15 MB.',true);
   d.screen=null;d.quality=null;d.results=null;d.msg='';d.error=false;d.images[side]=null;d.illustrated=false;
   d.busy=true;
@@ -440,7 +431,7 @@ async function selectImage(input) {
     });
     const data=src.split(',')[1];
     if(window.ipReady)await window.ipReady;
-    if(window.localAssets && [localAssets.bus,localAssets.sport].includes(data)) throw Error('Model test only. Choose a site image.');
+    if(window.localAssets && [localAssets.bus,localAssets.sport].includes(data)) throw Error('Choose a site image instead of a bundled example.');
     const header=atob(data.slice(0,24));
     const valid=type==='image/jpeg'?header.startsWith('\xff\xd8\xff'):type==='image/png'?header.startsWith('\x89PNG'):header.startsWith('RIFF')&&header.slice(8,12)==='WEBP';
     if(!valid) throw Error('Unreadable image. Choose a valid JPG, PNG or WebP.');
@@ -475,8 +466,8 @@ async function runAI() {
       pair.push(await Vision.detect(d.images[i]));
     }
     d.results=pair;
-    if(shared&&!d.test)d.screen=screenEvidence(d.quality,pair,d.illustrated);
-    d.msg=d.test?'Model test complete · Submission disabled':'Analysis complete · Inspector review required';
+    if(shared)d.screen=screenEvidence(d.quality,pair,d.illustrated);
+    d.msg='Analysis complete · Inspector review required';
   } catch(error) {
     console.error(error);
     d.error=true;
@@ -489,16 +480,16 @@ async function runAI() {
 
 function submit(){
  const j=jobs[current],d=j.draft;
- if(role!=='Vendor'||!active(j)||d.test||d.busy||d.results?.length!==3)return;
+ if(role!=='Vendor'||!active(j)||d.busy||d.results?.length!==3)return;
  if(!gpsOK(d))return refuse('Evidence refused',j,'A fresh, accurate reading inside the zone is required. Check device location again.');
  if(d.quality?.some(x=>x.blank))return refuse('Evidence refused',j,'Replace blank or nearly uniform images, then rerun analysis.');
  if(shared&&d.stamps?.some(t=>t?.pending)){syncStages();return notice('Wait for photo receipts to sync. Check device location and submit again.',true);}
  if(shared)return sendTeam('submit',{i:current});
- const r={at:stamp(),rev:j.history.length+1,vendor:j.vendor,segment:j.site,activity:j.name,images:d.images,times:d.times,
+ const r={at:stamp(),rev:j.history.length+1,vendor:j.vendor,segment:j.site,activity:j.name,images:d.images,times:d.times,stamps:d.stamps,
   geo:d.geo,quality:d.quality,results:d.results,outcome:'In review',illustrated:d.images.some(src=>src.startsWith('data:image/svg'))};
  j.history.push(r);j.state='In review';review=j.i;j.draft=draft();
  log('Evidence submitted',j,'Revision '+r.rev+(r.illustrated?' · Includes illustration':' · Local images')+' · '+Vision.summary(r.results)+' · '+(r.geo?.msg||'Unverified location'));
- update('Revision '+r.rev+' submitted. Switch to Inspector for independent review.');
+ update('Revision '+r.rev+' submitted. Awaiting inspection.');
 }
 const metrics=[['Trench depth','mm',900],['Compaction','%',95],['Line width','mm',100]];
 const measurement=j=>esc(j.metric||metrics[j.i][0])+' ≥ '+j.minimum+' '+esc(j.unit||metrics[j.i][1]);
@@ -506,7 +497,7 @@ function inspectorView(){
  const j=jobs[review],r=j.history.at(-1);
  let html=title('Inspector review','Confirm physical measurements independently of the AI.',tabs('review',review));
  html+=reports.filter(r=>!r.closed).map(r=>`<section class="panel"><h3>Investigate ${r.id} · ${esc(jobs[r.i].name)}</h3>
-  ${r.public?civicReport(r):""}<p>${esc(r.reason)}</p>${r.repair?'<div class="note warn">Correction ordered · '+esc(r.finding)+'. Hold remains until a new revision passes inspection.</div>'+button('crew','Open contractor','text','',ref(r.i)):
+  ${r.public?civicReport(r):""}<p>${esc(r.reason)}</p>${r.repair?'<div class="note warn">Correction ordered · '+esc(r.finding)+'. Hold remains until a new revision passes inspection.</div>':
   `<label>Investigation finding<textarea id="finding${r.n}" required maxlength="600"></textarea></label>
   <div class="flex">${r.public&&jobs[r.i].state!=='Verified'?'':button('fix','Confirm defect & request correction','danger','',ref(r.n))}${button('resolve','Resolve without rework','','',ref(r.n))}</div>`}</section>`).join('');
  html+='<section class="panel">'+title(esc(j.vendor)+' · '+esc(j.name),scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(status(j),style(status(j))));
@@ -522,8 +513,7 @@ function inspectorView(){
    (shared&&(r.screen?.reuse?.length||r.screen?.similar?.length)?'<label>Possible reuse · how did you verify the originals?<textarea id="reuseNote" minlength="8" maxlength="400" placeholder="Required for sign-off. Record the capture or field log you checked."></textarea></label>':'')+
    (shared&&r.sharePublic?'<label><input type="checkbox" id="releasePublic">Publish before and after on the public QR page. I checked both for sensitive details.</label>':'')+
    '<label>Reason for rework<textarea maxlength="600" id="reason" placeholder="Required when returning work"></textarea></label><div class="flex">'+button('return','Return for rework','danger')+button('verify','Verify milestone','primary','check',shared&&!r.screen?.pass?'disabled':'')+'</div>';
- }else if(j.state==='Verified')html+='<div class="flex">'+nextAction()+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
- else html+=button('crew','Back to '+esc(j.vendor),'primary space','','data-id="'+review+'"');
+ }else if(j.state==='Verified')html+='<div class="flex">'+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
  return html+historyView(j)+'</section>';
 }
 function decide(verify){
@@ -687,7 +677,7 @@ function render(){
  if(role==='Vendor'&&jobs[current])paintBoxes(jobs[current].draft);
  renderAudit();
  if(shared)sharedFrame();
- managerFrame();
+ managerFrame();preferencesFrame();
 }
 function changeRole(next){
  if(!account||account.role!==next)return;
@@ -722,7 +712,6 @@ document.addEventListener('click',event=>{
  const action=el.dataset.act,i=Number(el.dataset.id);
  if(!permitted(action))return;
  if(shared&&sharedAction(action,i))return;
- if(roles.includes(action)){showLogin(accountFor(action,current));return;}
  switch(action){
   case 'new':newManagerProject();break;
   case 'add':case 'edit':showSetup(action);break;
@@ -741,13 +730,10 @@ document.addEventListener('click',event=>{
   case 'locate':locate();break;
   case 'schedule':schedule();break;
   case 'conflict':conflict();break;
-  case 'crew':showLogin(accountFor('Vendor',i));break;
-  case 'switchUser':showLogin(account);break;
   case 'logout':showLogin();break;
   case 'review':review=i;update();break;
   case 'start':requestStart(jobs[current]);break;
-  case 'pair':usePair(false);break;
-  case 'test':usePair(true);break;
+  case 'pair':useIllustrations();break;
   case 'run':runAI();break;
   case 'submit':submit();break;
   case 'return':case 'verify':decide(action==='verify');break;
@@ -769,5 +755,5 @@ $('#username').addEventListener('input',e=>{
 });
 $('#reset').insertAdjacentHTML('afterbegin',icon('reset'));
 boot();
-teamBoot();
+initPreferences();portalBoot();teamBoot();
 

@@ -42,9 +42,10 @@ async function joinProject(raw){
   if(account.role==='Vendor')loadBundle();
   $('#loginPage').hidden=true;$('#workspace').hidden=false;
   await adopt(data,preferred,true);
+  await loadProfile();
   window.scrollTo(0,0);
  }catch(e){
-  if(e.status===401)try{clearManagerList();sessionStorage.removeItem(authStorage);}catch{}
+  if(e.status===401)try{clearManagerList();sessionStorage.removeItem(authStorage);if(portalKey())loadVendorProjects();}catch{}
   if(shared){syncLabel(false);notice(friendlyError(e),true);}
   else {$('#joinError').textContent=friendlyError(e);$('#joinError').scrollIntoView({block:'nearest'});}
  }finally{
@@ -58,6 +59,7 @@ function syncLabel(ok){
  if($('#sync')){$('#sync').textContent=ok?'Live · Revision '+shared.version:'Reconnecting…';$('#sync').className=ok?'live':'bad';}
 }
 function leaveTeam(){
+ if(portalKey())return endVendorSession();
  clearManagerList();
  try{sessionStorage.removeItem(authStorage);}catch{}
  location.replace(location.pathname);
@@ -76,10 +78,11 @@ function inviteTeam(){
  <div class="inviteList">${ids.map(id=>{
   const a=teamAccount(id),list=workFor(id);
   const description=id==='admin'?'Your private access':a.role==='Vendor'?'Vendor · '+(contractorById(id).scope?contractorById(id).scope+' · ':'')+(list.map(j=>j.site+' · '+j.name).join(' / ')||'No assignments yet'):a.description;
+  if(a.role==='Vendor'&&contractorById(id)?.username)return `<div class="inviteRow"><div><b translate="no">${esc(a.label)}</b><p translate="no">${esc(contractorById(id).username)}</p></div><span>Vendor sign-in</span></div>`;
   if(!invitation(id))return '';
-  return `<div class="inviteRow"><div><b>${esc(a.label)}</b><p class="small">${esc(description)}</p></div><div class="flex">${a.role==='Vendor'?`<button data-fleet="assign" data-vendor="${id}" aria-label="Assign work to ${esc(a.label)}">Assign work</button>`:''}<a target="_blank" rel="noopener noreferrer" aria-label="Open as ${esc(a.label)}" href="${invitation(id)}">Open</a><button data-copy="${id}" aria-label="Copy ${esc(a.label)} link">Copy link</button></div></div>`;
+  return `<div class="inviteRow"><div><b>${esc(a.label)}</b><p class="small">${esc(description)}</p></div><div class="flex">${a.role==='Vendor'?`<button data-fleet="assign" data-vendor="${id}" aria-label="Assign work to ${esc(a.label)}">Assign work</button>`:''}<button data-copy="${id}" aria-label="Copy ${esc(a.label)} link">Copy link</button></div></div>`;
  }).join('')}</div><div id="copyResult" role="status"></div>
- <p>Vendors use the same link for all their assignments. They can see project schedules and act only on their own work.</p>`);
+ <p>Vendors with a username use Vendor sign-in. Other roles use their private link.</p>`);
  searchableRows('.inviteRow');
  for(const b of sheet.querySelectorAll('[data-copy]'))b.onclick=async()=>{
   const link=invitation(b.dataset.copy);
@@ -132,7 +135,7 @@ async function adopt(data,preferred,first=false,passive=false){
  }
  const last=p.events.at(-1);
  if(data.message)notice(data.message,last?.stage?.includes('refused')||['The scheduled start','The start window','Outside daily','Ask the Project Manager'].some(s=>data.message.startsWith(s))||data.message.includes('cannot start')||data.message.includes('holds '));
- else if(passive)notice(last?last.actor+' · '+last.stage+' · '+last.scope:'Team update received. Check the latest work status.');
+ else if(passive&&displayPrefs.alerts)notice(last?last.actor+' · '+last.stage+' · '+last.scope:'Team update received. Check the latest work status.');
 }
 async function pollProject(){
  if(!shared||!account||syncing||writing||joinRunning||document.hidden||(sheet.open&&!$('.inviteList'))||jobs[current]?.draft.busy)return;
@@ -231,7 +234,7 @@ async function shareEvidence(d){
 
 function sharedAction(action,i){
  if(action==='logout'){leaveTeam();return true;}
- if(['switchUser','crew','reset','clear','import',...roles].includes(action))return true;
+ if(['reset','clear','import'].includes(action))return true;
  if(writing&&action!=='dismiss'){notice('Saving your change…');return true;}
  switch(action){
  case 'progress':progressForm();break;
@@ -248,7 +251,7 @@ function sharedFrame(){
  $('#reset').hidden=true;
  $('#storage').textContent='Online project · Updates every 2 seconds · Drafts stay on this device';
  for(const el of document.querySelectorAll('#workspace [data-act]')){
-  if(['switchUser','crew','import',...roles].includes(el.dataset.act))el.remove();
+  if(['import'].includes(el.dataset.act))el.remove();
  }
  if(role==='Citizen')$('#view details')?.remove();
  if(role==='Vendor'&&queuedKeys().length&&!queueBusy)queueMicrotask(syncOutbox);
