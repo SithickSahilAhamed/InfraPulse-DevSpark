@@ -91,6 +91,11 @@ function pairControls35(){
    });
    const summary=out.querySelector('#pairObjects35');
    summary.innerHTML='<div class="flex between space"><b>Before / after · '+esc(Vision.summary(boxes))+'</b><button type="button" aria-pressed="false">Show AI overlays</button></div>';
+   const record={results:boxes,quality,illustrated:practice};
+   summary.insertAdjacentHTML('beforeend',SiteReview.panel(record,['Before','After']));
+   SiteReview.bind(summary,record,['Before','After'],[...imgs],scans=>imgs.forEach((img,i)=>{
+    Vision.draw(img.nextElementSibling,img,[...boxes[i],...scans[i].map(o=>({...o,tool:true}))]);
+   }));
    summary.querySelector('button').onclick=e=>{
     const b=e.currentTarget,show=b.getAttribute('aria-pressed')==='false';
     b.setAttribute('aria-pressed',String(show));b.textContent=show?'Show originals':'Show AI overlays';

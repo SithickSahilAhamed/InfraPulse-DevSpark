@@ -207,7 +207,7 @@ async function sendTeam(op,extra={}){
 }
 async function shareEvidence(d){
  const consent=$('#consent')?.checked===true;
- const results=structuredClone(d.results),images=[];
+ const results=structuredClone(d.results),tools=d.tools?structuredClone(d.tools):undefined,images=[];
  for(const [k,src] of d.images.entries()){
   if(src.startsWith('data:image/svg')){images.push('illustration');continue;}
   if(!consent)throw Object.assign(Error('Allow compressed previews to be shared before submitting.'),{local:true});
@@ -225,10 +225,10 @@ async function shareEvidence(d){
    preview=d.previews[k];const sent=new Image();sent.src=preview;await sent.decode();
    c.width=sent.width;c.height=sent.height;
   }
-  for(const o of results[k]){o.x*=c.width/im.width;o.r*=c.width/im.width;o.y*=c.height/im.height;o.b*=c.height/im.height;}
+  for(const o of [...results[k],...(tools?.[k]||[])]){o.x*=c.width/im.width;o.r*=c.width/im.width;o.y*=c.height/im.height;o.b*=c.height/im.height;}
   images.push(preview);
  }
- return {consent,sharePublic:$('#publicConsent')?.checked===true,images,results,times:d.times,quality:d.quality,geo:d.geo,stamps:d.stamps};
+ return {consent,sharePublic:$('#publicConsent')?.checked===true,images,results,tools,times:d.times,quality:d.quality,geo:d.geo,stamps:d.stamps};
 }
 
 
@@ -248,14 +248,14 @@ function sharedAction(action,i){
  return true;
 }
 function sharedFrame(){
- $('#reset').hidden=true;
  $('#storage').textContent='Online project · Updates every 2 seconds · Drafts stay on this device';
  for(const el of document.querySelectorAll('#workspace [data-act]')){
   if(['import'].includes(el.dataset.act))el.remove();
  }
  if(role==='Citizen')$('#view details')?.remove();
  if(role==='Vendor'&&queuedKeys().length&&!queueBusy)queueMicrotask(syncOutbox);
- $('nav').innerHTML=`<div class="flex identity" id="identity" tabindex="-1">${icon(account.role)}<strong>${esc(account.label)}</strong><span id="sync"></span></div><div class="flex">${role!=='Citizen'?'<button id="inbox">Notifications</button>':''}${role==='Planner'?'<button id="invite" class="primary">Invite team</button>':''}${button('logout','Sign out')}</div>`;
+ $('#projectActions').innerHTML=(role!=='Citizen'?'<button id="inbox">Notifications</button>':'')+
+  (role==='Planner'?'<button id="invite" class="primary">Invite team</button>':'');
  if($('#invite'))$('#invite').onclick=inviteTeam;
  if(sheet.open&&$('.inviteList')){sheet.close();inviteTeam();}
  syncLabel(shared.connected);showWeek();showMap();civicQueue();operationsPanel();renderDesk();

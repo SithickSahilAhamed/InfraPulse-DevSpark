@@ -36,7 +36,7 @@ const Vision = (() => {
     for (let i=0;i<plane;i++) {
       for (let c=0;c<3;c++) input[c*plane+i] = pixels[4*i+c]/255;
     }
-    return {tensor:new ort.Tensor('float32',input,[1,3,size,size]),w,h,left,top,dw,dh};
+    return {pixels,tensor:new ort.Tensor('float32',input,[1,3,size,size]),w,h,left,top,dw,dh};
   }
   function iou(a,b) {
     const overlap = Math.max(0,Math.min(a.r,b.r)-Math.max(a.x,b.x)) *
@@ -72,7 +72,21 @@ const Vision = (() => {
     const fit=prepare(image);
     const model=await load();
     const output=await model.run({images:fit.tensor});
-    return decode(output.output0,fit);
+    const boxes=decode(output.output0,fit);
+    // A colour cue on the central torso is not a PPE or occupation classification.
+    for(const box of boxes)if(box.label==='person'){
+      const width=(box.r-box.x)*fit.dw/fit.w,height=(box.b-box.y)*fit.dh/fit.h;
+      if(width<12||height<32)continue;
+      const x=fit.left+box.x*fit.dw/fit.w,y=fit.top+box.y*fit.dh/fit.h;
+      let seen=0,bright=0;
+      for(let v=Math.ceil(y+.2*height);v<y+.55*height;v++)for(let u=Math.ceil(x+.23*width);u<x+.77*width;u++){
+        const k=4*(v*size+u),r=fit.pixels[k],g=fit.pixels[k+1],b=fit.pixels[k+2];
+        if(r>165&&g>68&&g<r*1.27&&Math.min(r,g)>b+52&&r>b+95)bright++;
+        seen++;
+      }
+      if(seen>=70&&bright/seen>=.26)box.bright=true;
+    }
+    return boxes;
   }
   function draw(canvas,image,boxes) {
     const scale=Math.min(2,1280/Math.max(image.naturalWidth,image.naturalHeight));
@@ -86,9 +100,9 @@ const Vision = (() => {
     const labels=[];
     for (const o of boxes.slice().sort((a,b)=>b.score-a.score)) {
       const x=o.x*scale,y=o.y*scale;
-      ctx.strokeStyle='#2fffe0';
+      ctx.strokeStyle=o.tool?'#ffc154':'#2fffe0';
       ctx.strokeRect(x,y,(o.r-o.x)*scale,(o.b-o.y)*scale);
-      const label=o.label+' '+Math.round(o.score*100)+'%';
+      const label=o.label+(o.tool?'? ':' ')+Math.round(o.score*100)+'%';
       const width=ctx.measureText(label).width+12;
       const tx=Math.max(0,Math.min(x,canvas.width-width)),height=font*1.3;
       const choices=[Math.max(height,y),o.b*scale+height,y+height,o.b*scale,y-height-3];

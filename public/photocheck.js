@@ -10,9 +10,9 @@ function sampleRibbon(){
  <p>${a.state==='Verified'?'Verified':a.updates?.length?a.updates.at(-1).percent+'% reported':'Demonstration'} · ${esc(rangeText(a))} · Reference photo</p></div>
  ${show?'<button class="primary" data-desk="photo">Verify a photo</button>':''}<button data-jump="${a.uid}">Open work</button>`;
 }
-function verificationPanel(){
- return `<div class="photoPage"><div class="flex between"><div><h2>Photo verification</h2>
- <p>Compare an untouched photo with the detections drawn on a separate copy.</p></div>
+function verificationPanel(inDialog=false){
+ return `<div class="photoPage"><div class="flex between"><div>${inDialog?'':'<h2>Photo verification</h2>'}
+ <p>Review the original beside the AI overlay. Check for people, vehicles, construction tools and signs of reuse.</p></div>
  <div class="flex"><button id="loadRoad">Use sample</button><button class="primary" id="chooseShot">Choose original photo</button><input type="file" hidden accept="image/jpeg,image/png,image/webp" id="localShot" aria-label="Original image"></div></div>
  <div class="switch35"><button aria-pressed="true" data-check-mode="one">Single photo</button><button aria-pressed="false" data-check-mode="two">Before and after</button></div>
  <section id="pairLab" hidden></section>
@@ -29,12 +29,16 @@ function photoResults(){
  <figure><figcaption><b>Original image</b><span>${img.naturalWidth} × ${img.naturalHeight}</span></figcaption><div id="rawShot"></div></figure>
  <figure><figcaption><b>AI overlay</b><span>YOLOv8n</span></figcaption><div id="markedShot">${s.error?'Analysis unavailable':s.results?'':'Analyzing the original…'}</div></figure>
  </div><div class="flex between sourceLine"><span>${s.file?'Local file · '+esc(s.file.name):'Training photo · <a href="https://commons.wikimedia.org/wiki/File:Road_Crew_Maintains_Asphalt.jpg" target="_blank" rel="noopener">Sgt. Christopher Ruano, 2014</a> · Different site'}</span>
- <a target="_blank" rel="noopener" href="${esc(s.src)}">View full resolution</a></div>`;
+ <a ${s.file?'download="original"':'target="_blank" rel="noopener"'} href="${esc(s.src)}">${s.file?'Save original':'View full resolution'}</a></div>`;
  $('#rawShot').append(img);
  if(!s.results)return;
- const canvas=document.createElement('canvas');Vision.draw(canvas,img,s.results);
+ const canvas=document.createElement('canvas');
+ const show=()=>Vision.draw(canvas,img,[...s.results,...(s.review.tools?.[0]||[]).map(o=>({...o,tool:true}))]);
+ show();
  canvas.setAttribute('aria-label','YOLOv8 object boxes on a copy of the photo');canvas.setAttribute('role','img');
  $('#markedShot').replaceChildren(canvas);
+ target.insertAdjacentHTML('beforeend',SiteReview.panel(s.review,['Photo']));
+ SiteReview.bind(target,s.review,['Photo'],[img],show);
  const q=s.quality,list=s.results.slice().sort((a,b)=>b.score-a.score);
  const alerts=[];
  if(q.note!=='Usable contrast')alerts.push(q.note);
@@ -49,10 +53,19 @@ async function checkOriginal(file){
  if(file&&(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>15000000)){
   $('#photostatus').textContent='Choose a JPG, PNG or WebP under 15 MB.';return;
  }
- if(photoTrial?.file)URL.revokeObjectURL(photoTrial.src);
- const s=photoTrial={file,src:file?URL.createObjectURL(file):referencePhoto,message:'Opening the original photo…'};
+
+ const s=photoTrial={file,src:referencePhoto,message:'Opening the original photo…'};
  photoResults();
  try{
+  if(file){
+   s.src=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(file);
+   });
+   if(photoTrial!==s)return;
+  }
   const img=new Image();img.alt='Original, no added annotations';img.src=s.src;
   await img.decode();if(photoTrial!==s)return;
   s.image=img;s.message='Running YOLOv8 locally…';photoResults();
@@ -60,6 +73,7 @@ async function checkOriginal(file){
   if(photoTrial!==s)return;
   s.quality=await qualityCheck(s.src);
   s.results=await Vision.detect(s.src);
+  s.review={sample:!file,results:[s.results],quality:[s.quality]};
   s.message=file?'Local image · Analysis complete':'Example analysis · This photograph is not evidence for the Mumbai project.';
  }catch(e){
   s.error=true;s.message=s.image?'Could not run YOLOv8. Check your connection and reload the app.':'Unable to read this image. Select another file.';
@@ -75,13 +89,18 @@ function photoControls26(){
 }
 function attachOverlay(d,root){
  if(!d?.results)return;
- root.querySelectorAll('.preview img').forEach((img,i)=>{
+ const originals=[...root.querySelectorAll('.preview img')];
+ const redraw=(canvas,img,i)=>Vision.draw(canvas,img,[...d.results[i],...(d.tools?.[i]||[]).map(o=>({...o,tool:true}))]);
+ SiteReview.bind(root,d,reviewLabels,originals,()=>originals.forEach((img,i)=>{
+  const layer=img.parentElement.querySelector('canvas');if(layer)redraw(layer,img,i);
+ }));
+ originals.forEach((img,i)=>{
   const box=img.parentElement,canvas=document.createElement('canvas');
   if(!d.results[i])return;
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label',img.alt+' with AI annotations');
   img.decode().then(()=>{
    if(!img.isConnected||!d.results?.[i])return;
-   Vision.draw(canvas,img,d.results[i]);box.append(canvas);img.hidden=true;
+   redraw(canvas,img,i);box.append(canvas);img.hidden=true;
    const options=document.createElement('div');options.className='photoModes';
    const source=d.rev&&!d.illustrated?'Unmarked preview':'Original';
    for(const [ai,name] of [[false,source],[true,'AI overlay']]){

@@ -56,8 +56,7 @@ function preferencesFrame(){
   activeProfile=id;
   displayPrefs={...defaults(),...remembered('device'),...(vendor?{}:remembered(id))};
  }
- const host=$('nav .flex:last-child');
- host.insertAdjacentHTML('afterbegin',`${vendor?'<button type="button" id="myProjectMenu">My projects</button>':''}<button type="button" id="profileButton">Profile</button><button type="button" id="settingsButton">Settings</button>`);
+ if(vendor)$('#projectActions').insertAdjacentHTML('afterbegin','<button type="button" id="myProjectMenu">My projects</button>');
  $('#profileButton').onclick=()=>profileSheet('profile');
  $('#settingsButton').onclick=()=>profileSheet('settings');
  if(vendor)$('#myProjectMenu').onclick=loadVendorProjects;

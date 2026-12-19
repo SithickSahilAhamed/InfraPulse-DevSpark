@@ -185,8 +185,9 @@ function separated(zones,zone,except){
  check(!other,'Zone ID or map area conflicts with '+other?.code+'. Move the pin or change the radius.');
 }
 function safeObservation(o){
+ check(o&&typeof o==='object'&&!Array.isArray(o));
  const label=str(o.label,30);check(/^[a-z0-9 ]+$/i.test(label));
- return {label,score:number(o.score,0,1),x:number(o.x,0,100000),y:number(o.y,0,100000),r:number(o.r,0,100000),b:number(o.b,0,100000)};
+ return {label,...(label==='person'&&o.bright===true?{bright:true}:{}),score:number(o.score,0,1),x:number(o.x,0,100000),y:number(o.y,0,100000),r:number(o.r,0,100000),b:number(o.b,0,100000)};
 }
 function evidence(b,j,z,photos){
  const a=b.evidence;
@@ -199,11 +200,24 @@ function evidence(b,j,z,photos){
   const id=random();photos.push({id,slot:j.i,content:src});return id;
  });
  const results=a.results.map(group=>{check(Array.isArray(group)&&group.length<=300);return group.map(safeObservation);});
+ let tools;
+ if(a.tools!=null){
+  check(Array.isArray(a.tools)&&a.tools.length===3&&!images.includes('illustration'),'Use a complete scan of three site photos.');
+  const supported=new Set(['shovel','pickaxe','hammer','power drill','jackhammer','wheelbarrow','excavator','road roller','concrete mixer','traffic cone','barricade','hard hat','safety vest']);
+  tools=a.tools.map(group=>{
+   check(Array.isArray(group)&&group.length<=24);
+   return group.map(o=>{
+    const item=safeObservation(o);
+    check(supported.has(item.label)&&item.r>item.x&&item.b>item.y&&item.score>=.12);
+    return item;
+   });
+  });
+ }
  const quality=a.quality.map(photoMetrics);
  const geo=z.strict?locationCheck(z,a.geo):null;
  const times=b.receipts.stamps.length?b.receipts.stamps.map(t=>t.geo.captured||t.at):a.times.map(t=>new Date(t).toISOString());
  const screen=screenEvidence(quality,results,images.includes('illustration'));
- return {at:now(),rev:j.history.length+1,vendor:j.vendor,segment:z.code,activity:j.name,images,times,quality,results,geo,...b.receipts,screen,outcome:'In review',illustrated:images.includes('illustration')};
+ return {at:now(),rev:j.history.length+1,vendor:j.vendor,segment:z.code,activity:j.name,images,times,quality,results,tools,geo,...b.receipts,screen,outcome:'In review',illustrated:images.includes('illustration')};
 }
 const assigned=j=>j.state!=='Unscheduled';
 const occupies=j=>['Active','Rework','In review'].includes(j.state);
@@ -615,7 +629,7 @@ async function response(p,version,role,message='',secret=null){
    if(role==='citizen'||role.startsWith('vendor'))delete j.paid;
    if(!own&&role!=='inspector'){
     if(role==='citizen'||role.startsWith('vendor')){j.history=[];delete j.correction;}
-    else for(const r of j.history){delete r.images;delete r.quality;
+    else for(const r of j.history){delete r.images;delete r.quality;delete r.tools;
      for(const receipt of r.stamps||[])if(receipt?.geo){delete receipt.geo.lat;delete receipt.geo.lon;}
      if(role!=='admin'){delete r.reuseNote;delete r.times;delete r.fingerprints;delete r.stamps;}}
    }

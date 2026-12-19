@@ -10,11 +10,13 @@
 <link rel="stylesheet" href="worksite.css">
 <link rel="stylesheet" href="manager.css">
 <link rel="stylesheet" href="preferences.css">
+<link rel="stylesheet" href="site-review.css">
 </head>
 <body>
-<header><div class="wrap flex between">
+<header><div class="wrap flex between" id="topBar">
   <div class="flex"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1361ec"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>InfraPulse</div><span class="team">V35</span></div>
-  <div class="flex"><select id="startLang" aria-label="Language"></select><button data-act="reset" id="reset" hidden>Reset demo</button></div>
+  <select id="startLang" aria-label="Language"></select>
+  <nav id="accountNav" aria-label="Account"></nav>
 </div></header>
 <main id="loginPage" hidden>
   <div class="loginBox">
@@ -54,8 +56,8 @@
       <div class="progress"><div id="meter"></div><strong id="count"></strong></div>
     </div>
   </section>
+  <div id="projectActions" class="flex"></div>
   <div id="toolbar" class="flex between"></div>
-  <nav aria-label="Current demo account"></nav>
   <div id="memoryWarning" class="note warn" hidden>Browser storage is unavailable or full. Keep this tab open and export before refreshing.</div>
   <div id="insightNav"></div><div id="insights" hidden></div><div id="roleView"></div><div id="operations"></div>
   <div id="weekly" hidden></div>
@@ -77,7 +79,7 @@
 <div hidden><button id="loadDemo" type="button"></button><span id="availability"></span><a id="offline"></a><a id="source"></a></div>
 <script src="downloads.js"></script>
 <script src="scene.js"></script>
-<script src="vision.js"></script>
+<script src="vision.js"></script><script src="site-review.js"></script>
 <dialog id="portalGate" aria-label="Vendor sign-in"></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <script src="assets/qr.js"></script>

@@ -72,7 +72,17 @@ async function sealed(role,i=0){
  }
  return {...evidence,geo:gps(),stamps};
 }
-const submission=await send('vendora','submit',{i:0,evidence});
+const shovel={label:'shovel',score:.42,x:40,y:30,r:88,b:60};
+for(const invalid of [[[]],[[{...shovel,label:'worker'}],[],[]],[[{...shovel,b:1}],[],[]],[[{...shovel,score:.01}],[],[]]]){
+ await send('vendora','submit',{i:0,evidence:{...evidence,tools:invalid}},400);
+}
+const submission=await send('vendora','submit',{i:0,evidence:{...evidence,tools:[[shovel],[],[]]}});
+assert.deepEqual(submission.project.zones[0].jobs[0].history[0].tools[0],[shovel]);
+for(const reader of ['inspector','admin','finance']){
+ const entry=(await send(reader,'read',{version:0})).project.zones[0].jobs[0].history[0];
+ assert.deepEqual(entry.tools,reader==='inspector'?[[shovel],[],[]]:undefined);
+}
+console.log('PASS three-stage tool validation, inspector visibility and restricted role privacy.');
 const image=submission.project.zones[0].jobs[0].history[0].images[2];
 assert.equal((await send('inspector','photo',{image})).content,evidence.images[2]);
 for(const r of ['admin','finance','citizen','vendorb','vendorc'])await send(r,'photo',{image},403);
@@ -809,4 +819,45 @@ await send(added.vendorId,'accept',{i:3});
   assert.equal((await record('citizen')),undefined);
   console.log('PASS in-app camera receipts, altered images, geotag privacy, stale timestamp and out-of-zone rejection.');
  }finally{Date.now=orig;}
+}
+
+// Review output must distinguish actual people from unverified construction clues.
+{
+ const {runInNewContext}=await import('node:vm');
+ const previous={images:[evidence.images[0]]};
+ const project={zones:[{jobs:[{history:[previous]}]}]};
+ const sr=runInNewContext(fs.readFileSync('public/site-review.js','utf8')+';SiteReview',{crypto,TextEncoder,project,esc:String});
+ const people=[{label:'person'},{label:'truck'}];
+ const uncertain=sr.describe(people);
+ assert.equal(uncertain.people,1);
+ assert.match(uncertain.status,/cannot confirm/);
+ assert.match(sr.describe([{label:'person',bright:true},people[1]]).status,/Possible work zone/);
+ const raw={label:'construction excavator',score:.55,box:{xmin:-.1,ymin:.1,xmax:.5,ymax:.4}};
+ const detected=sr.normalise([raw,{...raw,score:.42},{...raw,label:'labourer'},{...raw,score:.08},null],600,400);
+ assert.equal(detected.length,1);
+ assert.equal(detected[0].x,0);
+ assert.equal(detected[0].r,300);
+ assert.equal(detected[0].b,160);
+ assert.equal(sr.describe(people,detected).plant,'1 × excavator');
+ const weak=[{...detected[0],score:.17}];
+ assert.equal(sr.describe(people,weak).plant,'');
+ assert.equal(sr.describe(people,weak).status,uncertain.status);
+ assert.match(sr.panel({results:[people],tools:[weak]},['Site']),/weak, excluded/);
+ assert.doesNotMatch(sr.panel({results:[people],illustrated:true},['Site']),/data-tool-scan/);
+ assert.match(sr.integrity({stamps:[{geo:{source:'camera'}}]},0),/device record only/);
+ assert.match(sr.integrity({stamps:[{pending:true,geo:{source:'camera'}}]},0),/pending/);
+ assert.match(sr.integrity({},0),/unknown/);
+ const target={classList:{toggle:(_,value)=>target.flag=value}};
+ await sr.compare({results:[[]]},previous.images,target);
+ assert.match(target.textContent,/matches prior evidence/);
+ await sr.compare({results:[[],[]]},[evidence.images[1],evidence.images[1]],target);
+ assert.match(target.textContent,/Repeated image/);
+ await sr.compare({results:[[],[]],quality:[evidence.quality[0],evidence.quality[0]]},evidence.images.slice(1),target);
+ assert.match(target.textContent,/Nearly identical/);
+ await sr.compare({results:[[]],fingerprints:['changed']},[evidence.images[2]],target);
+ assert.match(target.textContent,/differs from/);
+ await sr.compare({results:[[]]},[evidence.images[2]],target);
+ assert.equal(target.flag,false);
+ assert.match(target.textContent,/No exact match/);
+ console.log('PASS scene classification, weak signals, box suppression, camera origin and repeated image warnings.');
 }

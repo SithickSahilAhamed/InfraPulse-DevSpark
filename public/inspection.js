@@ -77,17 +77,17 @@ async function inspectionFile(j,r){
  if(r.images){
   for(const [i,src] of r.images.entries()){
    const im=new Image();im.src=src;await im.decode();
-   const canvas=document.createElement('canvas');Vision.draw(canvas,im,r.results[i]);
+   const canvas=document.createElement('canvas');Vision.draw(canvas,im,[...r.results[i],...(r.tools?.[i]||[]).map(o=>({...o,tool:true}))]);
    if(i===2){const ctx=canvas.getContext('2d');ctx.strokeStyle='#ffb122';ctx.lineWidth=3;for(const b of r.quality[i].regions||[])ctx.strokeRect(b.x*canvas.width/192,b.y*canvas.height/192,b.w*canvas.width/192,b.h*canvas.height/192);}
    images+=`<figure><b>${reviewLabels[i]}</b><img src="${canvas.toDataURL('image/jpeg',.82)}" alt="${reviewLabels[i]}"><figcaption>${esc(r.quality[i].note)} · ${istDate(r.times[i])}</figcaption></figure>`;
   }
  }
  const html=`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Inspection · ${esc(j.name)}</title>
- <style>body{font:15px/1.5 system-ui;color:#19344f;max-width:960px;margin:32px auto;padding:0 18px}h1{border-bottom:3px solid #087d66}small{display:block}figure{margin:4px}img{width:100%;display:block}.figures,.stageScores,.changeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.screenCard{background:#eff6f8;padding:16px;break-inside:avoid}.screenScore{font-size:26px}.reviewFlag{color:#934b0a}.digest{overflow-wrap:anywhere}.heat{display:none}progress{max-width:100%;display:block}@media(max-width:590px){.figures,.stageScores,.changeGrid{display:block}}@media print{button{display:none}}</style>
+ <style>body{font:15px/1.5 system-ui;color:#19344f;max-width:960px;margin:32px auto;padding:0 18px}h1{border-bottom:3px solid #087d66}small{display:block}figure{margin:4px}img{width:100%;display:block}.sceneStage{break-inside:avoid}.sceneStage dt{font-weight:600}.sceneHeading span{display:block;font-size:13px}.sceneStages,.figures,.stageScores,.changeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.screenCard{background:#eff6f8;padding:16px;break-inside:avoid}.screenScore{font-size:26px}.reviewFlag{color:#934b0a}.digest{overflow-wrap:anywhere}.heat{display:none}progress{max-width:100%;display:block}@media(max-width:590px){.figures,.stageScores,.changeGrid{display:block}}@media print{button{display:none}}</style>
  <body><b>InfraPulse · Inspection record · ${project.rehearsal?'Rehearsal':'Field'} · Simulation</b><h1>${esc(project.name)}</h1>
  <h2>${esc(j.site+' · '+j.name+' · '+j.vendor)}</h2><p>Revision ${r.rev} · ${esc(r.outcome)} · ${istDate(r.at)}<br>${slot(j)} · ${esc(j.spec)}<br>Required · ${measurement(j)} · Recorded · ${r.value??'Pending'} ${esc(j.unit||'')}</p>
  <p>${esc(r.geo?.msg||'No GPS confirmation')} · ${r.safety?'Inspector safety review recorded':'Safety review unconfirmed'}</p>
- <div class="figures">${images}</div>${r.images?.map((_,i)=>captureInfo(r,i)).join('')||''}<p>${(r.quality?.[2]?.regions||[]).map(b=>surfaceName(j.name,b)).join(' · ')} · Orange boxes are advisory contrast checks only.</p><p>${esc(Vision.summary(r.results))}</p>
+ <div class="figures">${images}</div>${r.results?SiteReview.panel(r,reviewLabels,true):''}${r.images?.map((_,i)=>captureInfo(r,i)).join('')||''}<p>${(r.quality?.[2]?.regions||[]).map(b=>surfaceName(j.name,b)).join(' · ')} · Orange boxes are advisory contrast checks only.</p><p>${esc(Vision.summary(r.results))}</p>
  ${screenCard(r).replaceAll('<details>','<details open>')||'<p>Legacy evidence · No screening score</p>'}
  <p>${r.decision?esc(r.by+' · '+istDate(r.decision)+' · '+r.reason):'Awaiting inspector'}</p>
  <p>Private report. Evidence scoring and visual alerts are advisory. No financial or engineering authorization.</p></body></html>`;

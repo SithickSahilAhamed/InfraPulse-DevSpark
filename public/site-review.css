@@ -1,0 +1,71 @@
+/* Account controls stay in the masthead. Project actions remain beside the work. */
+#topBar{column-gap:22px;row-gap:10px;padding-block:10px}
+#topBar:has(#accountNav:not(:empty)){display:grid;grid-template-columns:auto minmax(0,1fr)}
+#accountNav:empty,#projectActions:empty{display:none}
+#topBar #accountNav{border:0;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;min-width:0}
+#topBar #accountNav:empty{display:none}
+#identity{display:flex;align-items:center;gap:10px;min-width:0;padding-left:20px;border-left:1px solid var(--line)}
+#identity>svg{flex:none}
+#identity>div{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;min-width:0}
+#identity strong{font-size:15px;line-height:1.4}
+#identity .muted{font-size:14px}
+#accountActions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+#accountActions button{display:flex;align-items:center;gap:7px;padding:9px 12px;color:var(--ink);background:transparent;box-shadow:none;border:1px solid transparent;line-height:1.4}
+#accountActions svg{width:18px;height:18px;flex-shrink:0;color:var(--blue)}
+#accountActions [data-act=logout]{border-color:var(--line);margin-left:5px}
+#accountActions [data-act=logout] svg{color:currentColor}
+#accountActions button:hover,#accountActions button:focus-visible{color:var(--blue);background:#edf5ff;border-color:#c8dff9}
+#accountActions [data-act=logout]:hover{background:#fff3f3;border-color:#f0c7c7;color:#aa302f}
+#projectActions{grid-row:2;justify-content:flex-end;padding:12px 0}
+.team25 #workspace #hero{margin-bottom:12px}
+#toolbar #reset{font-size:13px;color:var(--muted);margin-left:8px}
+@media(max-width:900px){
+ #topBar:has(#accountNav:not(:empty)){column-gap:10px}
+ #topBar #accountNav:not(:empty){display:contents}
+ #identity{justify-content:flex-end;padding:0;border:none}
+ #identity>div{justify-content:flex-end}
+ #accountActions{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);padding-top:6px}
+ #accountActions button{min-height:42px;white-space:normal;overflow-wrap:anywhere;padding:7px 4px;margin:0;font-size:14px;max-width:100%}
+ #accountActions [data-act=logout]{margin:0}
+ #topBar:has(#accountNav:not(:empty)) .team{display:none}
+}
+@media(max-width:520px){
+ #identity>div{display:grid;text-align:right;gap:0}
+ #identity strong{font-size:14px}
+ #identity .muted,#identity #sync{font-size:12px}
+ #accountActions button{flex-direction:column;gap:4px;font-size:13px}
+ #accountActions svg{width:17px;height:17px}
+ #topBar .brand{font-size:18px;gap:6px}
+ #topBar .brand svg{width:30px}
+}
+@media(min-width:901px) and (max-width:1120px){
+ #accountActions button{padding-inline:6px}
+ #topBar .team{display:none}
+}
+#sheet:has(.photoPage){width:min(1040px,96vw)}
+.siteReview{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#f2f7fc;color:var(--ink);overflow-wrap:anywhere}
+.siteReview h3{font-size:18px;margin:0}
+.siteReview small{line-height:1.5;color:var(--muted);font-size:13px;display:block}
+.sceneStages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;margin:12px 0}
+.sceneStage{min-width:0;border-radius:12px;border:1px solid var(--line);background:white;padding:14px;break-inside:avoid}
+.sceneHeading{display:flex;gap:5px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.sceneHeading b{text-transform:uppercase;letter-spacing:.06em;color:var(--blue)}
+.sceneStage p{font-weight:650;line-height:1.4;margin:10px 0;font-size:15px}
+.sceneStage dl{margin:8px 0 0;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:0 12px;font-size:14px}
+.sceneStage :is(dt,dd){margin:0;line-height:1.45;padding:5px 0;border-top:1px solid var(--line)}
+.sceneStage dt{color:var(--muted)}
+.sceneStage dd{font-weight:600;text-align:right}
+.scanLine{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:14px 0}
+.scanLine small{flex:1 1 220px}
+.scanLine button{white-space:normal}
+.siteReview :is(.sourceCheck,.scanStatus){font-size:14px;margin:12px 0;line-height:1.5}
+.siteReview p:empty{display:none}
+.siteReview .reviewFlag{padding:10px;background:#fff2d8;border-radius:8px;color:#85450a;font-weight:650}
+html.night .siteReview{background:#102337}
+html.night .sceneStage{background:#172e43}
+@media(max-width:540px){
+ .siteReview,.sceneStage{padding:10px}
+ .scanLine button{width:100%}
+ .photoPage .reviewImages{grid-template-columns:minmax(0,1fr)}
+ .photoPage .pairInput35 input{max-width:100%}
+}

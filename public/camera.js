@@ -88,7 +88,7 @@ async function captureStage(side){
    d.stamps??=[];d.previews??=[];
    for(let k=side;k<3;k++){d.images[k]=null;d.stamps[k]=null;d.previews[k]=null;d.times[k]=null;}
    d.images[side]=d.previews[side]=jpeg;d.times[side]=captured;d.stamps[side]=proof;
-   Object.assign(d,{geo,illustrated:false,results:null,quality:null,screen:null,error:false,msg:'',busy:false});
+   Object.assign(d,{geo,illustrated:false,results:null,tools:null,quality:null,screen:null,error:false,msg:'',busy:false});
    stop();sheet.close();update('Photo saved · '+local(captured)+' · '+geo.msg);
   }catch(e){message.textContent=e.message||'Could not capture photo. Try again.';}
   finally{d.busy=false;button.disabled=false;}
