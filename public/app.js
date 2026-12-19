@@ -41,7 +41,7 @@ let projects=[], project,zone,jobs,reports,events,current,review,role='Planner';
 // Fixed training identities, intentionally visible to presenters.
 // Vendor slots follow the three activities in each configurable work zone.
 const accounts=[
- {id:'admin',label:'Project Manager',role:'Planner',description:'Register projects, assign crews and schedule work.'},
+ {id:'admin',label:'Project Manager',role:'Planner',description:'Create shared projects, mark sites and schedule vendors.'},
  {id:'inspector',label:'Inspector',role:'Inspector',description:'Review evidence, verify milestones and investigate reports.'},
  {id:'finance',label:'Finance',role:'Finance',description:'Check holds and record simulated settlements.'},
  {id:'citizen',label:'Citizen',role:'Citizen',description:'View community progress and report discrepancies.'},
@@ -134,7 +134,7 @@ function makeZone(code,name){
  }))};
 }
 function example(){
- return {id:uid(),name:'DevSpark Road Restoration Demo',road:'Main Road',pin:'400001',zones:[makeZone('A1','East Lane'),makeZone('A2','West Lane')],events:[]};
+ return {id:uid(),name:'DevSpark Road Restoration Demo',road:'Main Road',pin:'400001',zones:[{...makeZone('A1','East Lane'),lat:18.93892,lon:72.83721,sampleLocation:true},{...makeZone('A2','West Lane'),lat:18.93768,lon:72.83528,sampleLocation:true}],events:[]};
 }
 function selectZone(p,z){
  project=p;zone=z;jobs=z.jobs;reports=z.reports;events=p.events;
@@ -185,6 +185,12 @@ function boot(){
   }
  }catch{project=null;}
  if(!project)reset();
+ for(const p of projects)if(p.name==='DevSpark Road Restoration Demo'&&p.pin==='400001'){
+  for(const z of p.zones)if(z.lat==null&&!z.strict){
+   const seed=example().zones.find(a=>a.code===z.code&&a.name===z.name);
+   if(seed)Object.assign(z,{lat:seed.lat,lon:seed.lon,sampleLocation:true});
+  }
+ }
  showLogin(location.hash==='#citizen'?accountFor('Citizen'):accounts[0]);
 }
 // Allocations use a physical segment and half-open time intervals.
@@ -202,11 +208,11 @@ function conflict(){
  const holder=jobs.find(j=>overlapping(attempt,j));
  if(holder)refuse('Allocation refused',attempt,attempt.vendor+' cannot book '+zone.code+'. '+holder.vendor+' holds '+slot(holder)+'. Choose another window or zone.');
 }
-function pending(j){
+function pending(j,zoneJobs=jobs){
  const unresolved=[],seen=new Set(),remaining=[...j.needs];
  while(remaining.length){
   const n=remaining.pop();if(seen.has(n))continue;seen.add(n);
-  const o=jobs[n];if(o.state!=='Verified')unresolved.push(o);else for(const id of o.needs)remaining.push(id);
+  const o=zoneJobs[n];if(o.state!=='Verified')unresolved.push(o);else for(const id of o.needs)remaining.push(id);
  }
  return unresolved;
 }
@@ -291,18 +297,16 @@ function openSheet(heading,body){
  sheet.showModal();
 }
 function showSetup(mode){
- const fresh=mode==='new',adding=mode==='add', z=mode==='edit'?zone:makeZone(fresh?'A1':'A'+(project.zones.length+1),fresh?'East Lane':'');
+ const adding=mode==='add',z=adding?makeZone('A'+(project.zones.length+1),''):zone;
  if(adding&&dailyMode())fieldDefaults(z);
  const field=(id,label,value,attrs='required maxlength="48"')=>`<label>${label}<input id="${id}" value="${esc(value??'')}" ${attrs}></label>`;
- openSheet(fresh?'Register project':adding?'Add work zone':shared?'Edit work zone':'Edit work plan',`<form id="plan" data-mode="${mode}">
+ openSheet(adding?'Add work zone':shared?'Edit work zone':'Edit work plan',`<form id="plan" data-mode="${mode}">
  <p>Use fictional names. Each work zone has an independent schedule and inspection history.</p>
- ${fresh?field('pname','Project name','', 'required maxlength="64"')+'<div class="fields">'+field('roadName','Road or corridor','')+field('pinCode','PIN code','','required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6"')+'</div>':''}
  <div class="fields">${field('zoneCode','Zone ID',z.code,'required pattern="[A-Za-z0-9]{1,4}" maxlength="4"') }${field('zoneName','Lane or section',z.name,'required maxlength="32"')}</div>
- ${shared?'<h3>Mark the work zone</h3><p>Tap the centre on the map or enter coordinates below. The PIN code does not position the marker.</p><div id="editMap"></div><p hidden>Street tiles unavailable. Enter coordinates below.</p>':''}
- <details ${shared||z.strict?'open':''}><summary>Location check · ${fieldMode()?"required":"optional"}</summary>
+ ${locationFields(z)}
+ <h3>Location check · ${fieldMode()?"required":"optional"}</h3>
  <p>GPS is checked at start, at each photo selection and on submission. Distance plus reported uncertainty must fit inside the circle. Browser GPS cannot prove where an image was originally taken.</p>
  <label><input type="checkbox" id="strict" ${fieldMode()?'checked disabled':z.strict?'checked':''}>Require location check</label>
- <div class="fields three">${field('lat','Latitude',z.lat,'type="number" min="-85" max="85" step="any"') }${field('lon','Longitude',z.lon,'type="number" min="-180" max="180" step="any"') }${field('radius','Radius (m)',z.radius,'type="number" min="5" max="5000"')}</div></details>
 ${shared?'<p>Use Assign work on the schedule to manage contractors and their activities.</p>':` <h3 class="space">Activities and prerequisites</h3><p>Choose earlier activities that need sign-off. Work windows cannot overlap in this zone.</p>${timingIntro()}
  ${z.jobs.map((j,i)=>`<fieldset><legend>${i+1} · ${esc(j.name)}</legend>
  ${field('vendor'+i,'Contractor',j.vendor,'required maxlength="28"')}
@@ -311,22 +315,21 @@ ${shared?'<p>Use Assign work on the schedule to manage contractors and their act
  ${field('spec'+i,'Contract check',j.spec,'required maxlength="150"')}
  ${i?'<div class="flex"><b>Requires</b>'+z.jobs.slice(0,i).map(v=>`<label><input type="checkbox" data-needs="${i}" value="${v.i}" ${j.needs.includes(v.i)?'checked':''}>${v.name}</label>`).join('')+'</div>':''}</fieldset>`).join('')}
 `}
- <p id="planError" role="alert"></p><div class="flex space"><button class="primary" type="submit">${fresh?'Create project':adding?'Create zone':'Save work plan'}</button></div></form>`);
+ <p id="planError" role="alert"></p><div class="flex space"><button class="primary" type="submit">${adding?'Create zone':'Save work plan'}</button></div></form>`);
  if(!shared)wireDates(z.jobs);
  mapEditor(z,mode);
 }
 function applySetup(form){
- const mode=form.dataset.mode,fresh=mode==='new',editing=mode==='edit';
+ const mode=form.dataset.mode,editing=mode==='edit';
  if(role!=='Planner'||(editing&&assigned()))return;
  const val=id=>$('#'+id).value.trim(),fail=msg=>{$('#planError').textContent=msg;};
  const code=val('zoneCode').toUpperCase(),z=makeZone(code,val('zoneName'));
- if(!z.name||fresh&&(!val('pname')||!val('roadName')))return fail('Enter a project, road and zone name.');
- if(!fresh&&project.zones.some(o=>!(editing&&o===zone)&&o.code===code))return fail('Choose a unique zone ID.');
- if(shared||$('#strict').checked){
-  if(!val('lat')||!val('lon')||!val('radius'))return fail('Enter coordinates and a radius in Location check.');
-  Object.assign(z,{strict:$('#strict').checked,lat:+val('lat'),lon:+val('lon'),radius:+val('radius')});
-  if(!fresh&&project.zones.some(o=>!(editing&&o===zone)&&o.strict&&distance(o,z)<o.radius+z.radius))return fail('Location circles overlap. Use distinct zones or a shared work plan.');
- }
+ if(!z.name)return fail('Enter a lane or section.');
+ if(project.zones.some(o=>!(editing&&o===zone)&&o.code===code))return fail('Choose a unique zone ID.');
+ if(!val('lat')||!val('lon')||!val('radius'))return fail('Set the site location and radius.');
+ Object.assign(z,{strict:$('#strict').checked,lat:+val('lat'),lon:+val('lon'),radius:+val('radius')});
+ if(editing&&zone.sampleLocation&&z.lat===zone.lat&&z.lon===zone.lon)z.sampleLocation=true;
+ if(project.zones.some(o=>!(editing&&o===zone)&&o.strict&&distance(o,z)<o.radius+z.radius))return fail('Location circles overlap. Use distinct zones or a shared work plan.');
  if(shared)return sendTeam('plan',{mode,plan:{...z,jobs:[]}});
  for(const j of z.jobs){
   const i=j.i;
@@ -336,14 +339,9 @@ function applySetup(form){
  }
  const issue=timingError(z.jobs);if(issue)return fail(issue);
  if(new Set(z.jobs.map(j=>j.vendor.toLowerCase())).size<2)return fail('Use at least two independent contractors.');
- if(fresh){
-  projects.push({id:uid(),name:val('pname'),road:val('roadName'),pin:val('pinCode'),zones:[z],events:[]});
-  selectZone(projects.at(-1),z);
- }else{
-  if(editing)project.zones[project.zones.indexOf(zone)]=z;else project.zones.push(z);
-  selectZone(project,z);
- }
- log(fresh?'Project created':'Work plan saved',z.code,z.name+' · '+z.jobs.map(j=>j.vendor+' / '+slot(j)).join(', '));
+ if(editing)project.zones[project.zones.indexOf(zone)]=z;else project.zones.push(z);
+ selectZone(project,z);
+ log('Work plan saved',z.code,z.name+' · '+z.jobs.map(j=>j.vendor+' / '+slot(j)).join(', '));
  sheet.close();update('Plan saved. Schedule the vendors to activate the work sequence.');
 }
 function distance(a,b){
@@ -653,14 +651,8 @@ function printView(j){
  openSheet(j?'Milestone certificate':'Project progress report',`<div class="note blue">InfraPulse · Demonstration only · ${local(stamp())}</div>
   <h3>${esc(project.name)}</h3><p>${esc(project.road)} · PIN ${project.pin} · ${esc(project.id)}</p>${rows}<p>Simulation for training only. No engineering or financial authorization.</p>${button('print','Print / Save PDF','primary space','download')}`);
 }
-function renderAudit(){
- const el=$('#audit');el.hidden=role==='Citizen'||role==='Vendor';
- if(el.hidden){el.innerHTML='';return;}
- el.innerHTML='<div class="flex between"><h2 class="flex">'+icon('audit')+'Decision timeline</h2>'+button('export','Export CSV','','download')+'</div><div class="log">'+
- events.slice().reverse().map(e=>`<div class="row">${icon(e.stage.includes('refused')?'conflict':'check')}<div><b>${esc(e.stage)}</b> · ${esc(e.actor)} · ${esc(e.scope)}<p>${esc(e.reason)}</p></div><time datetime="${e.at}">${local(e.at)}</time></div>`).join('')+'</div>';
-}
 function exportAudit(){
- const rows=[['Project','PIN','UTC timestamp','Actor','Decision','Segment and package','Reason'],...events.map(e=>[project.name,project.pin,e.at,e.actor,e.stage,e.scope,e.reason])];
+ const rows=[['Project','PIN','UTC timestamp','Actor','Decision','Segment and package','Reason'],...stageHistory(project,role).map(e=>[project.name,project.pin,e.at,e.actor,e.stage,e.scope,e.reason])];
  const quote=value=>'"'+value.replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"';
  const csv=rows.map(row=>row.map(quote).join(',')).join('\r\n');
  const link=document.createElement('a');
@@ -686,7 +678,7 @@ function render(){
  $('#toolbar').innerHTML=`<div class="flex tabs">${projects.length>1?'<select aria-label="Project" id="projectSelect">'+projects.map((p,i)=>'<option value="'+i+'" '+(p===project?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>':''}
  ${project.zones.map((z,i)=>button('zone',esc(z.code+' · '+z.name),'','pin',ref(i)+' aria-pressed="'+(zone===z)+'"')).join('')}
  ${role==='Planner'?button('add','+ Zone','text'):''}</div>
- <div class="flex">${role==='Planner'?button('qr',shared&&!project.board&&project.zones.some(z=>z.jobs.some(j=>j.state!=='Unscheduled'))?'Publish site QR':'Site QR')+button('new','New project','','Planner'):''}</div>`;
+ <div class="flex">${role==='Planner'?button('qr',shared&&!project.board&&project.zones.some(z=>z.jobs.some(j=>j.state!=='Unscheduled'))?'Publish site QR':'Site QR')+button('new','New project','primary','Planner'):''}</div>`;
  $('nav').innerHTML=accountBar();
  const empty=shared&&role!=='Planner'&&(!jobs.length||role==='Vendor'&&current<0);
  const intro=shared&&role==='Vendor'?vendorSelector():'';
@@ -694,7 +686,8 @@ function render(){
  if(role==='Inspector'&&jobs[review])paintBoxes(jobs[review].history.at(-1));
  if(role==='Vendor'&&jobs[current])paintBoxes(jobs[current].draft);
  renderAudit();
- if(shared)sharedFrame();else $('#weekly').hidden=true;
+ if(shared)sharedFrame();
+ managerFrame();
 }
 function changeRole(next){
  if(!account||account.role!==next)return;
@@ -731,7 +724,8 @@ document.addEventListener('click',event=>{
  if(shared&&sharedAction(action,i))return;
  if(roles.includes(action)){showLogin(accountFor(action,current));return;}
  switch(action){
-  case 'add':case 'new':case 'edit':showSetup(action);break;
+  case 'new':newManagerProject();break;
+  case 'add':case 'edit':showSetup(action);break;
   case 'zone':{const previous=role;selectZone(project,project.zones[i]);changeRole(previous);break;}
   case 'closeSheet':sheet.close();break;
   case 'reportPrint':printView();break;

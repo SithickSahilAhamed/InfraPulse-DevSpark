@@ -38,12 +38,13 @@ async function joinProject(raw){
   try{sessionStorage.setItem(authStorage,token);}catch{}
   $('#joinError').textContent='';
   account=teamAccount(data.role,data.project);
+  if(account.role!=='Planner')clearManagerList();
   if(account.role==='Vendor')loadBundle();
   $('#loginPage').hidden=true;$('#workspace').hidden=false;
   await adopt(data,preferred,true);
   window.scrollTo(0,0);
  }catch(e){
-  if(e.status===401)try{sessionStorage.removeItem(authStorage);}catch{}
+  if(e.status===401)try{clearManagerList();sessionStorage.removeItem(authStorage);}catch{}
   if(shared){syncLabel(false);notice(friendlyError(e),true);}
   else {$('#joinError').textContent=friendlyError(e);$('#joinError').scrollIntoView({block:'nearest'});}
  }finally{
@@ -57,6 +58,7 @@ function syncLabel(ok){
  if($('#sync')){$('#sync').textContent=ok?'Live · Revision '+shared.version:'Reconnecting…';$('#sync').className=ok?'live':'bad';}
 }
 function leaveTeam(){
+ clearManagerList();
  try{sessionStorage.removeItem(authStorage);}catch{}
  location.replace(location.pathname);
 }
@@ -158,7 +160,7 @@ async function pollProject(){
   }
   if(!data.unchanged&&!writing)await adopt(data,null,false,true);
   syncLabel(true);
- }catch(e){syncLabel(false);if(e.status===401){try{sessionStorage.removeItem(authStorage);}catch{}location.replace(location.pathname);}}
+ }catch(e){syncLabel(false);if(e.status===401){try{clearManagerList();sessionStorage.removeItem(authStorage);}catch{}location.replace(location.pathname);}}
  finally{syncing=false;}
 }
 // A teammate can read an alert or change another activity while a form is open.
@@ -229,7 +231,7 @@ async function shareEvidence(d){
 
 function sharedAction(action,i){
  if(action==='logout'){leaveTeam();return true;}
- if(['switchUser','crew','new','reset','clear','import',...roles].includes(action))return true;
+ if(['switchUser','crew','reset','clear','import',...roles].includes(action))return true;
  if(writing&&action!=='dismiss'){notice('Saving your change…');return true;}
  switch(action){
  case 'progress':progressForm();break;
@@ -246,7 +248,7 @@ function sharedFrame(){
  $('#reset').hidden=true;
  $('#storage').textContent='Online project · Updates every 2 seconds · Drafts stay on this device';
  for(const el of document.querySelectorAll('#workspace [data-act]')){
-  if(['switchUser','crew','new','import',...roles].includes(el.dataset.act))el.remove();
+  if(['switchUser','crew','import',...roles].includes(el.dataset.act))el.remove();
  }
  if(role==='Citizen')$('#view details')?.remove();
  if(role==='Vendor'&&queuedKeys().length&&!queueBusy)queueMicrotask(syncOutbox);
@@ -264,24 +266,31 @@ function buildMap(node,center,zoom){
 }
 function showMap(){
  $('#mapPanel').hidden=false;sampleRibbon();
+ const located=project.zones.filter(z=>Number.isFinite(z.lat)&&Number.isFinite(z.lon));
+ const ready=located.includes(zone);
+ $('#mapCoords').hidden=$('#workMap').hidden=$('#fit').hidden=!ready;
+ $('#place').hidden=role!=='Planner'||assigned();
+ if(!ready){
+  $('#mapLabel').textContent=siteLabel()+' · No location saved';
+  $('#zoneList').replaceChildren();return;
+ }
  const center=[zone.lat,zone.lon],signature=JSON.stringify(project.zones.map(z=>[z.code,z.lat,z.lon,z.radius]));
- $('#mapLabel').textContent=siteLabel()+' · '+zone.radius+' m radius · '+(zone.strict?'GPS required':'GPS off');
+ $('#mapLabel').textContent=(zone.sampleLocation?'Sample · Fort, Mumbai · ':'')+project.road+' · '+siteLabel()+' · PIN '+project.pin+' · '+zone.radius+' m radius · '+(zone.strict?'GPS required':'GPS off');
  $('#mapCoords').textContent=zone.lat.toFixed(5)+', '+zone.lon.toFixed(5);
  $('#mapCoords').href='https://www.openstreetmap.org/?mlat='+zone.lat+'&mlon='+zone.lon+'#map=17/'+zone.lat+'/'+zone.lon;
- $('#place').hidden=role!=='Planner'||assigned();
  if(!liveMap){
   const map=buildMap($('#workMap'),center,16);
   liveMap={map,layer:L.layerGroup().addTo(map)};
-  $('#fit').onclick=()=>map.fitBounds(project.zones.reduce((bounds,z)=>bounds.extend(L.latLng(z.lat,z.lon).toBounds(2*z.radius)),L.latLngBounds([])),{padding:[45,45],maxZoom:17,animate:false});
+  $('#fit').onclick=()=>map.fitBounds(project.zones.filter(z=>Number.isFinite(z.lat)&&Number.isFinite(z.lon)).reduce((bounds,z)=>bounds.extend(L.latLng(z.lat,z.lon).toBounds(2*z.radius)),L.latLngBounds([])),{padding:[45,45],maxZoom:17,animate:false});
  }
  const {map,layer}=liveMap;layer.clearLayers();
- project.zones.forEach((z,i)=>{
+ located.forEach(z=>{
   const focus=z===zone,pos=[z.lat,z.lon],state=!z.jobs.length?'No work':z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.some(onSite)?'Occupied':z.jobs[0].state==='Unscheduled'?'Unscheduled':'Scheduled';
   const color=state==='Verified'?'#047354':state==='Occupied'?'#a64608':focus?'#155ee7':'#43566e';
   const choose=()=>{if(!focus&&!writing){selectZone(project,z);changeRole(role);}};
   L.circle(pos,{radius:z.radius,color,weight:focus?3:2,fillOpacity:.16}).addTo(layer).on('click',choose);
   const marker=L.divIcon({className:'sitePin',html:`<span style="background:${color}">${esc(z.code)}</span>`,iconSize:[48,30],iconAnchor:[24,15]});
-  L.marker(pos,{icon:marker,title:z.name+' · '+state,zIndexOffset:focus?500:0}).bindTooltip(esc(z.name)+' · '+state).addTo(layer).on('click',choose);
+  L.marker(pos,{icon:marker,title:z.name+' · '+state,zIndexOffset:focus?500:0}).bindTooltip(esc(z.name)+' · '+state,{permanent:focus,direction:'bottom',offset:[0,14]}).addTo(layer).on('click',choose);
  });
  if(liveMap.signature!==signature){liveMap.fitOnOpen=true;if($('#workMap').offsetWidth)$('#fit').click();}
  else if(zone.code!==liveMap.code)map.panTo(center);
@@ -289,24 +298,41 @@ function showMap(){
  $('#zoneList').innerHTML=project.zones.map((z,i)=>button('zone',esc(z.code)+' · '+(!z.jobs.length?'No work':z.jobs.every(j=>j.state==='Verified')?'Verified':z.jobs.find(onSite)?.state||z.jobs[0].state),'','',ref(i)+' aria-pressed="'+(z===zone)+'"')).join('');
 }
 function mapEditor(z,mode){
- if(!shared)return;
  if(editMap)editMap.remove();
- const map=editMap=buildMap($('#editMap'),[z.lat??zone.lat,z.lon??zone.lon],16);
- for(const other of project.zones)if(other!==z)L.circle([other.lat,other.lon],{radius:other.radius,color:'#697985',interactive:false}).addTo(map).bindTooltip(esc(other.code),{permanent:true});
+ const map=editMap=buildMap($('#editMap'),[z.lat??(mode==='new'?null:zone.lat)??18.93892,z.lon??(mode==='new'?null:zone.lon)??72.83721],16);
+ if(mode!=='new')for(const other of project.zones)if(other!==z&&other.lat!=null&&other.lon!=null)L.circle([other.lat,other.lon],{radius:other.radius,color:'#697985',interactive:false}).addTo(map).bindTooltip(esc(other.code),{permanent:true});
  const inputs=['lat','lon','radius'].map(id=>$('#'+id));
  for(const el of inputs)el.required=true;
  const circle=L.circle(map.getCenter(),{radius:z.radius,color:'#155ee7',interactive:false});
+ const pin=L.marker(map.getCenter(),{icon:L.divIcon({className:'sitePin',html:'<span style="background:#125fc5">Site</span>',iconSize:[48,30],iconAnchor:[24,15]}),interactive:false});
+ const message=$('#positionResult'),locate=$('#usePosition');
+ let revision=0;
  function redraw(move){
+  revision++;message.textContent='';
   const [lat,lon,radius]=inputs.map(el=>el.valueAsNumber);
-  if(inputs.some(el=>!el.validity.valid))return;
+  if(inputs.some(el=>!el.validity.valid)){circle.remove();pin.remove();message.textContent='Select a site and enter a valid radius.';return;}
+  pin.setLatLng([lat,lon]).addTo(map);
   circle.setLatLng([lat,lon]).setRadius(radius).addTo(map);
-  if(move)map.panTo([lat,lon]);
+  if(move)map.fitBounds(circle.getBounds(),{maxZoom:17,padding:[24,24],animate:false});
  }
  map.on('click',e=>{
   const pt=e.latlng.wrap();
   $('#lat').value=pt.lat.toFixed(6);$('#lon').value=pt.lng.toFixed(6);redraw(false);
  });
  for(const input of inputs)input.onchange=()=>redraw(true);
- redraw(false);
+ locate.onclick=()=>{
+  const ticket=++revision;
+  const fail=()=>{locate.disabled=false;if(revision===ticket)message.textContent='GPS unavailable. Tap the map or enter the coordinates.';};
+  if(!navigator.geolocation)return fail();
+  locate.disabled=true;message.textContent='Finding your location…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+   locate.disabled=false;
+   if(ticket!==revision||map!==editMap||!sheet.open||!locate.offsetWidth)return;
+   inputs[0].value=pos.coords.latitude.toFixed(6);inputs[1].value=pos.coords.longitude.toFixed(6);
+   redraw(true);message.textContent='Device location · ±'+Math.round(pos.coords.accuracy)+' m. Check the pin before saving.';
+  },fail,{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+ };
+ if(z.lat!=null&&z.lon!=null)redraw(true);
+ else message.textContent='Choose the centre of the work zone.';
 }
 

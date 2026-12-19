@@ -4,9 +4,19 @@ Forward Deployment Engineering · Vendor handover, evidence review and settlemen
 
 ## Launch
 
-Open the [hosted demo](https://infrapulse-devspark-a1-85d498.mastermind-i-6484.chatgpt.site/) and wait for both download links to appear. Choose **Save offline HTML** for one portable copy. On Windows, open the saved HTML in current Chrome or Edge. Alternatively, choose **Save source ZIP**, use **Extract All**, then open InfraPulse/index.html. Keep the assets directory together with the scripts. No server or package installation is needed to open these files.
+Open the [hosted demo](https://infrapulse-devspark-a1-85d498.mastermind-i-6484.chatgpt.site/) and choose **Project Manager → Sign in**. Use fictional data. The practice example stays in this browser tab. A new project is stored on the demo server.
 
-Use one tab. Project data stays in the browser. The demo attempts to restore the session after a same-tab refresh. Large uploads or privacy settings can exceed the tab storage limit. A warning indicates that refreshing will clear data. Reset clears all current demo projects in this tab. Export the selected project's audit CSV before reset. CSV includes user-entered text, without photo bytes. Use fictional information.
+## Create a shared project
+
+1. Choose **New project** and enter the project name, road, six-digit PIN and first work zone. Select a rehearsal or a field schedule.
+2. Tap the map, enter coordinates or select **Use my location** and allow GPS. Check the pin and radius. The PIN is a project label and does not locate the site. **Use Mumbai sample** selects a rehearsal location. If street data is unavailable, the grid and coordinate inputs still work.
+3. Select **Next · Add vendors**. Add each company, activity, start date and number of days. Add dependencies or keep the default sequence. Uncheck **Assign work now** for an unassigned contractor.
+4. Select **Create project**. Save your private Project Manager link from **Invite team**. Keep one link for each project. Opening a role link grants that role to its holder. Share only the appropriate link with each person.
+5. Add zones or edit draft locations before selecting **Schedule work**. Check the **Decision timeline** for the current stages across that project's zones. **Stage history** records workflow changes. The project selector lists shared projects opened as manager in this tab and clears at sign-out.
+
+## Practice project
+
+The following instructions cover the local sample. Switching roles keeps practice data in this tab. Large photos can exceed tab storage. Export the stage history before resetting the sample.
 
 ## Sign in and switch roles
 
@@ -34,13 +44,13 @@ There is no authentication server. These credentials are public examples. The UI
 4. Repeat B and C individually. Use sample records of 96% and 105 mm respectively. Check the printable certificate after each approval. Open the project report to see the status of both zones.
 5. In Citizen, report a loose cover against A. Try finance settlement to see the hold. As Inspector, record a finding. Confirming a defect reopens work and requires new evidence and reinspection. Resolving without rework documents why no correction was required. After clearance, Finance can record simulated settlement once. Export the audit.
 
-## Plan your own rehearsal
+## Edit the practice plan
 
-- Choose **New project**, enter project, road and six-digit PIN, assign at least two contractors, choose windows and set engineering checks. The template contains trenching, resurfacing and road markings. Edit before scheduling. Use **+ Zone** for a second work area. Multiple earlier activities can be prerequisites. The illustrated map is schematic.
+- Use **Edit location** to set the centre and radius of a practice zone before scheduling. Use **Edit plan** to change the sample's three activities and prerequisites.
 - Exclusive windows are compared within one project and zone. A scheduled window is a simulated planning interval. The laptop clock does not advance the sequence. Start requests check prerequisite approvals and occupancy. Awaiting review and correction reserve the zone. A defect cannot reassign a zone to another crew while occupied. Its settlement hold remains open.
 - The optional Location check uses a planner-selected centre and radius. The contractor explicitly requests a browser reading. The centre distance plus reported accuracy must fit within the radius and the check must be less than five minutes old. A failed check blocks submission when enabled. This tests current device proximity only. It cannot establish image origin or prevent spoofing. Inputs use device time without attestation.
 - **Site QR** creates a dated public snapshot. Anyone with the code can view its project name, road, PIN, zone, milestone statuses and up to twelve recent report statuses. Photos, contractor names, findings and finance details are excluded. A scanning device needs internet access. The visitor can copy a report code to the presenter. In the original project's Citizen tab, expand **Import a report from a QR visitor** and paste it. This manual handoff is required across devices. Regenerate the QR after changes. Codes are unsigned demo data.
-- These are selectable roles on one device. There is no authentication, shared back end, verified payment, blockchain or time-attested capture. Printable documents and sample minima are fictional. They do not establish real construction compliance.
+- These are selectable roles on one device. The practice sample uses simulated accounts and payments. Printable documents and sample minima are fictional. They do not establish real construction compliance.
 
 ## AI interpretation
 

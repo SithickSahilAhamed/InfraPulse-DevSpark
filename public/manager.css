@@ -1,0 +1,35 @@
+#workspace.pmHome:not(.showDesk) #mapPanel{display:block}
+#toolbar .managerBar{flex-basis:100%;border-left:3px solid #2463c3;padding:4px 0 4px 12px;min-width:0}
+.managerBar p,#positionResult,.flowZone p,#mapLabel{font-size:14px;color:#48607b;margin:3px 0}
+.managerBar select{display:inline-block;width:auto;max-width:100%;margin-left:4px}
+.managerBar label{margin:0}
+#managerPlan .stepTitle{margin:12px 0;color:#1553aa;font-size:14px;font-weight:700}
+#managerPlan .crewEntry{border:1px solid #c7d6e6;border-radius:14px;padding:16px;background:#f6f9fd;margin:14px 0}
+#managerPlan .crewEntry>div:first-child b{color:#134b8c}
+.locationHeading{margin-top:16px}
+.locationHeading h3{margin:0}
+#usePosition{display:inline-flex;align-items:center;gap:6px}
+#managerError{color:#a82b24;font-weight:600}
+#positionResult{margin:6px 0}
+#managerPlan .fields,#plan .fields{min-width:0}
+#managerPlan label,#managerPlan input,#managerPlan select{min-width:0;max-width:100%}
+#editMap,#workMap{isolation:isolate}
+#workMap{height:clamp(245px,33vh,360px)}
+#mapCoords{color:#1553aa;font-weight:600;font-variant-numeric:tabular-nums}
+#mapPanel h2{margin-bottom:6px}
+#managerPlan #editMap{height:215px}
+.flowZones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:18px;margin:18px 0 4px}
+.flowZone{min-width:0;overflow-wrap:anywhere}
+.flowZone h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;background:#f0f5fb;border-radius:8px;padding:10px 12px;margin:0 0 5px;font-size:16px}
+.flowZone h3 small{color:#516780;font-weight:500;white-space:nowrap}
+.flowZone ol{list-style:none;padding:0 0 0 9px;margin:0}
+.flowZone li{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:11px 0 11px 21px;font-size:15px}
+.flowZone li:before{content:"";position:absolute;left:-5px;top:17px;width:10px;height:10px;border-radius:50%;background:#a2b2c6}
+.flowZone li:not(:last-child):after{content:"";position:absolute;left:-1px;top:29px;bottom:-15px;border-left:2px solid #d5e2ef}
+.flowZone li span{font-size:13px;font-weight:650;color:#405773;background:#edf2f7;padding:5px 10px;border-radius:10px}
+.flowZone .inProcess:before{background:#155ee7}
+.flowZone .inProcess span{color:#124eab;background:#e6f1ff}
+.flowZone .complete:before{background:#03765d}
+.flowZone .complete span{color:#02644c;background:#e3f6ee}
+#managerPlan [hidden],#mapPanel [hidden]{display:none!important}
+@media(max-width:680px){#managerPlan .fields,#plan .fields.three{display:grid;grid-template-columns:1fr}.managerBar select{margin:4px 0}.flowZone li span{font-size:12px}#managerPlan .crewEntry{padding:10px}}

@@ -1,8 +1,9 @@
 'use strict';
 // Stable keys keep prerequisites attached to the same activity when rows are removed.
 let crewLine=0;
-function planningZones(){return project.zones;}
-const isFieldPlan=()=>!!shared&&fieldMode();
+const makingProject=()=>sheet.open&&!!$('#managerPlan');
+function planningZones(){return makingProject()?[{code:'A1',name:$('#newLane').value,jobs:[]}]:project.zones;}
+const isFieldPlan=()=>makingProject()?$('#newMode').value==='field':fieldMode();
 const planningClock=()=>shared&&project.clock?project.clock:new Date(Date.now()+19800000).toISOString().slice(0,16);
 function earliestDay(){
  const clock=planningClock();
@@ -10,7 +11,7 @@ function earliestDay(){
 }
 function addWorkControls(row,container){
  row.dataset.key='new'+(++crewLine);
- const target=container.lastElementChild?.querySelector('.crewZone')?.value||(shared?zone.code:'A1');
+ const target=container.lastElementChild?.querySelector('.crewZone')?.value||(shared&&!makingProject()?zone.code:'A1');
  row.insertAdjacentHTML('beforeend',`
  <label class="crewToggle"><input class="assignNow" type="checkbox" checked> Assign work now</label>
  <div class="crewWork">

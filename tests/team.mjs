@@ -690,3 +690,35 @@ await send(added.vendorId,'accept',{i:3});
  assert.ok(done.project.zones[0].jobs[0].history[1].reuseNote);
  console.log('PASS V27 reuse review, V30 joint checklist, V31 comparison visibility and V34 risk transitions.');
 }
+
+{
+ const vm=await import('node:vm');
+ const ctx=vm.createContext({});
+ vm.runInContext(fs.readFileSync('public/manager.js','utf8'),ctx);
+ const app=fs.readFileSync('public/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function pending('),app.indexOf('const openReports=')),ctx);
+ const makePlan=(name,lat,vendors)=>({name,road:'Sample road',pin:'400001',rehearsal:true,
+  zones:[{code:'A1',name:'East',lat,lon:72.83721,radius:75,jobs:[]}],
+  vendors:vendors.map((vendor,i)=>({name:vendor,scope:'Works',work:{zone:'A1',name:vendor+' work',days:3,startDate:'2027-01-04',auto:i>0,needs:i?[i-1]:[]}}))});
+ const roads=await send('','create',makePlan('Roads',18.93892,['Dig','Pave']));
+ const lights=await send('','create',makePlan('Lighting',18.936,['Electric']));
+ keys=roads.links;
+ const first=(await send('admin','read',{version:0})).project;
+ assert.equal(first.zones[0].lat,18.93892);
+ assert.equal(first.zones[0].jobs[1].startDate,'2027-01-07');
+ assert.equal(ctx.stageHistory(first,'Planner').length,3);
+ const scheduled=(await send('admin','schedule')).project;
+ const z=scheduled.zones[0],second=z.jobs[1];
+ assert.equal(ctx.activityStage(z,second,'Planner',true),'Awaiting acceptance');
+ second.response={status:'Accepted'};
+ assert.equal(ctx.activityStage(z,second,'Planner',true),'Waiting for Dig work');
+ keys=lights.links;
+ const other=(await send('admin','read',{version:0})).project;
+ assert.equal(other.zones[0].lat,18.936);
+ assert.deepEqual(other.vendors.map(v=>v.name),['Electric']);
+ assert.equal(other.zones[0].jobs[0].state,'Unscheduled');
+ other.events.push(...['Signed in','Session opened','Signed out','Start refused','Public board updated'].map(stage=>({stage})));
+ assert.deepEqual(ctx.stageHistory(other,'Planner').map(e=>e.stage),['Project created','Assignment added']);
+ assert.ok(!JSON.stringify(other.events).includes('Pave'));
+ console.log('PASS manager maps, automatic dates, dependency stages, session filtering and project isolation for the same PIN.');
+}
