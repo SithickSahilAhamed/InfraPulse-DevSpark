@@ -4,59 +4,6 @@ const authStorage='ip.team.session.v1';
 const cacheImages=new Map();
 function teamBoot(){
  if(location.hash.startsWith('#site='))return;
- const show=mode=>{
-  const solo=mode==='solo',create=mode==='create',join=mode==='join';
-  if(solo)loadBundle();
-  $('#solo').hidden=!solo;$('#online').hidden=solo;
-  $('#joinPanel').hidden=!join;$('#demoPanel').hidden=mode!=='demo';
-  $('#createForm').hidden=$('#customFoot').hidden=$('#createHelp').hidden=!create;
-  const tab=solo?'demo':mode;
-  for(const [id,k] of [['teamTab','join'],['configure25','create'],['demo35','demo']]){
-   $('#'+id).setAttribute('aria-pressed',String(k===tab));$('#'+id).onclick=()=>show(k);
-  }
-  $('#loginTitle').textContent=({join:'Join your team',create:'Create a project',demo:'Try InfraPulse',solo:'Choose a role'})[mode];
-  $('#loginProject').textContent=solo?project.name:'One project for your whole team.';
-  $('#loginZone').textContent=solo?project.road+' · '+siteLabel():'Plan work, check site photos and track payments together.';
-  $('.demoLine').innerHTML='<i></i> '+(solo?'Practice on this device':create?'Project manager setup':join?'Shared project access':'Sample data only');
-  $('#joinError').textContent='';
-  if(!join){$('#joinKey').value='';$('#joinRole35').textContent='';}
-  $('#joinKey').type='password';$('#peek35').textContent='Show';$('#peek35').setAttribute('aria-pressed','false');
- };
- $('#soloTab').onclick=()=>show('solo');
- $('#peek35').onclick=e=>{
-  const field=$('#joinKey'),reveal=field.type==='password';field.type=reveal?'text':'password';
-  e.currentTarget.textContent=reveal?'Hide':'Show';e.currentTarget.setAttribute('aria-pressed',String(reveal));
- };
- $('#joinKey').oninput=e=>{
-  $('#joinError').textContent='';
-  const raw=e.target.value.trim(),part=raw.split('#join=').at(-1).split('~')[0].split('.');
-  const name=part[1]?.startsWith('vendor')?'Vendor':({admin:'Project Manager',inspector:'Inspector',finance:'Finance',citizen:'Citizen'})[part[1]];
-  $('#joinRole35').textContent=typeof name==='string'&&part.length===3?'Invite for '+name+' · Access checked when you join.':'';
- };
- show(location.hash==='#citizen'?'solo':'join');
- $('#joinForm').onsubmit=e=>{e.preventDefault();joinProject($('#joinKey').value);};
- const fieldHelp=$('#modeHelp').textContent;
- $('#runMode').onchange=()=>{$('#modeHelp').textContent=$('#runMode').value==='field'?fieldHelp:'Practice the full sequence now with illustrated evidence. Inspection and handover rules still apply.';};
- setupVendorRows();
- $('#runMode').onchange();
- $('#openFort').onclick=()=>joinProject('',{op:'fortDemo'});
- $('#runSample').onclick=()=>{
-  const zones=example().zones;
-  zones.forEach((z,i)=>{Object.assign(z,{lat:18.9384,lon:i?72.834:72.837});for(const j of z.jobs)j.amount=[120000,240000,45000][j.i];});
-  joinProject('',{op:'create',rehearsal:true,name:'DevSpark Road Restoration',road:'Main Road',pin:'400001',zones});
- };
- $('#createForm').onsubmit=e=>{
-  e.preventDefault();
-  const zones=example().zones;
-  zones.forEach((z,i)=>Object.assign(z,{lat:18.9384,lon:i?72.834:72.837}));
-  const rehearsal=$('#runMode').value==='rehearsal';
-  if($('#startPlan').value==='sample')for(const z of zones)for(const j of z.jobs)j.amount=[120000,240000,45000][j.i];
-  if($('#startPlan').value==='blank')for(const z of zones)z.jobs=[];
-  else if(!rehearsal)for(const z of zones)fieldDefaults(z);
-  const vendors=readVendorRows($('#initialRows'),$('#startPlan').value==='sample'?['Vendor A','Vendor B','Vendor C']:[]);
-  if(!vendors)return;
-  joinProject('',{op:'create',vendors,rehearsal,name:$('#teamName').value,road:$('#teamRoad').value,pin:$('#teamPin').value,zones});
- };
  let saved='';
  try{saved=sessionStorage.getItem(authStorage)||'';}catch{}
  if(location.hash.startsWith('#join=')){
@@ -75,28 +22,26 @@ async function requestTeam(body,key=shared?.key){
  return result;
 }
 const friendlyError=e=>e.status||e.local?e.message:'Connection interrupted. Check your network and the latest project status before retrying.';
-async function joinProject(raw,body={op:'read'}){
+async function joinProject(raw){
  if(joinRunning||account)return;
  const [key,preferred]=raw.trim().split('#join=').at(-1).split('~');
- if(body.op==='read'&&!/^[a-f0-9]{32}\.(?:[a-z]{5,12}|vendor[a-f0-9]{16})\.[a-f0-9]{32}$/.test(key)){
-  $('#joinError').textContent='This link looks incomplete. Copy the full link from Invite team and paste it here.';return;
+ if(!/^[a-f0-9]{32}\.(?:[a-z]{5,12}|vendor[a-f0-9]{16})\.[a-f0-9]{32}$/.test(key)){
+  $('#joinError').textContent='This invitation is incomplete. Ask your project manager for a new link.';return;
  }
  joinRunning=true;
  $('#joinError').textContent='Connecting…';
  for(const b of document.querySelectorAll('.loginContent button'))b.disabled=true;
  try{
-  const data=await requestTeam(body,key);
-  const token=key||data.links.admin;
+  const data=await requestTeam({op:'read'},key);
+  const token=key;
   shared={key:token,links:data.links,version:0,connected:true};
   try{sessionStorage.setItem(authStorage,token);}catch{}
-  $('#joinKey').value='';$('#joinError').textContent='';
+  $('#joinError').textContent='';
   account=teamAccount(data.role,data.project);
   if(account.role==='Vendor')loadBundle();
   $('#loginPage').hidden=true;$('#workspace').hidden=false;
-  if(body.op==='fortDemo')deskState.tab='map';
   await adopt(data,preferred,true);
   window.scrollTo(0,0);
-  if(body.op==='create'){$('#initialRows').replaceChildren();$('#startPlan').onchange();inviteTeam();}
  }catch(e){
   if(e.status===401)try{sessionStorage.removeItem(authStorage);}catch{}
   if(shared){syncLabel(false);notice(friendlyError(e),true);}

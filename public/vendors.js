@@ -49,18 +49,6 @@ function numberVendorRows(container){
  planCrew(container);
  return list.length;
 }
-function setupVendorRows(){
- const list=$('#initialRows');
- const refresh=()=>{
-  const count=numberVendorRows(list),sample=$('#startPlan').value==='sample';
-  $('#initialCount').textContent='Project vendors · '+(count+(sample?3:0));
-  $('#initialHint').textContent=sample?'The example includes Vendors A, B and C. Add any other contractors here.':count?'Days include weekends. Linked work follows the latest required finish. Schedule each zone when ready.':'Add the companies you need now or invite them later.';
- };
- $('#initialAdd').onclick=()=>appendVendorRow(list,refresh);
- $('#startPlan').onchange=refresh;
- $('#runMode').addEventListener('change',refresh);
- refresh();
-}
 function readVendorRows(container,taken){
  if(!planCrew(container,true))return null;
  const known=new Set(taken.map(name=>name.trim().toLowerCase())),vendors=[];

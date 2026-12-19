@@ -11,9 +11,6 @@ select{appearance:none;padding-right:34px!important;background:white url("data:i
 .loginArt p{font-size:16px;line-height:1.6;max-width:370px}
 #loginRoad{bottom:9%;height:49%;width:100%;object-position:48% 50%;mask-image:linear-gradient(transparent,#000 17%,#000 79%,transparent)}
 .loginContent{padding:38px 40px}.loginContent h1{font-size:29px;letter-spacing:-.9px}
-.startCard{background:#eff6fc;border:1px solid #dbe9f5;border-radius:14px;padding:18px 20px;margin-bottom:12px}
-.startCard b{font-size:18px}.startCard p{font-size:14px;margin:5px 0 14px;color:#425f79}
-.startCard button,#configure25{width:100%}#configure25[aria-expanded=true]{background:#f4f8fa}#createForm{margin-top:14px}
 #loginPage input:not([type="checkbox"]),#loginPage select{font-size:16px}
 .team25 .wrap#workspace{max-width:1530px;width:95%;display:grid;grid-template-columns:206px minmax(0,1fr);column-gap:24px;align-items:start}
 #workspace>*{min-width:0}.team25 #workspace>*{grid-column:2}
@@ -86,7 +83,6 @@ body.projector #workspace.wrap{display:block;max-width:1250px;width:94%}
 @media(min-width:1051px) and (max-height:780px){.team25 #workspace #insightNav{max-height:calc(100vh - 35px);flex-wrap:nowrap;overflow-y:auto}.team25 #insightNav button{flex:none}}
 
 
-#runSample{margin-top:9px}
 #sampleStrip{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:14px 0;border:1px solid #d2e2ef;border-radius:13px;background:#f4f9fc;padding:12px 14px}
 #sampleStrip img{width:86px;height:59px;object-fit:cover;border-radius:8px}
 #sampleStrip>div{flex:1;min-width:190px}
@@ -111,20 +107,9 @@ body.projector #workspace.wrap{display:block;max-width:1250px;width:94%}
 
 
 /* Team entry */
-.loginContent .modes{grid-template-columns:1fr 1.22fr .95fr;margin:0 0 28px;gap:3px;padding:5px}
-.loginContent .modes button{font-size:15px;padding:9px 5px;min-height:44px;white-space:nowrap}
-.loginContent .modes button[aria-pressed=true]{color:#124bb2}
 .loginContent .lead35{margin:10px 0 24px;line-height:1.55;color:#465d75;font-size:16px}
-#loginPage #joinKey{padding-right:72px;height:50px;margin:8px 0}
-#joinPanel #peek35{position:absolute;right:6px;top:11px}
-#joinRole35:not(:empty){font-size:14px;color:#126451;margin:4px 0}
-#joinForm .joinButton,#loginForm .primary{width:100%;margin-top:10px;min-height:48px;font-size:16px}
-#help35{margin:22px 0 10px;border-radius:12px;background:#eff5fa;padding:15px 17px;font-size:15px}
-#help35 p{color:#405972;margin:4px 0 0;line-height:1.5}
-.quick35{font-size:15px;text-align:center}.quick35 button{padding:6px}
-.demoActions35{display:grid;gap:12px}.demoActions35 button{display:block;text-align:left;line-height:1.4;font-size:17px;padding:15px 18px;width:100%;white-space:normal}
-.demoActions35 button small{display:block;margin-top:4px;font-weight:450;color:#526880;font-size:14px}
-.demoActions35 button.primary small{color:#f1f7ff}.extra35{margin:17px 0 10px}
+#loginForm .primary{width:100%;margin-top:10px;min-height:48px;font-size:16px}
+.extra35{margin:17px 0 10px}
 .extra35 summary{font-size:15px;cursor:pointer}.extra35 .flex{margin-top:10px}
 #joinError:not(:empty){padding:12px;background:#fff4ed;border-radius:9px}
 #tour35{border:0;color:#122e49;padding:22px 26px;border-radius:22px;width:min(1010px,96vw);max-width:96vw;max-height:94dvh;overscroll-behavior:contain}
@@ -152,19 +137,16 @@ body.projector #workspace.wrap{display:block;max-width:1250px;width:94%}
 .spot35 div{width:100%;height:100%;border-radius:50%;background:radial-gradient(closest-side,var(--heat),transparent);opacity:.62;pointer-events:none}
 .legend35{padding:10px 0;font-size:15px}.legend35 span:before{display:inline-block;content:'';background:var(--dot);width:10px;height:10px;border-radius:50%;margin-right:7px}
 .risk35{margin:6px 0 12px}.risk35 small,.plan35 small{color:#435e75;font-size:14px}
-@media(max-width:920px){.loginContent .modes button{font-size:14px;padding:8px 2px}.loginContent{padding:24px}.loginBox{grid-template-columns:40% 60%}}
+@media(max-width:920px){.loginContent{padding:24px}.loginBox{grid-template-columns:40% 60%}}
 @media(max-width:750px){
 .tourJobs,.pairInput35{grid-template-columns:1fr}.tourHero{display:block}.tourHero img{display:none}.tourHero>div{padding:16px}
 #tour35{padding:14px}.tourNav{grid-template-columns:1fr 1fr;gap:6px}.tourNav select{grid-column:1/-1;grid-row:1}
 .tourJobs article{padding:10px}.tourJobs .flex{margin:5px 0}.tourNav button{font-size:14px}
 #tour35 .deskStats{grid-template-columns:1fr 1fr}.loginArt{min-height:120px}.loginArt h2{font-size:23px}
-.loginContent{padding:20px 16px}.loginContent .modes{margin-bottom:20px}
+.loginContent{padding:20px 16px}
 }
-@media(max-width:420px){.loginContent .modes button{font-size:13px;white-space:normal;line-height:1.25}.loginContent .lead35{font-size:15px;margin-bottom:15px}}
+@media(max-width:420px){.loginContent .lead35{font-size:15px;margin-bottom:15px}}
 
 
-.quick35{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
-#joinPanel #peek35{right:14px;top:10px}
-#online .quick35 button{display:inline-flex;min-height:36px;width:auto}
 #pairLab>[role=status]{margin:12px 0}
 

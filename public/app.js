@@ -74,6 +74,7 @@ function showLogin(preferred=accounts[0]){
  $('#loginRoad').src=roadScene(-1,false,zone.code);
  $('#loginProject').textContent=project.name;
  $('#loginZone').textContent=project.road+' · '+siteLabel();
+ $('#loginForm details').open=false;
  $('#password').type='password';
  $('#showPassword').textContent='Show';
  $('#showPassword').setAttribute('aria-pressed','false');
@@ -89,6 +90,7 @@ function signIn(){
   $('#loginError').textContent='Incorrect demo username or password. Choose an account above to refill both fields.';
   $('#password').focus();return;
  }
+ loadBundle();
  account=a;
  current=a.slot??0;
  review=0;

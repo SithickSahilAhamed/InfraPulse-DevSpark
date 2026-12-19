@@ -1,14 +1,8 @@
 'use strict';
 // Stable keys keep prerequisites attached to the same activity when rows are removed.
 let crewLine=0;
-function planningZones(){
- if(shared)return project.zones;
- const zones=example().zones;
- if($('#startPlan').value==='blank')for(const z of zones)z.jobs=[];
- else if($('#runMode').value==='field')zones.forEach(fieldDefaults);
- return zones;
-}
-const isFieldPlan=()=>shared?fieldMode():$('#runMode').value==='field';
+function planningZones(){return project.zones;}
+const isFieldPlan=()=>!!shared&&fieldMode();
 const planningClock=()=>shared&&project.clock?project.clock:new Date(Date.now()+19800000).toISOString().slice(0,16);
 function earliestDay(){
  const clock=planningClock();

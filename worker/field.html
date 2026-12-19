@@ -21,59 +21,12 @@
       <h2 id="loginProject"></h2>
       <p id="loginZone"></p>
       <img id="loginRoad" alt="Schematic road work zone">
-      <div class="demoLine"><i></i> Team DevSpark · Demo workspace</div>
+      <div class="demoLine"><i></i> Practice on this device</div>
     </section>
     <section class="loginContent">
-      <div class="modes" role="group" aria-label="How would you like to start?">
-        <button type="button" id="teamTab" aria-pressed="true">Join team</button>
-        <button type="button" id="configure25" aria-pressed="false">Create project</button>
-        <button type="button" id="demo35" aria-pressed="false">Try demo</button>
-      </div>
-      <h1 id="loginTitle" tabindex="-1">Join your team</h1>
-      <div id="online">
-      <section id="joinPanel">
-       <p class="lead35">Open the link your project manager sent you, or paste it here. The link signs you in with your assigned role.</p>
-       <form id="joinForm" autocomplete="off">
-        <label for="joinKey">Private invite link</label>
-        <div class="passwordBox"><input type="password" id="joinKey" autocomplete="off" spellcheck="false" placeholder="Paste your project link" required><button class="text" type="button" id="peek35" aria-pressed="false">Show</button></div>
-        <p id="joinRole35" role="status"></p>
-        <button class="primary joinButton" type="submit">Join project</button>
-       </form>
-       <div id="help35"><b>Need an invite?</b><p>Ask your manager to open <strong>Invite team</strong> and copy the link for your vendor, Inspector or Finance role. Keep your link private.</p></div>
-       <p class="quick35">New to InfraPulse? <button class="text" type="button" data-tour>Run guided demo</button></p>
-      </section>
-      <section id="demoPanel" hidden>
-       <p class="lead35">Explore Fort Road in Mumbai with three vendors. No invite needed.</p>
-       <div class="demoActions35">
-        <button type="button" class="primary" id="launchDemo" data-tour>Run guided demo<small>Follow the project from roadwork to payment.</small></button>
-        <button type="button" id="openFort">Open filled example<small>Manage a sample project, view the map and test AI.</small></button>
-        <button type="button" id="soloTab">Practice a role<small>Try a vendor, inspector or other role on this device.</small></button>
-       </div>
-       <details class="extra35"><summary>More practice options</summary>
-       <button type="button" id="runSample">Start a fresh team rehearsal</button>
-       <div class="flex" id="saves"><button class="text" id="loadDemo">Load offline files</button><span id="availability" role="status"></span><a id="offline" hidden download="InfraPulse-Login-Offline.html">Offline solo demo</a><a id="source" hidden download="InfraPulse-Login-Source.zip">Solo demo ZIP</a></div></details>
-      </section>
-      <p class="lead35" id="createHelp" hidden>For project managers. Create the project once, then use <b>Invite team</b> to send each person their own link.</p>
-      <form id="createForm" hidden>
-       <label>Project name<input id="teamName" value="DevSpark Road Restoration" required maxlength="64"></label>
-       <div class="fields"><label>Road or corridor<input id="teamRoad" value="Main Road" required maxlength="48"></label>
-       <label>PIN code<input id="teamPin" value="400001" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label></div>
-       <label for="startPlan">Starting plan</label>
-       <select id="startPlan"><option value="blank">Blank plan · Add your own vendors</option><option value="sample">Roadwork example · Editable assignments</option></select>
-       <section id="setupVendors" class="crewSetup">
-        <div class="flex between"><b id="initialCount">Project vendors</b><button type="button" id="initialAdd">+ Add vendor</button></div>
-        <p id="initialHint" class="small">Add the companies you need now or invite them later.</p>
-        <div id="initialRows"></div>
-       </section>
-       <label for="runMode">Project mode</label>
-       <select id="runMode"><option value="rehearsal">Team practice · No GPS required</option><option value="field">Field work · GPS required (IST)</option></select>
-       <p id="modeHelp" class="small" aria-live="polite">Crews start during their shift. Set your actual work zone before scheduling. Live GPS and three site photos are required. The mode stays fixed for this project.</p>
-       <button class="primary">Create as Project Manager</button>
-      </form>
-      <p class="small loginFoot" id="customFoot" hidden>Two sample zones in Mumbai. Set their locations on the map before scheduling. Use fictional project data only.</p>
-      </div>
+      <h1 id="loginTitle" tabindex="-1">Choose a role</h1>
       <p id="joinError" role="alert"></p>
-      <div id="solo" hidden><p class="lead35">Choose a practice account and select Sign in. Your changes stay in this tab.</p>
+      <div id="solo"><p class="lead35">Choose a practice account and select Sign in. Your changes stay in this tab.</p>
       <div id="accountChoices" role="group" aria-label="Demo accounts"></div>
       <p id="accountHint" aria-live="polite"></p>
       <form id="loginForm" autocomplete="off">
@@ -117,6 +70,8 @@
 </main>
 <dialog aria-labelledby="resetTitle"><h2 id="resetTitle">Reset this demo?</h2><p>This clears every project and all evidence in this tab. Export the selected project’s audit first if you need it.</p><div class="flex"><button data-act="export">Export CSV</button><button data-act="cancel">Cancel</button><button class="danger" data-act="clear">Reset session</button></div></dialog>
 <script src="assets/ort.wasm.min.js"></script>
+<!-- The bundled vision runtime uses these targets when unpacking model assets. -->
+<div hidden><button id="loadDemo" type="button"></button><span id="availability"></span><a id="offline"></a><a id="source"></a></div>
 <script src="downloads.js"></script>
 <script src="scene.js"></script>
 <script src="vision.js"></script>
