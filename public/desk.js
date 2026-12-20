@@ -19,8 +19,8 @@ function moneyButtons(j){
  if(!j.paid&&role==='Finance'){
   if(j.gate==='Eligible'){
    const ready=j.bill?.rev===j.history.length;
-   controls.unshift(ledgerButton(j,'bill',ready?'Revise invoice':'Prepare invoice',!ready));
-   if(ready)controls.unshift(ledgerButton(j,'settle','Settle',true));
+   if(!project.controlled||j.approval?.phase==='Finance billing')controls.unshift(ledgerButton(j,'bill',ready?'Revise invoice':'Prepare invoice',!ready));
+   if(ready&&(!project.controlled||j.approval?.phase==='Authorized'))controls.unshift(ledgerButton(j,'settle','Settle',true));
   }
   controls.push(ledgerButton(j,j.stop?'release':'freeze',j.stop?'Lift hold':'Place hold'));
  }
@@ -133,6 +133,8 @@ function renderDesk(){
  if(['Planner','Finance'].includes(role))tabs.payments='Payments';
  if(role==='Planner'||role==='Inspector')tabs.community='Citizen reports';
  if(role==='Planner')Object.assign(tabs,{command:'Command centre',present:'Presentation'});
+ if(project.controlled&&!['Citizen','Inspector'].includes(role))tabs.approvals='Approvals';
+ if(account.id==='controller'){for(const key of Object.keys(tabs))if(key!=='work')delete tabs[key];tabs.work='Approvals';}
  const ds=deskState;
  if(!(ds.tab in tabs))ds.tab='work';
  const tab=ds.tab,box=$('#insights');
@@ -149,6 +151,7 @@ function renderDesk(){
   });
   return;
  }
+ if(tab==='approvals'){box.innerHTML=ReviewQueue.panel();return;}
  if(tab==='photo'){
   if(!$('#photoOutput')){box.innerHTML='<section class="panel">'+verificationPanel()+'</section>';photoControls26();}
   return;

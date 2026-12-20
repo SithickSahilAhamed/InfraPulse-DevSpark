@@ -37,7 +37,7 @@ function photoResults(){
  show();
  canvas.setAttribute('aria-label','YOLOv8 object boxes on a copy of the photo');canvas.setAttribute('role','img');
  $('#markedShot').replaceChildren(canvas);
- target.insertAdjacentHTML('beforeend',SiteReview.panel(s.review,['Photo']));
+ target.insertAdjacentHTML('beforeend',EvidenceAI.card({...s.review,images:[s.src]})+SiteReview.panel(s.review,['Photo']));
  SiteReview.bind(target,s.review,['Photo'],[img],show);
  const q=s.quality,list=s.results.slice().sort((a,b)=>b.score-a.score);
  const alerts=[];
@@ -74,6 +74,9 @@ async function checkOriginal(file){
   s.quality=await qualityCheck(s.src);
   s.results=await Vision.detect(s.src);
   s.review={sample:!file,results:[s.results],quality:[s.quality]};
+  s.review.analysis=await EvidenceAI.inspect([s.src],msg=>{if(photoTrial===s&&$('#photostatus'))$('#photostatus').innerHTML=EvidenceAI.meter(msg)},!file,[file]);
+  const prior=(project?.zones||[]).flatMap(z=>z.jobs.flatMap(j=>j.history.flatMap(r=>r.analysis?.prints||[])));
+  s.review.prior=previousFeatures(s.review.analysis.prints||[],prior);
   s.message=file?'Local image · Analysis complete':'Example analysis · This photograph is not evidence for the Mumbai project.';
  }catch(e){
   s.error=true;s.message=s.image?'Could not run YOLOv8. Check your connection and reload the app.':'Unable to read this image. Select another file.';

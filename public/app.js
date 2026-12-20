@@ -410,9 +410,10 @@ function vendorView(){
   if(shared&&zone.strict)html+=draftControls(j);
   if(shared&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label><label><input type="checkbox" id="publicConsent">Allow public before and after photos if the inspector approves. Avoid faces, identifiers and private details.</label>';
   html+=zone.strict?'<div class="flex space">'+button('locate','Check device location','','pin')+'<span>'+esc(d.geo?.msg||'Required within five minutes of submission.')+'</span></div>':'<p class="small">Rehearsal · Zone enforcement is off. Camera photos still record GPS.</p>';
+  if(d.busy&&d.msg)html+=EvidenceAI.meter(d.msg);
   html+='<div class="flex space">'+button('run',d.busy?'Analyzing…':d.error?'Retry analysis':'Run YOLOv8','primary','',d.busy||!d.images.every(Boolean)?'disabled':'')+
    button('submit','Submit evidence','','check',!d.results||d.busy||(shared&&waitingDelay(j))?'disabled':'')+
-   '<span id="aiState" role="status" class="'+(d.error?'bad':'muted')+'">'+esc(d.msg)+'</span></div>'+limits();
+   '<span id="aiState" role="status" class="'+(d.error?'bad':'muted')+'">'+esc(d.busy?'':d.msg)+'</span></div>'+limits();
  }else{
   html+='<p>'+(state==='Verified'?'Inspector verified revision '+last.rev+'.':'Revision '+last.rev+' is awaiting inspection.')+'</p>';
  }
@@ -428,7 +429,7 @@ function photos(d,editable,job) {
       ${boxes?'<p class="small">'+(boxes.map(o=>o.label+' '+Math.round(o.score*100)+'%').join(' · ')||'No supported objects detected.')+'</p>':''}
       ${captureInfo(d,i)}${editable?captureTools(d,i,side):''}</figure>`;
   }).join('');
-  return '<div class="pair triplet">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(d.results?SiteReview.panel(d,reviewLabels):'')+(d.results||editable?captureNotes():'')+(d.results&&d.screen?screenCard(d)+surfaceView(d)+sceneOptions(d,job):'');
+  return '<div class="pair triplet">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(d.results?SiteReview.panel(d,reviewLabels):'')+(d.results||editable?captureNotes():'')+(d.results&&d.screen?EvidenceAI.card(d,job)+screenCard(d)+surfaceView(d)+sceneOptions(d,job):'');
 }
 function paintBoxes(d,root=$('#view')){attachOverlay(d,root);}
 function historyView(j) {
@@ -452,7 +453,7 @@ async function selectImage(input) {
    Object.assign(d,draft(),{stamps:[],previews:[],geo:null});
   }
   if(shared&&zone.strict&&file.size>15000000)return notice('Choose a photo under 15 MB.',true);
-  d.screen=null;d.quality=null;d.results=null;d.tools=null;d.msg='';d.error=false;d.images[side]=null;d.illustrated=false;
+  d.analysis=null;d.screen=null;d.quality=null;d.results=null;d.tools=null;d.msg='';d.error=false;d.images[side]=null;d.illustrated=false;
   d.busy=true;
   document.querySelectorAll('input[type=file]').forEach(el=>el.disabled=true);
   let error='';
@@ -480,7 +481,7 @@ async function selectImage(input) {
     d.images[side]=src;
   } catch(e) {error=e.message;}
   d.busy=false;
-  if(role==='Vendor'&&jobs[current]===j)update(error,!!error);else save();
+  if(role==='Vendor'&&jobs[current]===j){update(error,!!error);if(!error&&d.images.every(Boolean))runAI()}else save();
 }
 async function runAI() {
   const j=jobs[current],d=j.draft;
@@ -502,8 +503,15 @@ async function runAI() {
       pair.push(await Vision.detect(d.images[i]));
     }
     d.illustrated=d.images.some(src=>src.startsWith('data:image/svg'));
+    await progress('Matching the three stages…');
+    d.analysis=await EvidenceAI.inspect(d.images,msg=>{d.msg=msg;if(visible())render()},d.illustrated);
     d.results=pair;
     d.screen=screenEvidence(d.quality,pair,d.illustrated);
+    if(!d.illustrated){
+     const history=project.zones.flatMap(z=>z.jobs.flatMap(job=>job.history.flatMap(r=>r.analysis?.prints||[])));
+     d.prior=previousFeatures(d.analysis.prints||[],history);
+     if(d.prior)d.screen.reuse=['Similar features found in previous submissions.'];
+    }
     d.msg='Analysis complete · Inspector review required';
   } catch(error) {
     console.error(error);
@@ -523,7 +531,7 @@ function submit(){
  if(shared&&d.stamps?.some(t=>t?.pending)){syncStages();return notice('Wait for photo receipts to sync. Check device location and submit again.',true);}
  if(shared)return sendTeam('submit',{i:current});
  const r={at:stamp(),rev:j.history.length+1,vendor:j.vendor,segment:j.site,activity:j.name,images:d.images,times:d.times,stamps:d.stamps,
-  geo:d.geo,screen:d.screen,quality:d.quality,results:d.results,tools:d.tools,outcome:'In review',illustrated:d.images.some(src=>src.startsWith('data:image/svg'))};
+  geo:d.geo,analysis:d.analysis,prior:d.prior,screen:d.screen,quality:d.quality,results:d.results,tools:d.tools,outcome:'In review',illustrated:d.images.some(src=>src.startsWith('data:image/svg'))};
  j.history.push(r);j.state='In review';review=j.i;j.draft=draft();
  log('Evidence submitted',j,'Revision '+r.rev+(r.illustrated?' · Includes illustration':' · Local images')+' · '+Vision.summary(r.results)+' · '+(r.geo?.msg||'Unverified location'));
  update('Revision '+r.rev+' submitted. Awaiting inspection.');
@@ -547,8 +555,9 @@ function inspectorView(){
    j.checks.map((check,i)=>'<label><input type="checkbox" id="check'+i+'">'+esc(check)+'</label>').join('')+
    (shared?'<label><input type="checkbox" id="safetyReview">I inspected site safety, checked each stage for reuse and reviewed all visual alerts.</label>':'')+
    (shared&&r.stamps?.some(t=>t.geo.offline)?'<label class="note warn"><input type="checkbox" id="offlineChecked"> I verified offline capture times against independent work records.</label>':'')+
-   (shared&&(r.screen?.reuse?.length||r.screen?.similar?.length)?'<label>Possible reuse · how did you verify the originals?<textarea id="reuseNote" minlength="8" maxlength="400" placeholder="Required for sign-off. Record the capture or field log you checked."></textarea></label>':'')+
+   (shared&&(r.screen?.reuse?.length||r.screen?.similar?.length||project.controlled&&!r.illustrated)?'<label>Manual review · how did you verify the originals and work?<textarea id="reuseNote" minlength="8" maxlength="400" placeholder="Required for sign-off. Record the capture or field log you checked."></textarea></label>':'')+
    (shared&&r.sharePublic?'<label><input type="checkbox" id="releasePublic">Publish before and after on the public QR page. I checked both for sensitive details.</label>':'')+
+   '<div class="eAssist"><div id="copilot" aria-live="polite"></div><details><summary>Ask about these findings</summary><label>Review topic<input id="questionAI" maxlength="120" placeholder="Image origin, duplicates, location…"></label><button type="button" data-advice>Check report</button><p role="status" id="answerAI"></p></details></div>'+
    '<label>Reason for rework<textarea maxlength="600" id="reason" placeholder="Required when returning work"></textarea></label><div class="flex">'+button('return','Return for rework','danger')+button('verify','Verify milestone','primary','check',shared&&!r.screen?.pass?'disabled':'')+'</div>';
  }else if(j.state==='Verified')html+='<div class="flex">'+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
  return html+historyView(j)+'</section>';
@@ -572,6 +581,8 @@ function decide(verify){
  if(verify&&(!Number.isFinite(value)||value>1000000||value<j.minimum||(j.unit||metrics[j.i][1])==='%'&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
  if(verify&&(shared||r.screen)&&!r.screen?.pass)return refuse('Verification refused',j,'Return the evidence for fresh photos. This submission did not pass screening.');
  if(shared&&verify&&!$('#safetyReview').checked)return refuse('Verification refused',j,'Confirm safety and evidence review.');
+ if(verify&&$('#reuseNote')&&$('#reuseNote').value.trim().length<8)return refuse('Verification refused',j,'Record your independent evidence checks.');
+ if(shared&&verify&&project.controlled&&!confirm('Sign revision '+r.rev+' of '+j.name+' at '+value+' '+j.unit+' and share the report with '+j.vendor+'?'))return;
  if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,reuseNote:$('#reuseNote')?.value,safety:verify,offlineChecked:$('#offlineChecked')?.checked===true,approvedPublic:$('#releasePublic')?.checked===true,checks:verify});
  r.reason=verify?j.checks.join(' · ')+' · '+j.spec+' · '+metrics[j.i][0]+' '+value+' '+metrics[j.i][1]:reason;
  r.outcome=verify?'Verified':'Returned for rework';r.decision=stamp();r.by=actor();r.value=value;
@@ -631,6 +642,7 @@ function resolveReport(n,fix){
  log('Report resolved',j,r.id+' · '+text+' · '+result);update(r.id+' resolved. '+result);
 }
 function financeView(){
+ if(shared&&account.id==='controller')return ReviewQueue.panel();
  if(shared)return settlementList();
  return title('Settlement eligibility','Simulation only. No payments are sent.',button('reportPrint','Print progress report','','download'))+'<div class="grid">'+jobs.map(j=>{
   const state=finance(j);
@@ -728,6 +740,7 @@ function render(){
  const empty=shared&&role!=='Planner'&&(!jobs.length||role==='Vendor'&&current<0);
  const intro=shared&&role==='Vendor'?vendorSelector():'';
  $('#view').innerHTML=intro+(empty?'<section class="panel"><h2>No assignments in '+zone.code+'</h2><p>Choose another zone or wait for the Project Manager to assign work.</p></section>':({Planner:plannerView,Vendor:vendorView,Inspector:inspectorView,Citizen:citizenView,Finance:financeView})[role]());
+ if(role==='Inspector'&&$('#copilot'))EvidenceAI.copilot();
  if(role==='Inspector'&&jobs[review])paintBoxes(jobs[review].history.at(-1));
  if(role==='Vendor'&&jobs[current])paintBoxes(jobs[current].draft);
  renderAudit();

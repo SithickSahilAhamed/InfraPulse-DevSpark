@@ -42,3 +42,25 @@ assert.match(compareReference(100,'%',95),/density test/);
 const depth={values:[20,250],w:2,h:1};
 assert.match(compareReference(901,'mm',900,depth,[{x:0,y:0},{x:1,y:0}],2,1),/Reframe/);
 console.log('Passed striped barrier, depth warnings and contract comparisons');
+
+import {workReview,previousFeatures,observations} from '../worker/review.js';
+{
+ const print=btoa('0123456789abcdef'.repeat(48));
+ const input={images:['a','b'],quality:[{},{}],analysis:{cv:true,scores:[.01,.95],prints:[print,print],
+  pairs:[{i:0,j:1,change:.01,corr:.99,count:50,mirrored:true}]}};
+ const reviewed=workReview(input);
+ assert.equal(reviewed.rows.length,5);
+ assert.equal(reviewed.decision,'Manual Review');
+ assert.equal(reviewed.flagged,true);
+ assert.match(reviewed.rows[3].reason,/reflection/);
+ assert.equal(workReview(input,{},true).decision,'Rejected');
+ assert.equal(previousFeatures([print],[print]),true);
+ assert.equal(previousFeatures([print],[btoa('x'.repeat(768))]),false);
+ assert.deepEqual(observations({scores:[2,'1']},2).scores,[null,null]);
+ const receipts=[1,2].map(()=>({signature:'receipt',geo:{ok:true,source:'camera'}}));
+ assert.equal(workReview({...input,stamps:receipts}).rows[4].status,'Pass');
+ input.analysis.gps=[{i:0,inside:false}];
+ assert.equal(workReview({...input,stamps:receipts}).rows[4].status,'Unverified');
+ assert.ok(workReview({...input,analysis:null}).rows.every(x=>x.status==='Unverified'));
+ console.log('PASS five evidence criteria, synthetic warning, exact blocking, prior matches, missing data and GPS contradictions');
+}

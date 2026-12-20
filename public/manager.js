@@ -121,7 +121,7 @@ function newManagerProject(){
   const crew=readVendorRows(rows,[]);
   if(!crew)return;
   const rehearsal=val('newMode')==='demo';
-  const body={op:'create',name:val('newName'),road:val('newRoad'),pin:val('newPin'),rehearsal,cameraRequired:!rehearsal,vendors:crew,
+  const body={op:'create',controlled:true,name:val('newName'),road:val('newRoad'),pin:val('newPin'),rehearsal,cameraRequired:!rehearsal,vendors:crew,
    zones:[{code:'A1',name:val('newLane'),lat:+val('lat'),lon:+val('lon'),radius:+val('radius'),strict:!rehearsal,jobs:[]}]};
   creating=true;
   sheet.oncancel=e=>e.preventDefault();

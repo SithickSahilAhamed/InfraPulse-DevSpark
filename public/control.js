@@ -1,7 +1,7 @@
 'use strict';
 function renderTools(tabs){
  const desk=deskState.tab;
- const glyph={photo:'photo',work:'work',timeline:'timeline',map:'map',handover:'handover',payments:'Finance',delivery:'delivery',vendors:'Vendor',inspections:'Inspector',kit:'kit',command:'command',present:'present',community:'Citizen'};
+ const glyph={approvals:'Inspector',photo:'photo',work:'work',timeline:'timeline',map:'map',handover:'handover',payments:'Finance',delivery:'delivery',vendors:'Vendor',inspections:'Inspector',kit:'kit',command:'command',present:'present',community:'Citizen'};
  const bar=$('#insightNav'),current=bar.querySelector('[aria-pressed=true]')?.dataset.desk;
  const all=Object.entries(tabs);
  if(current!==desk||all.length!==bar.querySelectorAll('button').length){
@@ -26,11 +26,21 @@ function renderTools(tabs){
   const pending=live.filter(j=>j.state==='In review');
   html=`<div class="roleHead"><h2>Inspection queue · ${pending.length}</h2>${goto('handover',walk+' disputed handovers')}</div>`+
    pending.map(j=>`<div class="flex between task25"><b>${esc(j.site+' · '+j.name+' · '+j.vendor)}</b>${workJump(j.uid,'Review evidence')}</div>`).join('');
+ }else if(account.id==='controller'){
+  $('#workspace .eyebrow').textContent='Payment authorization';
  }else if(role==='Finance'){
   html=`<div class="roleHead"><h2>Finance overview</h2>${goto('payments','Manage escrow')}</div>`+
    deskTiles([['Available',cash(project.escrow.available)],['Eligible',live.filter(j=>j.gate==='Eligible').length],['On hold',live.filter(blockedGate).length],['Retention',cash(project.escrow.reserved)]]);
  }else if(role==='Planner'&&walk)html=`<div class="roleHead"><b>${walk} handover disputes need inspection</b>${goto('handover','View disputes')}</div>`;
+ if(project.controlled&&['Vendor','Planner','Finance'].includes(role)&&account.id!=='controller'){
+  const count=live.filter(j=>j.approval&&j.state==='Verified'&&j.approval.phase!=='Reconciled').length;
+  if(count)html+='<div class="flex between"><b>'+count+' open payment reviews</b>'+goto('approvals','Review approvals')+'</div>';
+ }
+ if(!project.controlled&&role==='Planner')html+='<button id="enableReviews">Enable payment approvals</button>';
  $('#roleView').innerHTML=html?'<section class="panel">'+html+'</section>':'';
+ if($('#enableReviews'))$('#enableReviews').onclick=()=>{
+  if(confirm('Enable vendor, manager, finance and administrator approval for every unpaid milestone? This clears unsettled draft invoices and cannot be undone. Invite the administrator using Invite team.'))sendTeam('enableReviews');
+ };
 }
 function communityPanel(){
  const items=project.zones.flatMap(z=>z.reports.map(r=>({r,j:z.jobs[r.i]}))).filter(o=>o.r.public);

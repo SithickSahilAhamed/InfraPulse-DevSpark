@@ -69,3 +69,16 @@ Use a funded Stripe test platform and a test connected account that can receive 
 Reload Finance after configuring the secrets. Record the existing simulated settlement, then select **Send Stripe test transfer** and confirm. Only Finance can mirror an eligible receipt. The server chooses the net amount, currency and destination. It validates the test response and stores the transfer ID. If the network fails, check the provider dashboard and retry with the same receipt within 23 hours. Preserve the same platform and destination during retries. A per-invoice idempotency key protects retries. No bank payout or live escrow is enabled.
 
 The automated suite uses software-generated WebAuthn assertions and mocked Stripe responses. Validate separately on the enrolled device and in the provider sandbox before demonstrating those integrations.
+
+## Evidence and approval rehearsal
+
+Use Photo verification → Before and after for a local comparison. New shared projects use the approval queue. Existing managers can opt in using Enable payment approvals. Unsettled draft bills will need review. Invite the Administrator separately. The local walkthrough stays isolated. After sign-off, use Approvals to exchange messages, confirm the work order and invoice, confirm deductions, recommend, authorize and reconcile. Finance uses Payments for deposits and holds. The preview creates an email draft only. The application cannot verify email delivery. Use the role dashboard for decisions. All ledger entries remain simulations.
+
+Each browser runs OpenCV ORB alignment, YOLO object detection and experimental synthetic-image classification. Run node tests/team.mjs and node tests/hackathon.mjs from the project root. See public/assets/Evidence-NOTICES.txt for attribution. To rebuild origin.bin, download https://huggingface.co/bstm01/ai-vs-real-image-detector-yolo26/resolve/main/best%20(1).onnx as origin.onnx (SHA256 251b901089098e9cbc86209a48ec872e435b501ddedd90c1932578db39b1f6b6). With onnxruntime 1.22 and onnx 1.18 run
+
+```python
+from onnxruntime.quantization import quantize_dynamic, QuantType
+quantize_dynamic('origin.onnx', 'public/assets/origin.bin', weight_type=QuantType.QUInt8)
+```
+
+The ≥0.9 synthetic-class flag is an uncalibrated review cue. No autonomous quality or payment approval. Features sent alongside shared previews can be manipulated by the client. The server independently checks preview hashes, capture receipts where required, inspection sign-off, reviewer role, revisions, holds and ledger amounts. An invoice reference is unique within a project. Set a project budget to enforce a spending ceiling in addition to work-order and funded limits. Invitations are bearer credentials, and the manager distributes them. Production separation of human identities requires independent authentication and provisioning. Do not use this demonstration for real disbursements.

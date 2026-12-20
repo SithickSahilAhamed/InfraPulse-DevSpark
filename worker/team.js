@@ -1,11 +1,12 @@
+import {observations,previousFeatures,workReview} from './review.js';
 import {deviceFor,checkDevice,destination,testTransfer} from './assurance.js';
 import {reservations,lockGuard} from './reservations.js';
 import {planAccounts,hasMembership,vendorApi} from './accounts.js';
 import {screenEvidence,briefData} from './metrics.js';
 import {planSequence} from './sequence.js';
 // The browser sends commands. Shared state, role checks and revision numbers live here.
-const roles=['admin','vendora','vendorb','vendorc','inspector','citizen','finance'];
-const labels=['Project Manager','Vendor A','Vendor B','Vendor C','Inspector','Citizen','Finance'];
+const roles=['admin','vendora','vendorb','vendorc','inspector','citizen','finance','controller'];
+const labels=['Project Manager','Vendor A','Vendor B','Vendor C','Inspector','Citizen','Finance','Administrator'];
 const work=['Utility trenching','Road resurfacing','Road markings'];
 const checks=[['Trench measurements match the work plan','Utility inspection records reviewed'],['Surface level and finish inspected','Compaction test records reviewed'],['Line alignment checked on site','Marking width and spacing confirmed']];
 const now=()=>new Date(Date.now()).toISOString();
@@ -69,7 +70,7 @@ const legacyId=i=>'vendor'+'abc'[i];
 const vendorKey=()=> 'vendor'+random().slice(0,16);
 const units=['%','mm','cm','m','km','m²','m³','kg','t','MPa','units','points'];
 const legacyMetric=i=>['Trench depth','Compaction','Line width'][i];
-const keyList=p=>[...coreRoles,...p.vendors.filter(v=>!v.username).map(v=>v.id)];
+const keyList=p=>[...coreRoles,...(p.controlled?['controller']:[]),...p.vendors.filter(v=>!v.username).map(v=>v.id)];
 function normalize(p){
  if(p.vendors)return p;
  p.vendors=[];
@@ -219,10 +220,64 @@ function evidence(b,j,z,photos){
  const geo=z.strict?locationCheck(z,a.geo):null;
  const times=b.receipts.stamps.length?b.receipts.stamps.map(t=>t.geo.captured||t.at):a.times.map(t=>new Date(t).toISOString());
  const screen=screenEvidence(quality,results,images.includes('illustration'));
- return {at:now(),rev:j.history.length+1,vendor:j.vendor,segment:z.code,activity:j.name,images,times,quality,results,tools,geo,...b.receipts,screen,outcome:'In review',illustrated:images.includes('illustration')};
+ return {at:now(),rev:j.history.length+1,vendor:j.vendor,segment:z.code,activity:j.name,images,times,quality,analysis:observations(a.analysis,3),results,tools,geo,...b.receipts,screen,outcome:'In review',illustrated:images.includes('illustration')};
 }
 const assigned=j=>j.state!=='Unscheduled';
 const occupies=j=>['Active','Rework','In review'].includes(j.state);
+// The verified revision, work order and final bill must still agree at release.
+function resetReview(j){
+ delete j.bill;
+ j.approval={phase:'Vendor review',rev:j.history.length,amount:j.amount,history:j.approval?.history||[]};
+}
+function financialCheck(p,z,j){
+ const a=j.approval;
+ check(settlementGate(z,j)==='Eligible'&&!j.paid,'Clear all holds and check the work order.');
+ check(j.bill&&a.invoice&&j.bill.id===a.bill&&j.bill.amount===a.amount&&a.amount===j.amount&&j.bill.rev===a.rev&&a.rev===j.history.length,'Review the current revision and invoice.');
+ const total=p.zones.flatMap(s=>s.jobs).reduce((sum,o)=>sum+(o.receipt?.amount||0),0);
+ check(p.board?.budget==null||total+j.amount<=p.board.budget,'This invoice exceeds the remaining project budget.');
+ check(costState(p).available>=j.bill.net+j.bill.retention,'Insufficient simulated escrow. Record a deposit first.');
+}
+function approvalStep(p,z,j,role,b,audit){
+ const a=j?.approval;
+ check(p.controlled&&a&&j.state==='Verified'&&a.rev===j.history.length&&b.rev===a.rev,'Review the latest signed inspection.');
+ const rules={
+  accept:[j.vendorId,'Vendor review','Manager review'],
+  clarify:[j.vendorId,'Vendor review','Clarification'],
+  dispute:[j.vendorId,'Vendor review','Disputed'],
+  resolve:['admin','Disputed','Vendor review'],
+  answer:['admin','Clarification','Vendor review'],
+  endorse:['admin','Manager review','Vendor invoice'],
+  returnReport:['admin','Manager review','Vendor review'],
+  invoice:[j.vendorId,'Vendor invoice','Finance billing'],
+  confirmNet:[j.vendorId,'Net confirmation','Finance review'],
+  challengeNet:[j.vendorId,'Net confirmation','Disputed'],
+  recommend:['finance','Finance review','Admin review'],
+  decline:['finance','Finance review','Vendor invoice'],
+  authorize:['controller','Admin review','Authorized'],
+  reject:['controller','Admin review','Finance review'],
+  reconcile:['finance','Recorded','Reconciled']
+ };
+ const rule=Object.hasOwn(rules,b.action)?rules[b.action]:null;
+ check(rule&&role===rule[0],'Only the assigned reviewer can perform this action.',403);
+ check(a.phase===rule[1]&&a.amount===j.amount,'Review the current approval step.');
+ const note=str(b.note,400);
+ check(!j.paid||b.action==='reconcile','Payment already recorded.');
+ if(b.action==='reconcile')check(j.receipt&&j.receipt.ref===b.ref,'Check the receipt reference.');
+ if(['accept','endorse','invoice'].includes(b.action))check(j.amount>0,'Ask the manager to set the contract amount.');
+ if(b.action==='invoice'){
+  const id=str(b.invoice,48).toUpperCase();
+  check(/^[A-Z0-9][A-Z0-9/-]{1,47}$/.test(id)&&b.amount===j.amount,'Use a valid invoice number and the exact work order value.');
+  check(!p.zones.some(s=>s.jobs.some(o=>o!==j&&o.approval?.history.some(h=>h.invoice===id))),'Duplicate project invoice number.');
+  a.invoice=id;
+ }
+ if(['recommend','authorize'].includes(b.action))financialCheck(p,z,j);
+ if(['challengeNet','decline'].includes(b.action)){delete j.bill;delete a.bill;delete a.invoice;}
+ a.phase=rule[2];
+ a.history.push({at:now(),role,action:b.action,note,phase:a.phase,rev:a.rev,invoice:a.invoice,amount:a.amount,bill:a.bill});
+ const detail=b.action+' · '+note;
+ notifyTeam(p,[j.vendorId,'finance','admin','controller'],z,j,a.phase,detail);
+ return audit(a.phase,detail);
+}
 function apply(p,role,b,photos){
  const z=p.zones.find(o=>o.code===b.zone);check(z,'Choose an existing zone.');
  const jobs=z.jobs,j=Number.isInteger(b.i)?jobs[b.i]:null;
@@ -245,12 +300,25 @@ function apply(p,role,b,photos){
   p.funds??=[];p.funds.push({amount,at:now(),reason:str(b.reason,200)});
   return audit('Simulated deposit','₹'+amount+' · '+p.funds.at(-1).reason,null);
  }
+ case 'enableReviews':{
+  allow('admin');check(!p.controlled,'Approvals already enabled.');
+  p.controlled=true;
+  for(const site of p.zones)for(const job of site.jobs)if(!job.paid&&job.state==='Verified')resetReview(job);
+  return audit('Approvals enabled','All unpaid milestones require independent approval.',null);
+ }
+ case 'approval':return approvalStep(p,z,j,role,b,audit);
  case 'bill':{
+  if(p.controlled)check(j?.approval?.phase==='Finance billing','Complete the vendor and manager reviews first.');
   allow('finance');check(j&&!j.paid&&settlementGate(z,j)==='Eligible','Verification and all clearances are required before billing.');
   const penalty=number(b.penalty,0,j.amount-1),retention=number(b.retention,0,j.amount-penalty-1);
   check(Number.isSafeInteger(penalty)&&Number.isSafeInteger(retention),'Use whole rupees.');
   check(j.amount===b.amount,'Review the updated amount.',409);
   j.bill={id:'INV-'+random().slice(0,10).toUpperCase(),at:now(),amount:j.amount,penalty,retention,net:j.amount-penalty-retention,reason:str(b.reason,240),rev:j.history.length};
+  if(p.controlled){
+   const a=j.approval;
+   a.bill=j.bill.id;a.phase='Net confirmation';
+   a.history.push({...j.bill,role,phase:a.phase,action:'bill',note:j.bill.reason+' · Net ₹'+j.bill.net+' · Retention ₹'+retention+' · Penalty ₹'+penalty});
+  }
   notifyTeam(p,['admin',j.vendorId],z,j,'Invoice prepared',j.bill.id+' · Check deductions and retention.');
   return audit('Invoice prepared',j.bill.id+' · Penalty ₹'+penalty+' · Retention ₹'+retention+' · '+j.bill.reason);
  }
@@ -461,10 +529,13 @@ function apply(p,role,b,photos){
   const r=evidence(b,j,z,photos);r.scene=j.i%3;r.sharePublic=b.evidence.sharePublic===true||r.images.every(i=>i==='illustration');
   if(p.daily&&!p.rehearsal)check(!r.illustrated,'Field projects need three site photos. Use a rehearsal project for illustrations.');
   const matches=priorMatches(p,r);
+  if(!r.illustrated&&previousFeatures(r.analysis.prints,p.zones.flatMap(site=>site.jobs.flatMap(o=>o.history.flatMap(x=>x.analysis?.prints||[])))))
+   matches.push('Image features resemble an earlier submission. Check for cropping or editing.');
   if(matches.length){
    r.screen.reuse=matches;r.screen.warnings.push(...matches);
    if(r.screen.pass)r.screen.recommendation='Check possible reuse against the original files before signing.';
   }
+  r.assessment=workReview(r,j);
   r.late=phase(p,j,istMinute())==='Expired';
   j.history.push(r);j.state='In review';
   notifyTeam(p,['admin','inspector'],z,j,'Inspection requested',j.vendor+' · Revision '+r.rev);
@@ -480,7 +551,7 @@ function apply(p,role,b,photos){
    if(r.stamps?.some(t=>t.geo.offline)){
     check(b.offlineChecked===true,'Verify the delayed upload against the daily records first.');r.offlineChecked=true;
    }
-   if(r.screen.reuse?.length||r.screen.similar?.length){
+   if(r.screen.reuse?.length||r.screen.similar?.length||p.controlled&&!r.illustrated){
     check(typeof b.reuseNote==='string'&&b.reuseNote.trim().length>=8,'Document the original photo check or return the evidence.');
     r.reuseNote=str(b.reuseNote,400);
    }
@@ -491,6 +562,7 @@ function apply(p,role,b,photos){
   }else r.reason=str(b.reason,600);
   j.state=ok?'Verified':'Rework';j.correction=ok?'':r.reason;
   r.decision=now();r.by=actor;r.outcome=ok?'Verified':'Returned for rework';
+  if(ok&&p.controlled)resetReview(j);
   if(ok&&!p.rehearsal){
    const affected=chain(jobs,j.i);
    // A late sign-off must still be recorded if a fixed downstream booking conflicts.
@@ -559,6 +631,7 @@ function apply(p,role,b,photos){
   const amount=rupees(b.amount);check(amount,'Enter the milestone value.');
   const reason=j.amount?str(b.reason,240):'Initial amount';
   j.terms??=[];j.terms.push({at:now(),prior:j.amount??null,amount,reason});j.amount=amount;delete j.bill;
+  if(p.controlled&&j.state==='Verified')resetReview(j);
   notifyTeam(p,['finance',j.vendorId],z,j,'Milestone amount updated','₹'+amount+' · Simulation');
   return audit('Contract value updated','Amount saved in the project ledger.');
  }
@@ -576,11 +649,17 @@ function apply(p,role,b,photos){
   const gate=settlementGate(z,j);
   if(gate!=='Eligible')return audit('Settlement refused',j.paid?'Duplicate blocked.':gate+' · Resolve the outstanding condition before settlement.');
   check(b.amount===j.amount,'Amount changed. Reopen the settlement review.',409);
+  if(p.controlled){
+   check(j.approval?.phase==='Authorized','Final administrator authorization is required.');
+   financialCheck(p,z,j);
+   j.approval.phase='Recorded';
+  }
   const invoice=j.bill;
   check(invoice&&invoice.id===b.bill&&invoice.rev===j.history.length&&invoice.amount===j.amount,'Prepare and confirm a current invoice.');
   check(costState(p).available>=invoice.net+invoice.retention,'Insufficient simulated escrow. Record a deposit first.');
   j.paid=now();j.receipt={bill:invoice.id,net:invoice.net,retention:invoice.retention,penalty:invoice.penalty,ref:'SIM-'+random().slice(0,12).toUpperCase(),amount:j.amount,at:j.paid,rev:j.history.length};
-  notifyTeam(p,['admin',j.vendorId],z,j,'Simulated settlement recorded',j.receipt.ref+' · ₹'+j.amount+' · No funds moved.');
+  if(p.controlled)j.approval.history.push({at:j.paid,role,action:'settle',phase:'Recorded',note:j.receipt.ref,amount:j.receipt.net});
+  notifyTeam(p,['admin',j.vendorId,p.controlled?'controller':null],z,j,'Simulated settlement recorded',j.receipt.ref+' · ₹'+j.amount+' · No funds moved.');
   return audit('Simulated settlement recorded',j.vendor+' · Revision '+j.history.length+' · '+j.receipt.ref+' · No funds moved.');
  }
 
@@ -599,6 +678,8 @@ async function response(p,version,role,message='',secret=null,env={}){
  }
  p.clock=istMinute();
  p.inbox=role==='citizen'?[]:inbox(p,role);
+ const identity=role;
+ if(role==='controller')role='finance';
  delete p.seenDays;delete p.notices;
  if(role==='admin'||role==='finance')p.escrow=costState(p);else delete p.funds;
  if(role==='citizen')p.vendors=[];
@@ -612,6 +693,7 @@ async function response(p,version,role,message='',secret=null,env={}){
   if(role==='finance'||role==='admin')for(const o of z.jobs){
    if(role==='finance'&&o.receipt&&destination(env,p,o))o.canTestTransfer=true;
    o.authorization=simulatedAuthorization(o,p.escrow.available);
+   if(p.controlled&&o.approval&&o.authorization.status==='Authorized'&&o.approval.phase!=='Authorized')o.authorization={status:o.approval.phase};
   }
   if(!['citizen','finance'].includes(role))z.handover=z.jobs.filter(assigned).flatMap(j=>transfers(z,j).filter(t=>!role.startsWith('vendor')||t.origin===role||t.receiver===role));
   for(const r of z.reports)if(r.public){
@@ -624,6 +706,7 @@ async function response(p,version,role,message='',secret=null,env={}){
   if(role.startsWith('vendor'))z.reports=[];
   for(const j of z.jobs){
    const own=role===j.vendorId;
+   if(!own&&!['admin','finance'].includes(role))delete j.approval;
    delete j.transfers;
    if(!['finance','admin'].includes(role)&&j.receipt)delete j.receipt.sandbox;
    if(!own&&!['admin','finance'].includes(role))delete j.bill;
@@ -640,13 +723,13 @@ async function response(p,version,role,message='',secret=null,env={}){
    if(role==='citizen'||role.startsWith('vendor'))delete j.paid;
    if(!own&&role!=='inspector'){
     if(role==='citizen'||role.startsWith('vendor')){j.history=[];delete j.correction;}
-    else for(const r of j.history){delete r.images;delete r.quality;delete r.tools;
+    else for(const r of j.history){delete r.images;delete r.quality;delete r.tools;delete r.analysis;
      for(const receipt of r.stamps||[])if(receipt?.geo){delete receipt.geo.lat;delete receipt.geo.lon;delete receipt.geo.tilt;delete receipt.geo.keyId;}
      if(role!=='admin'){delete r.reuseNote;delete r.times;delete r.fingerprints;delete r.stamps;}}
    }
   }
  }
- return json({project:p,version,role,message,links:role==='admin'&&secret?await tokens(p,secret):undefined});
+ return json({project:p,version,role:identity,message,links:role==='admin'&&secret?await tokens(p,secret):undefined});
 }
 export async function teamApi(request,db,env={}){
  try{
@@ -659,7 +742,7 @@ export async function teamApi(request,db,env={}){
   if(typeof b.op==='string'&&b.op.startsWith('public'))return await communityApi(db,b);
   if(b.op==='create'){
    check(Array.isArray(b.zones)&&b.zones.length>=1&&b.zones.length<=2);
-   const id=random(),secret=random(),p={id,...projectFields(b),cameraRequired:b.cameraRequired===true&&b.rehearsal!==true,rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
+   const id=random(),secret=random(),p={id,...projectFields(b),controlled:b.controlled===true||b.cameraRequired===true,cameraRequired:b.cameraRequired===true&&b.rehearsal!==true,rehearsal:b.rehearsal===true,daily:b.rehearsal!==true,vendors:[],zones:[],events:[]};
    for(const input of b.zones){const z=zoneOf(input,p);dailyHours(p,z);separated(p.zones,z);p.zones.push(z);}
    p.events.push({at:now(),stage:'Project created',scope:p.pin,actor:labels[0],reason:p.road+' · '+p.zones.length+' work zones · '+(p.rehearsal?'Rehearsal':'Field schedule · IST')});
    if(b.vendors!==undefined){
@@ -744,7 +827,7 @@ export async function teamApi(request,db,env={}){
   if(['approveDelay','assign','unassign','vendorAdd','schedule','dates','verify'].includes(b.op))assignmentChanges(p,normalize(before),b);
   const data=JSON.stringify(p);
   check(new TextEncoder().encode(data).length<1800000,'Demo project capacity reached. Export the audit log.');
-  const rosterChange=role==='admin'&&['vendorAdd','vendorRemove','vendorRename','assign'].includes(b.op);
+  const rosterChange=role==='admin'&&['enableReviews','vendorAdd','vendorRemove','vendorRename','assign'].includes(b.op);
   const access=JSON.parse(match.access);
   if(rosterChange){
    const keys=await tokens(p,secret);

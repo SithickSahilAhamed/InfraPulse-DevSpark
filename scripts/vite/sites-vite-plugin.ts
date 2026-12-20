@@ -37,6 +37,7 @@ export function sites({ portable }: { portable: boolean }): Plugin {
       await mkdir(outputDirectory, { recursive: true });
 
       await cp(hostingConfig, resolve(outputDirectory, "hosting.json"));
+      await cp(resolve(root, "drizzle"), resolve(outputDirectory, "drizzle"), { recursive: true });
       await cp(resolve(root, "drizzle"), resolve(root, "dist", "server", "drizzle"), {recursive:true});
     },
   };

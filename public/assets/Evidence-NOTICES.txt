@@ -1,0 +1,11 @@
+InfraPulse evidence screening
+Source and build instructions https://github.com/SithickSahilAhamed/InfraPulse-DevSpark
+OpenCV.js 4.11.0 via @techstark/opencv-js 4.11.0-release.1
+https://github.com/TechStark/opencv-js and https://opencv.org/ (Apache 2.0, OpenCV-LICENSE.txt)
+exifr 7.1.3 lite UMD https://github.com/MikeKovarik/exifr (MIT, exifr-LICENSE.txt)
+YOLO26m-cls AI vs Real by bstm01
+https://huggingface.co/bstm01/ai-vs-real-image-detector-yolo26
+Model card CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Ultralytics export metadata AGPL-3.0 https://github.com/ultralytics/ultralytics (see /LICENSE.txt)
+Modification: dynamic unsigned 8-bit weight quantization for on-device inference.
+Experimental classifier. Scores do not establish provenance.

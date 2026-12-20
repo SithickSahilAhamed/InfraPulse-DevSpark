@@ -1,0 +1,18 @@
+.evidenceReview,.eBusy,.eAssist{margin:16px 0;padding:clamp(12px,2vw,22px);border:1px solid #8193ac66;border-radius:16px;overflow-wrap:anywhere}
+.evidenceReview>.flex strong{font-size:1.2rem;letter-spacing:-.025em}
+.eCriterion{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;border-top:1px solid #8193ac45;padding:13px 0}
+.eCriterion small{grid-column:1/-1}
+.evidenceReview small,.eAssist p{font-size:.88rem;line-height:1.55}
+.eTag{font-size:.79rem;padding:5px 10px;border-radius:8px;font-weight:700;color:#77430a;background:#fff1cb}
+.eTag[data-state=Fail]{background:#ffe3df;color:#961b16}
+.eTag[data-state=Pass]{background:#dcfaed;color:#005941}
+.eOrigin,.eAssist{background:#738dff10;padding:14px;margin:12px 0;border-radius:12px;border-left:4px solid #678dfa}
+.eOrigin.eWarn{border-color:#e58c31}
+.eOrigin p,.eAssist p{margin:5px 0}
+.eBusy{display:grid;gap:10px}.eBusy progress{width:100%;accent-color:#008978}
+.eThread{max-height:19rem;overflow:auto;padding:0 6px;overflow-wrap:anywhere}
+.eThread p{border-bottom:1px solid #8193ac45;padding-bottom:9px}
+.approvalMeter{width:100%;height:9px;accent-color:#0c9485}
+.evidenceReview details{padding:12px 0;border-top:1px solid #8193ac42}
+.evidenceReview summary{cursor:pointer;font-weight:650}
+.evidenceReview .flex{flex-wrap:wrap}

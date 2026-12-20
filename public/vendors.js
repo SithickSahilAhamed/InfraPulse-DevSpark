@@ -2,6 +2,7 @@
 const contractorById=id=>project.vendors?.find(v=>v.id===id);
 const workFor=id=>project.zones.flatMap(z=>z.jobs.filter(j=>j.vendorId===id));
 const teamAccount=(id,p=project)=>{
+ if(id==='controller')return {id,label:'Administrator',role:'Finance',description:'Review Finance recommendations and authorize simulated payments.'};
  const v=p.vendors?.find(v=>v.id===id);
  if(v)return {id,label:v.name,role:'Vendor'};
  return accounts.find(a=>a.id===id&&a.role!=='Vendor');

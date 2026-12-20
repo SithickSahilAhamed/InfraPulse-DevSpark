@@ -56,7 +56,7 @@ function pairControls35(){
   pair.hidden=!two;single.hidden=two;$('#loadRoad').parentElement.hidden=two;
   for(const x of modes)x.setAttribute('aria-pressed',String(x===b));
  };
- form.onchange=()=>{out.replaceChildren();status.textContent='';};
+ form.onchange=()=>{out.replaceChildren();status.textContent='';if([...form.querySelectorAll('input')].every(x=>x.files.length))compare(false)};
  const demoButton=$('#pairExample35');
  demoButton.onclick=()=>{form.reset();compare(true);};
  form.onsubmit=e=>{e.preventDefault();compare(false);};
@@ -65,22 +65,22 @@ function pairControls35(){
   const files=[...form.querySelectorAll('input')].map(el=>el.files[0]);
   if(!practice&&files.some(f=>!f||!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>15000000)){status.textContent='Choose JPEG, PNG or WebP files up to 15 MB each.';return;}
   const inputs=[demoButton,...form.elements];inputs.forEach(x=>x.disabled=true);
-  status.textContent='Checking original files…';
+  status.innerHTML=EvidenceAI.meter('Checking original files…');
   try{
    const images=practice?[roadScene(0),roadScene(2,true)]:await Promise.all(files.map(f=>new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(f);})));
    const quality=await Promise.all(images.map(qualityCheck));
-   if(quality.some(q=>q.blank)){status.textContent='A uniform photo has too little detail for comparison. Replace it.';return;}
+   if(quality.some(q=>q.blank)){out.innerHTML=EvidenceAI.card({images,quality,results:[]});status.textContent='A uniform photo has too little detail for comparison. Replace it.';return;}
    const [a,b]=quality,delta=a.grid.map((v,i)=>b.grid[i]-v);
    const diff=delta.reduce((s,v)=>s+Math.abs(v),0)/64;
    const bits=[...a.signature].filter((v,i)=>v!==b.signature[i]).length;
    const same=images[0].split(',')[1]===images[1].split(',')[1],similar=bits<=4&&diff<8;
    const flag=same?'Duplicate file · choose distinct stages':similar?'Possible repeat view · check the originals':'Distinct views · confirm the work manually';
-   const review=quality.some(q=>q.focus<20||q.mean<40||q.mean>222||q.contrast<14||q.width<320||q.height<240);
-   out.innerHTML=`${practice?'<p class="note blue">Practice illustrations only · No site evidence or approval.</p>':''}<div class="note ${similar||review?'warn':'blue'}"><b>${flag}</b><p>${Math.round(diff*100/255)}% change in average cell brightness · ${delta.filter(v=>Math.abs(v)>55).length} of 64 cells changed substantially. This does not measure completion.</p>${review?'Low quality detected. Check resolution, lighting and focus.':''}</div>
+   const weakPair=quality.some(q=>q.focus<20||q.mean<40||q.mean>222||q.contrast<14||q.width<320||q.height<240);
+   out.innerHTML=`${practice?'<p class="note blue">Practice illustrations only · No site evidence or approval.</p>':''}<div class="note ${similar||weakPair?'warn':'blue'}"><b>${flag}</b><p>${Math.round(diff*100/255)}% change in average cell brightness · ${delta.filter(v=>Math.abs(v)>55).length} of 64 cells changed substantially. This does not measure completion.</p>${weakPair?'Low quality detected. Check resolution, lighting and focus.':''}</div>
     <div class="reviewImages">${quality.map((q,i)=>'<figure><figcaption><b>'+(i?'After':'Before')+'</b><span>'+q.width+' × '+q.height+' · '+esc(q.note)+'</span></figcaption><div><img alt="'+(i?'After':'Before')+' original" src="'+images[i]+'"></div></figure>').join('')}</div>
     <div id="pairObjects35"></div>${surfaceView({screen:{},images:[images[0],null,images[1]],quality:[a,null,b],activity:'Site work'})}`;
-   if(same){status.textContent='Analysis stopped. Identical image data.';return;}
-   status.textContent='Running YOLOv8 on both originals…';
+   if(same){out.insertAdjacentHTML('afterbegin',EvidenceAI.card({images,quality,results:[]}));status.textContent='Analysis stopped. Identical image data.';return;}
+   status.innerHTML=EvidenceAI.meter('Running YOLOv8 on both originals…');
    await loadBundle();
    const boxes=[await Vision.detect(images[0]),await Vision.detect(images[1])];
    if(!pair.isConnected)return;
@@ -91,7 +91,11 @@ function pairControls35(){
    });
    const summary=out.querySelector('#pairObjects35');
    summary.innerHTML='<div class="flex between space"><b>Before / after · '+esc(Vision.summary(boxes))+'</b><button type="button" aria-pressed="false">Show AI overlays</button></div>';
-   const record={results:boxes,quality,illustrated:practice};
+   const record={images,results:boxes,quality,illustrated:practice};
+   record.analysis=await EvidenceAI.inspect(images,msg=>status.innerHTML=EvidenceAI.meter(msg),practice,files);
+   const prior=(project?.zones||[]).flatMap(z=>z.jobs.flatMap(j=>j.history.flatMap(r=>r.analysis?.prints||[])));
+   record.prior=previousFeatures(record.analysis.prints||[],prior);
+   out.insertAdjacentHTML('afterbegin',EvidenceAI.card(record,jobs?.[role==='Inspector'?review:current]));
    summary.insertAdjacentHTML('beforeend',SiteReview.panel(record,['Before','After']));
    SiteReview.bind(summary,record,['Before','After'],[...imgs],scans=>imgs.forEach((img,i)=>{
     Vision.draw(img.nextElementSibling,img,[...boxes[i],...scans[i].map(o=>({...o,tool:true}))]);

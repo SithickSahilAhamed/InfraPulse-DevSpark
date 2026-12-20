@@ -72,7 +72,7 @@ function invitation(r){
 }
 function inviteTeam(){
  if(!shared?.links)return;
- const ids=['admin',...project.vendors.map(v=>v.id),'inspector','finance','citizen'];
+ const ids=['admin',...project.vendors.map(v=>v.id),'inspector','finance','citizen',...(project.controlled?['controller']:[])];
  openSheet('Invite your team',`<p><b>First, save your Project Manager link.</b> Then select Copy link beside each teammate’s role and send it privately. They can open it directly on their device. Anyone with the link can act in that role.</p>
  <div class="flex space"><button data-fleet="addVendor">+ Add vendor</button><button class="primary" data-fleet="assign">+ Assign work</button></div>
  <div class="inviteList">${ids.map(id=>{
@@ -191,7 +191,7 @@ async function sendTeam(op,extra={}){
   if(sending)body.evidence=await shareEvidence(sending.draft);
   const data=await submitOperation(body);
   if(sending)removeFieldDraft(sending);
-  if(['compareReport','transfer','fund','bill','retention','award','settle','freeze','release','decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
+  if(['approval','compareReport','transfer','fund','bill','retention','award','settle','freeze','release','decline','extension','approveDelay','rejectDelay','withdrawDelay','seen','schedule','publish','plan','dates','progress','vendorAdd','vendorRename','vendorRemove','assign','unassign'].includes(op))sheet.close();
   const addedZone=op==='vendorAdd'&&body.vendors?.find(v=>v.work)?.work.zone;
   await adopt(data,body.plan?.code||addedZone);
   if(op==='seen')openInbox();
@@ -228,7 +228,7 @@ async function shareEvidence(d){
   for(const o of [...results[k],...(tools?.[k]||[])]){o.x*=c.width/im.width;o.r*=c.width/im.width;o.y*=c.height/im.height;o.b*=c.height/im.height;}
   images.push(preview);
  }
- return {consent,sharePublic:$('#publicConsent')?.checked===true,images,results,tools,times:d.times,quality:d.quality,geo:d.geo,stamps:d.stamps};
+ return {consent,analysis:d.analysis,sharePublic:$('#publicConsent')?.checked===true,images,results,tools,times:d.times,quality:d.quality,geo:d.geo,stamps:d.stamps};
 }
 
 
