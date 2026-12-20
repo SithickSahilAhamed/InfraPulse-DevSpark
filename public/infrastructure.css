@@ -570,3 +570,13 @@ body:has(#loginPage.driving)::after{content:"";position:fixed;inset:0;z-index:10
  #loginPage .loginArt .yard{margin-bottom:auto}
  #loginPage .loginArt .demoLine{margin-bottom:auto;padding-bottom:22px}
 }
+
+.sceneAudit :is(canvas,select,input){max-width:100%}
+.sceneAudit canvas{display:block;width:100%;max-width:680px;height:auto;border-radius:10px;margin-block:12px}
+.sceneAudit canvas[tabindex]{cursor:crosshair}
+.sceneAudit canvas:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.sceneAudit .flex{align-items:end;gap:10px;flex-wrap:wrap}
+.sceneAudit .flex>*{min-width:0;max-width:100%}
+.sceneAudit :is(button,select){min-height:44px}
+#readback{display:block;font-weight:650;margin-top:6px}
+@media(max-width:520px){.sceneAudit .flex>*{flex:1 1 100%}}

@@ -51,20 +51,41 @@ function schedulePanel(){
  }).join('')}</div><p class="small">Critical paths use contract durations and explicit dependencies in calendar days. Float is the spare time before the longest chain changes. The bars use actual bookings, including gaps. Same-vendor overlaps indicate possible resource conflicts.</p>`;
 }
 const portfolio=new Map();
-let departmentView='',cityMap=null,showScene=0;
+// Compare only projects the manager has explicitly opened or linked.
+function linkedOverlap(a,b){
+ const stamp=t=>t.slice(0,10)+' '+t.slice(10);
+ const valid=s=>s.from.length===15&&s.to.length===15&&s.from<s.to;
+ let nearby=false;
+ for(const z of a.zones)for(const t of b.zones){
+  if(!(distance(z,t)<z.radius+t.radius))continue;
+  nearby=true;
+  for(const x of a.slots.filter(s=>s.zone===z.code&&valid(s))){
+   const y=b.slots.find(s=>s.zone===t.code&&valid(s)&&x.from<s.to&&s.from<x.to);
+   if(y){
+    const from=x.from>y.from?x.from:y.from,to=x.to<y.to?x.to:y.to;
+    return 'Overlapping reservations · '+a.name+' '+z.code+' ('+x.name+') and '+b.name+' '+t.code+' ('+y.name+') · '+stamp(from)+' – '+stamp(to)+' IST. Coordinate before dispatch.';
+   }
+  }
+ }
+ return nearby?a.name+' and '+b.name+' have intersecting zone boundaries. Check work windows.':'';
+}
+let pinView='',departmentView='',cityMap=null,showScene=0;
 function commandPanel(){
  const records=[{...briefData(project),id:project.id},...Array.from(portfolio,([id,o])=>({...o.data,id,error:o.error}))];
- const departments=[...new Set(records.map(x=>x.department))].sort();
+ const pins=[...new Set(records.map(x=>String(x.pin)))].sort();
+ if(!pins.includes(pinView))pinView='';
+ const selected=records.filter(x=>!pinView||String(x.pin)===pinView);
+ const departments=[...new Set(selected.map(x=>x.department))].sort();
  if(!departments.includes(departmentView))departmentView='';
- const display=records.filter(x=>!departmentView||departmentView===x.department);
+ const display=selected.filter(x=>!departmentView||departmentView===x.department);
  const aggregate=(list,k)=>list.reduce((s,o)=>s+(o[k]||0),0);
  const warnings=[];
  for(const [i,a] of display.entries())for(const b of display.slice(i+1)){
-  if(a.zones.some(z=>b.zones.some(t=>distance(z,t)<z.radius+t.radius)))warnings.push(a.name+' and '+b.name+' have intersecting zone boundaries. Check work windows.');
+  const overlap=linkedOverlap(a,b);if(overlap)warnings.push(overlap);
   if(a.slots.some(s=>b.slots.some(t=>t.name.toLowerCase()===s.name.toLowerCase()&&s.from<t.to&&t.from<s.to)))warnings.push(a.name+' and '+b.name+' share a contractor name and time window. Confirm crew capacity.');
  }
  return deskHeading('Command centre','Linked Project Manager sessions in this tab. Use fictional projects. Linked data refreshes every 30 seconds.',false)+
- `<div class="flex"><button id="linkSite" class="primary">Link project</button><button id="reloadSites">Refresh projects</button><select id="departmentView" aria-label="Department"><option value="">All departments</option>${departments.map(v=>'<option '+(v===departmentView?'selected':'')+'>'+esc(v)+'</option>').join('')}</select></div>`+
+ `<div class="flex"><button id="linkSite" class="primary">Link project</button><button id="reloadSites">Refresh projects</button><select id="pinView" aria-label="PIN code"><option value="">All PIN codes</option>${pins.map(v=>'<option value="'+esc(v)+'" '+(v===pinView?'selected':'')+'>PIN '+esc(v)+'</option>').join('')}</select><select id="departmentView"  aria-label="Department"><option value="">All departments</option>${departments.map(v=>'<option '+(v===departmentView?'selected':'')+'>'+esc(v)+'</option>').join('')}</select></div>`+
  deskTiles([['Projects',display.length],['Verified',aggregate(display,'done')+' / '+aggregate(display,'total')],['High risk',aggregate(display,'risk')],['Open reports',aggregate(display,'open')]])+
  riskLegend35(display)+`<div id="cityMap" aria-label="Project locations"></div><p hidden>Street layer unavailable. Use the project list below.</p>${warnings.map(s=>'<p class="note warn">'+esc(s)+'</p>').join('')}`+
  tableBox(['Project','Department','Progress','Forecast','Risk','Session'],display.map(o=>`<tr><td><b>${esc(o.name)}</b><small>PIN ${esc(o.pin)} · ${o.zones.length} zones</small></td><td>${esc(o.department)}</td><td>${o.done} / ${o.total}</td><td>${formatDay(o.finish)}</td><td>${o.risk} high · ${o.open} reports</td><td>${o.id===project.id?'Current':(o.error?'<b>Stale data</b>':'')+'<button data-switch="'+o.id+'">Open</button> <button data-unlink="'+o.id+'">Unlink</button>'}</td></tr>`))+
@@ -74,7 +95,7 @@ function commandPanel(){
  }));
 }
 function cityControls(){
- const sites=[briefData(project),...Array.from(portfolio.values(),o=>o.data)].filter(s=>!departmentView||s.department===departmentView);
+ const sites=[briefData(project),...Array.from(portfolio.values(),o=>o.data)].filter(s=>(!pinView||String(s.pin)===pinView)&&(!departmentView||s.department===departmentView));
  const node=$('#cityMap'),bounds=L.latLngBounds([]);
  cityMap=buildMap(node,[sites[0].zones[0].lat,sites[0].zones[0].lon],13);
  for(const s of sites)for(const z of s.zones){
@@ -90,6 +111,7 @@ function cityControls(){
  }
  cityMap.fitBounds(bounds,{padding:[26,26],maxZoom:16});
  $('#heat35').onclick=()=>{showHeat35=!showHeat35;renderDesk();};
+ $('#pinView').onchange=e=>{pinView=e.target.value;departmentView='';renderDesk()};
  $('#departmentView').onchange=e=>{departmentView=e.target.value;renderDesk();};
  $('#linkSite').onclick=()=>{
   openSheet('Link another project',`<form id="linkForm"><label>Private Project Manager link<input id="remoteProject" type="password" required autocomplete="off"></label><p>Use only links you manage. This tab forgets linked projects when you reload or sign out. A link gives full manager access.</p><p id="planError" role="alert"></p><button class="primary">Link project</button></form>`);
@@ -97,7 +119,7 @@ function cityControls(){
    e.preventDefault();const f=e.target,key=$('#remoteProject').value.trim().split('#join=').at(-1).split('~')[0];
    if(!/^[a-f0-9]{32}\.admin\.[a-f0-9]{32}$/.test(key)||key===shared.key)return $('#planError').textContent='Use the manager link for a different project.';
    try{const p=await requestTeam({op:'summary'},key);if(!f.isConnected)return;
-    portfolio.set(p.id,{key,data:p.summary,version:p.version,clock:p.clock});departmentView='';sheet.close();renderDesk();
+    portfolio.set(p.id,{key,data:p.summary,version:p.version,clock:p.clock});pinView=departmentView='';sheet.close();renderDesk();
    }catch{if(f.isConnected)$('#planError').textContent='Could not link this project. Check access.';}
   };
  };

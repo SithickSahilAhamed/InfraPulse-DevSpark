@@ -229,7 +229,7 @@ function schedule(){
 function conflict(){
  const attempt={...jobs[1],startDate:jobs[0].startDate,endDate:jobs[0].endDate,start:jobs[0].start,end:jobs[0].end};
  const holder=jobs.find(j=>overlapping(attempt,j));
- if(holder)refuse('Allocation refused',attempt,attempt.vendor+' cannot book '+zone.code+'. '+holder.vendor+' holds '+slot(holder)+'. Choose another window or zone.');
+ if(holder)refuse('Allocation refused',attempt,attempt.vendor+' cannot book '+zone.code+'. '+holder.vendor+' holds '+slot(holder)+'. Keep '+attempt.vendor+' in its assigned slot '+slot(jobs[1])+'. Required sign-offs still apply.');
 }
 function pending(j,zoneJobs=jobs){
  const unresolved=[],seen=new Set(),remaining=[...j.needs];
@@ -292,13 +292,29 @@ function cards(publicView=false){
    ${!publicView?actuals(j):''}${shared&&!publicView&&canMove(j)?`<button class="text space" data-fleet="assign" data-i="${j.i}">Edit assignment</button>`:''}</article>`;
  }).join('')+'</div>';
 }
+function demoGuide(){
+ if(shared)return '';
+ const first=jobs[0],entry=first?.history.at(-1);
+ const next=!first?'Add work in Edit plan':!assigned()?'Schedule work, then try a conflicting allocation':
+  first.state==='In review'?'Inspector · Compare photos and confirm the site measurement':
+  first.state!=='Verified'?first.vendor+' · Start work and analyze the three practice images':
+  openReports(first).length?'Inspector · Review the open report before settlement':
+  first.paid?'Continue with the next eligible activity':'Citizen · Report a discrepancy, then show the hold in Finance';
+ return `<details class="note blue"><summary>Practice walkthrough · ${esc(zone.code)} · PIN ${esc(project.pin)}</summary>
+ <p><b>Next step</b> · ${esc(next)}</p>
+ <ol><li>Project Manager · Schedule one zone and test the clash. Check the reserved dates below.</li>
+ <li>Vendor · Submit Before, During and After evidence. Sign out to change roles in this tab.</li>
+ <li>Inspector · Check the 85/100 photo threshold and the contract minimum separately. Try a below-minimum reading first.</li>
+ <li>Citizen · Report an issue before payment. Finance shows the hold until the inspector resolves it.</li></ol>
+ <p>First milestone · ${esc(first?.state||'No work')} · ${entry?.screen?'Evidence '+entry.screen.score+'/100':'No score yet'}. Practice uses simulated settlement and permits starts outside field windows.</p></details>`;
+}
 function plannerView(){
  const action=!shared&&!assigned()?button('schedule','Schedule work','primary','Planner'):'';
  const open=reports.filter(r=>!r.closed).length;
  return title('Work sequence','Exclusive access on '+zone.code+' · Planned dates in IST',
    (!shared&&jobs.some(canMove)?button('dates','Edit schedule','','clock'):'')+
    (assigned()?button('planSummary','View plan')+(fieldMode()||jobs.length<2?'':button('conflict','Try conflicting allocation','','conflict')):button('edit',shared?'Edit zone':'Edit plan','','Planner'))+action)+
-   (open?'<div class="note warn flex between">'+open+' unresolved citizen report(s) on '+zone.code+'</div>':'')+cards()+
+   demoGuide()+(open?'<div class="note warn flex between">'+open+' unresolved citizen report(s) on '+zone.code+'</div>':'')+cards()+
    '<section class="panel overview">'+title('Project overview',esc(project.road)+' · PIN '+project.pin,button('reportPrint','Print progress report','','download'))+
    project.zones.map((z,i)=>`<div class="flex between line"><b>${esc(z.code+' · '+z.name)}</b><span>${z.jobs.filter(j=>j.state==='Verified').length}/${z.jobs.length} verified</span><span>${esc(z.jobs.find(onSite)?.vendor||'No crew on site')}</span>${button('zone',z===zone?'Selected':'Open zone','text','',ref(i)+(z===zone?' disabled':''))}</div>`).join('')+'</section>';
 }
@@ -412,7 +428,7 @@ function photos(d,editable=false) {
       ${boxes?'<p class="small">'+(boxes.map(o=>o.label+' '+Math.round(o.score*100)+'%').join(' · ')||'No supported objects detected.')+'</p>':''}
       ${captureInfo(d,i)}${editable?captureTools(d,i,side):''}</figure>`;
   }).join('');
-  return '<div class="pair triplet">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(d.results?SiteReview.panel(d,reviewLabels):'')+(d.results||editable?captureNotes():'')+(shared&&d.results?surfaceView(d)+screenCard(d):'');
+  return '<div class="pair triplet">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(d.results?SiteReview.panel(d,reviewLabels):'')+(d.results||editable?captureNotes():'')+(d.results&&d.screen?screenCard(d)+surfaceView(d)+sceneOptions(d):'');
 }
 function paintBoxes(d,root=$('#view')){attachOverlay(d,root);}
 function historyView(j) {
@@ -487,7 +503,7 @@ async function runAI() {
     }
     d.illustrated=d.images.some(src=>src.startsWith('data:image/svg'));
     d.results=pair;
-    if(shared)d.screen=screenEvidence(d.quality,pair,d.illustrated);
+    d.screen=screenEvidence(d.quality,pair,d.illustrated);
     d.msg='Analysis complete · Inspector review required';
   } catch(error) {
     console.error(error);
@@ -507,7 +523,7 @@ function submit(){
  if(shared&&d.stamps?.some(t=>t?.pending)){syncStages();return notice('Wait for photo receipts to sync. Check device location and submit again.',true);}
  if(shared)return sendTeam('submit',{i:current});
  const r={at:stamp(),rev:j.history.length+1,vendor:j.vendor,segment:j.site,activity:j.name,images:d.images,times:d.times,stamps:d.stamps,
-  geo:d.geo,quality:d.quality,results:d.results,tools:d.tools,outcome:'In review',illustrated:d.images.some(src=>src.startsWith('data:image/svg'))};
+  geo:d.geo,screen:d.screen,quality:d.quality,results:d.results,tools:d.tools,outcome:'In review',illustrated:d.images.some(src=>src.startsWith('data:image/svg'))};
  j.history.push(r);j.state='In review';review=j.i;j.draft=draft();
  log('Evidence submitted',j,'Revision '+r.rev+(r.illustrated?' · Includes illustration':' · Local images')+' · '+Vision.summary(r.results)+' · '+(r.geo?.msg||'Unverified location'));
  update('Revision '+r.rev+' submitted. Awaiting inspection.');
@@ -527,7 +543,7 @@ function inspectorView(){
  html+='<b>Revision '+r.rev+' · Submitted '+local(r.at)+'</b><p>'+(r.illustrated?'Includes rehearsal illustrations':shared?'Shared previews':'Local photos')+' · '+esc(r.geo?.msg||'Location unverified')+'</p>'+photos(r)+limits();
  if(j.state==='In review'){
   html+='<h3 class="space">Inspector checklist</h3><p>'+esc(j.spec)+'</p>'+
-   '<div class="note blue"><b>Contract minimum · '+measurement(j)+'</b><label>Recorded measurement ('+esc(j.unit||metrics[j.i][1])+')<input type="number" min="0" step="any" id="measured" placeholder="Enter site record"></label><span class="small">Enter the site record. YOLOv8 cannot measure this.</span></div>'+
+   '<div class="note blue"><b>Contract minimum · '+measurement(j)+'</b><label>Recorded measurement ('+esc(j.unit||metrics[j.i][1])+')<input type="text" inputmode="decimal" autocomplete="off" id="measured" aria-describedby="readback" placeholder="Enter site record"></label><span class="small">Enter the site record. YOLOv8 cannot measure this.</span><span class="small" id="readback" role="status"></span></div>'+
    j.checks.map((check,i)=>'<label><input type="checkbox" id="check'+i+'">'+esc(check)+'</label>').join('')+
    (shared?'<label><input type="checkbox" id="safetyReview">I inspected site safety, checked each stage for reuse and reviewed all visual alerts.</label>':'')+
    (shared&&r.stamps?.some(t=>t.geo.offline)?'<label class="note warn"><input type="checkbox" id="offlineChecked"> I verified offline capture times against independent work records.</label>':'')+
@@ -537,14 +553,24 @@ function inspectorView(){
  }else if(j.state==='Verified')html+='<div class="flex">'+button('cert','Print certificate','space','download',ref(j.i))+'</div>';
  return html+historyView(j)+'</section>';
 }
+function siteReading(raw){
+ const text=raw.trim().replace(',','.');
+ return /^(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(text)?Number(text):NaN;
+}
+document.addEventListener('input',e=>{
+ if(e.target.id!=='measured')return;
+ const j=jobs[review],v=siteReading(e.target.value),unit=j.unit||metrics[j.i][1];
+ const valid=Number.isFinite(v)&&v<= (unit==='%'?100:1000000);
+ $('#readback').textContent=valid?' Recorded '+v+' '+unit+' · '+(v>=j.minimum?'Meets':'Below')+' minimum of '+j.minimum+' '+unit:' Enter a valid measurement in '+unit+'.';
+});
 function decide(verify){
  const j=jobs[review],r=j.history.at(-1);
  if(role!=='Inspector'||j.state!=='In review'||!r)return;
- const reason=$('#reason').value.trim(),value=$('#measured').valueAsNumber;
+ const reason=$('#reason').value.trim(),value=siteReading($('#measured').value);
  if(!verify&&!reason)return refuse('Return refused',j,'Enter the reason for rework.');
  if(verify&&!j.checks.every((_,i)=>$('#check'+i).checked))return refuse('Verification refused',j,'Confirm both inspector checks for revision '+r.rev+'.');
- if(verify&&(!Number.isFinite(value)||value<j.minimum||(j.unit||metrics[j.i][1])==='%'&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
- if(shared&&verify&&!r.screen?.pass)return refuse('Verification refused',j,'Return the evidence for fresh photos. This submission did not pass screening.');
+ if(verify&&(!Number.isFinite(value)||value>1000000||value<j.minimum||(j.unit||metrics[j.i][1])==='%'&&value>100))return refuse('Verification refused',j,'Check the recorded value against '+measurement(j)+'. Return noncompliant work for correction.');
+ if(verify&&(shared||r.screen)&&!r.screen?.pass)return refuse('Verification refused',j,'Return the evidence for fresh photos. This submission did not pass screening.');
  if(shared&&verify&&!$('#safetyReview').checked)return refuse('Verification refused',j,'Confirm safety and evidence review.');
  if(shared)return sendTeam(verify?'verify':'return',{i:review,rev:r.rev,value,reason,reuseNote:$('#reuseNote')?.value,safety:verify,offlineChecked:$('#offlineChecked')?.checked===true,approvedPublic:$('#releasePublic')?.checked===true,checks:verify});
  r.reason=verify?j.checks.join(' · ')+' · '+j.spec+' · '+metrics[j.i][0]+' '+value+' '+metrics[j.i][1]:reason;

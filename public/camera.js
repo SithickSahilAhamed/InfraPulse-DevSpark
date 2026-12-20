@@ -10,6 +10,7 @@ function captureInfo(record,i){
  const proof=!shared?'Device record only':s?.pending?'Receipt pending':s&&record.rev?'Photo matches receipt':s?'Receipt issued':record.rev?'Upload fingerprint recorded':'No capture receipt';
  return `<div class="captureInfo"><strong>${isCamera?'In-app camera':'File upload'}</strong>
  <span>${isCamera?'Captured':'Added'} · ${local(g?.captured||record.times[i])}</span>
+ ${isCamera?'<span>'+ (g.tilt?'Pitch '+esc(String(g.tilt.pitch))+'° · Roll '+esc(String(g.tilt.roll))+'°':'Orientation unavailable')+' · Device reported</span>':''}
  ${points}<span>${esc(result)}</span>
  ${s&&shared&&!s.pending?'<span>Server · '+local(s.at)+'</span>':''}
  <span>${esc(proof)}</span>
@@ -47,12 +48,28 @@ async function captureStage(side){
  openSheet(reviewLabels[side]+' · '+esc(j.name),`<div id="cameraPanel">
  <video autoplay playsinline muted aria-label="Live camera preview"></video>
  <p>Only the photo you take is saved. Allow the camera and GPS. The inspector can see capture coordinates and time. The public board does not show these coordinates.</p>
- <p id="cameraStatus" role="status">Opening camera…</p>
+ <button type="button" id="tiltOpt">Include device tilt</button>
+ <p id="tiltStatus" class="small">Optional · Share pitch and roll with this photo. Browser readings are not hardware attestation.</p>
+ <p id="cameraStatus"  role="status">Opening camera…</p>
  <div class="flex between"><button type="button" data-act="closeSheet">Cancel</button><button type="button" class="primary" id="shutter" disabled>Take photo</button></div></div>`);
  const video=$('#cameraPanel video'),message=$('#cameraStatus'),button=$('#shutter');
- let stream,closed=false;
+ let stream,closed=false,tilt;
+ const tiltStatus=$('#tiltStatus'),opt=$('#tiltOpt');
+ function readTilt({beta,gamma}){
+  if(!Number.isFinite(beta)||!Number.isFinite(gamma))return;
+  tilt={pitch:Math.round(beta),roll:Math.round(gamma),time:performance.now()};
+  tiltStatus.textContent='Pitch '+tilt.pitch+'° · Roll '+tilt.roll+'°';
+ }
+ opt.onclick=async()=>{
+  try{
+   if(!window.DeviceOrientationEvent||DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error();
+   if(closed)return;
+   window.addEventListener('deviceorientation',readTilt);
+   opt.hidden=true;tiltStatus.textContent='Waiting for sensor · You can still capture without tilt.';
+  }catch{tiltStatus.textContent='Tilt unavailable. Camera and GPS remain available.';}
+ };
  const stop=()=>{stream?.getTracks().forEach(track=>track.stop());video.srcObject=null;};
- const cleanup=()=>{closed=true;stop();window.removeEventListener('pagehide',cleanup);document.removeEventListener('visibilitychange',hide);};
+ const cleanup=()=>{closed=true;window.removeEventListener('deviceorientation',readTilt);stop();window.removeEventListener('pagehide',cleanup);document.removeEventListener('visibilitychange',hide);};
  const hide=()=>{if(document.hidden&&sheet.open&&video.isConnected)sheet.close();};
  window.addEventListener('pagehide',cleanup);document.addEventListener('visibilitychange',hide);
  sheet.addEventListener('close',cleanup,{once:true});
@@ -67,6 +84,7 @@ async function captureStage(side){
   if(closed||d.busy||jobs[current]!==j||j.draft!==d)return;
   button.disabled=d.busy=true;
   try{
+   const angle=tilt&&performance.now()-tilt.time<2000?{pitch:tilt.pitch,roll:tilt.roll}:null;
    const captured=stamp(),jpeg=cameraFrame(video);
    message.textContent='Recording time and checking GPS…';
    const geo=await getFix(z,!z.strict);
@@ -74,6 +92,7 @@ async function captureStage(side){
    if(Math.abs(Date.parse(geo.at)-Date.parse(captured))>30000)throw Error('Location reading is too old. Retake the photo.');
    if(d.images.some((x,i)=>i!==side&&x===jpeg))throw Error('Duplicate frame. Capture a different view.');
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(jpeg))),x=>x.toString(16).padStart(2,'0')).join('');
+   if(angle)geo.tilt=angle;
    const point={...geo,source:'camera',captured};
    let proof={geo:point,at:captured,digest};
    if(shared){

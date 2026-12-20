@@ -53,9 +53,15 @@ function moneyForm(j,op){
   sendTeam(op,{i:j.i,zone:j.site,bill:j.bill?.id,amount:award?$('#awardValue').valueAsNumber:j.amount,reason});
  };
 }
+function authorizationSummary(j){
+ const a=j.authorization;
+ if(!a||j.gate!=='Eligible')return '';
+ if(a.status!=='Authorized')return '<p class="small">Simulated authorization · '+esc(a.status)+'</p>';
+ return '<div class="note blue"><b>Simulated authorization · '+esc(a.reference)+'</b><p>Revision '+a.revision+' · Evidence '+a.score+'/100 · Net '+cash(a.net)+'</p><p>Finance confirmation required. Balance and holds are rechecked before recording.</p></div>';
+}
 function settlementList(){
  return title('Settlement eligibility','Finance simulation · Checked on the server at settlement.',button('reportPrint','Print progress report'))+
- '<div class="grid">'+jobs.map(j=>`<article class="card"><h3>${esc(j.vendor)}</h3><p>${esc(j.name)} · ${slot(j)}</p><b>${cash(j.amount)}</b><p>${coloured(j.gate)}</p>${moneyButtons(j)}</article>`).join('')+'</div>';
+ '<div class="grid">'+jobs.map(j=>`<article class="card"><h3>${esc(j.vendor)}</h3><p>${esc(j.name)} · ${slot(j)}</p><b>${cash(j.amount)}</b><p>${coloured(j.gate)}</p>${authorizationSummary(j)}${moneyButtons(j)}</article>`).join('')+'</div>';
 }
 function paymentsDesk(list){
  const active=list.filter(j=>j.state!=='Unscheduled');

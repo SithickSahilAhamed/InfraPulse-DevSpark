@@ -60,7 +60,7 @@ function screenCard(r){
  const s=r.screen;
  const panels=s.regions.map(region=>`<div class="diffMini"><strong>${region.pair}</strong><span>${region.change}% brightness change</span><div class="heat" aria-label="${region.cells.length} darker areas">${Array.from({length:64},(_,i)=>'<span class="'+(region.cells.includes(i)?'heatOn':'')+'"></span>').join('')}</div></div>`).join('');
  return `<section class="screenCard">${r.reuseNote?'<p class="reviewFlag">Original file check · '+esc(r.reuseNote)+'</p>':''}${r.stamps?.some(t=>t?.geo?.offline)?'<p class="reviewFlag">Delayed upload · Offline capture times are reported by the device. Receipts show sync times.</p>':''}<div class="flex between"><div><b>Evidence quality · ${r.illustrated?'Rehearsal':'Photo screening'}</b>
- <p>${esc(s.recommendation)}</p></div><strong class="screenScore ${s.pass?'ok':'attention'}">${s.score}/100</strong></div>
+ <p>Threshold 85/100 · Each stage ≥ 60 · Photo usability only</p><p>${esc(s.recommendation)}</p></div><strong class="screenScore ${s.pass?'ok':'attention'}">${s.score}/100</strong></div>
  <div class="stageScores">${s.scores.map((v,i)=>`<div><b>${reviewLabels[i]} · ${v}</b><progress max="100" value="${v}"></progress>${r.quality?.[i]?`<small>Light ${r.quality[i].mean} · Focus ${r.quality[i].focus}</small>`:''}</div>`).join('')}</div>
  ${[...s.findings,...s.warnings].map(w=>'<p class="reviewFlag">'+esc(w)+'</p>').join('')}
  <details><summary>Compare stages & see score rules</summary><div class="changeGrid">${panels}</div>

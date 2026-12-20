@@ -413,7 +413,7 @@ function apply(p,role,b,photos){
   publish(p,b.settings);
   return jobs.length+' assignment'+(jobs.length===1?'':'s')+' scheduled on '+z.code+'.';
  case 'conflict':
-  allow('admin');check(jobs.length>=2&&jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'.',jobs[1]);
+  allow('admin');check(jobs.length>=2&&jobs.every(assigned));return audit('Allocation refused',jobs[0].vendor+' holds '+windowLabel(jobs[0])+' on '+z.code+'. Keep '+jobs[1].vendor+' in its assigned slot '+windowLabel(jobs[1])+'. Required sign-offs still apply.',jobs[1]);
  case 'start':{
   vendor();check(j.state==='Scheduled','This package cannot be started now.');
   check(j.response?.status==='Accepted','Accept this assignment before requesting a start.');
@@ -603,6 +603,10 @@ async function response(p,version,role,message='',secret=null){
  if(role==='inspector')p.events=p.events.filter(e=>!['Simulated deposit','Simulated retention released','Invoice prepared','Simulated settlement recorded','Contract value updated','Finance hold placed','Finance hold lifted'].includes(e.stage));
  for(const z of p.zones){
   if(['admin','finance'].includes(role)||role.startsWith('vendor'))for(const o of z.jobs)if(role===o.vendorId||role==='admin'||role==='finance')o.gate=settlementGate(z,o);
+  // Recompute on each read. This does not reserve funds or bypass finance.
+  if(role==='finance'||role==='admin')for(const o of z.jobs){
+   o.authorization=simulatedAuthorization(o,p.escrow.available);
+  }
   if(!['citizen','finance'].includes(role))z.handover=z.jobs.filter(assigned).flatMap(j=>transfers(z,j).filter(t=>!role.startsWith('vendor')||t.origin===role||t.receiver===role));
   for(const r of z.reports)if(r.public){
    delete r.digest;delete r.nonce;delete r.ticket;
@@ -630,7 +634,7 @@ async function response(p,version,role,message='',secret=null){
    if(!own&&role!=='inspector'){
     if(role==='citizen'||role.startsWith('vendor')){j.history=[];delete j.correction;}
     else for(const r of j.history){delete r.images;delete r.quality;delete r.tools;
-     for(const receipt of r.stamps||[])if(receipt?.geo){delete receipt.geo.lat;delete receipt.geo.lon;}
+     for(const receipt of r.stamps||[])if(receipt?.geo){delete receipt.geo.lat;delete receipt.geo.lon;delete receipt.geo.tilt;}
      if(role!=='admin'){delete r.reuseNote;delete r.times;delete r.fingerprints;delete r.stamps;}}
    }
   }
@@ -979,6 +983,8 @@ async function stampStage(p,role,b,secret){
   const at=Date.parse(b.captured);
   check(stamp.geo&&Math.abs(at-Date.parse(b.geo.at))<=30000&&at>=Date.parse(j.startedAt)-15000,'Retake the photo with a fresh location reading.');
   if(!stamp.geo.offline)check(at<=Date.now()+15000&&Date.now()-at<120000,'Capture time expired. Retake the photo.');
+  const tilt=b.geo.tilt;
+  if(tilt!=null)stamp.geo.tilt={pitch:number(tilt.pitch,-180,180),roll:number(tilt.roll,-90,90)};
   Object.assign(stamp.geo,{source:'camera',captured:new Date(at).toISOString(),lat:b.geo.lat,lon:b.geo.lon});
  }
  if(stamp.geo.offline){
@@ -1021,6 +1027,14 @@ function rupees(value){
  if(value===null||value===undefined)return null;
  check(Number.isSafeInteger(value)&&value>0&&value<=100000000000,'Enter a positive whole amount in rupees.');
  return value;
+}
+function simulatedAuthorization(j,available){
+ if(j.gate!=='Eligible')return {status:j.gate};
+ const r=j.history.at(-1),bill=j.bill;
+ if(!r?.screen?.pass||r.screen.score<85||!r.safety)return {status:'Manual review'};
+ if(!bill||bill.rev!==j.history.length||bill.amount!==j.amount)return {status:'Invoice needed'};
+ if(available<bill.net+bill.retention)return {status:'Funding needed'};
+ return {status:'Authorized',reference:'SIM-'+bill.id,revision:r.rev,net:bill.net,score:r.screen.score};
 }
 function settlementGate(z,j){
  if(j.paid)return 'Recorded';
