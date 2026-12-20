@@ -190,7 +190,7 @@ export function createSite(canvas,context,box,yard,gsap){
     scene.add(sun);
   }
   k.finish();
-  const state={x:-8.4,y:4.38,rail:4.25,retract:0,yaw:-.17,travel:0,look:0,drift:0};
+  const state={x:-10.8,y:4.38,rail:4.25,retract:0,yaw:-.11,travel:0,look:0,drift:0};
   let span=22,visible=false,disposed=false;
   const target=new T.Vector3();
   function draw(){
@@ -241,12 +241,12 @@ export function createSite(canvas,context,box,yard,gsap){
   resize();
   const timeline=gsap.timeline({paused:true,onUpdate:draw});
   if(yard){
-    timeline.to(state,{yaw:.16,duration:4.9,ease:'power2.inOut'},0)
-      .to(state,{x:1.76,duration:2.13,ease:'sine.out'},0)
-      .to(state,{y:4.85,duration:.82,ease:'sine.inOut'},0)
-      .to(state,{rail:1,duration:1.65,ease:'power2.inOut'},.4)
-      .to(state,{y:.725,duration:1.68,ease:'sine.inOut'},2.06)
-      .to(state,{retract:1,duration:.94,ease:'power2.inOut'},3.83)
+    timeline.to(state,{yaw:.12,duration:4.6,ease:'power2.inOut'},0)
+      .to(state,{x:1.76,duration:1.94,ease:'power1.out'},0)
+      .to(state,{y:4.7,duration:.7,ease:'sine.inOut'},0)
+      .to(state,{rail:1,duration:1.59,ease:'sine.inOut'},.23)
+      .to(state,{y:.725,duration:1.51,ease:'sine.inOut'},1.86)
+      .to(state,{retract:1,duration:.86,ease:'power2.inOut'},3.49)
       .to(state,{rail:4.25,duration:2.7,ease:'sine.inOut'},4.95);
     // A slow orbit keeps the parked truck in frame after the lift.
     timeline.to(state,{drift:-.21,duration:8,repeat:-1,yoyo:true,ease:'sine.inOut'},5);
@@ -268,16 +268,31 @@ export function createSite(canvas,context,box,yard,gsap){
   const reset=()=>move(0);
   const parent=box.parentElement;
   if(yard){parent.addEventListener('pointermove',steer);parent.addEventListener('pointerleave',reset)}
+  let departure;
   function resume(){
+    if(departure)return;
     timeline.paused(!visible||document.hidden);
     draw();
   }
   document.addEventListener('visibilitychange',resume);
   return {
     scroll,
+    depart(){
+      visible=true;
+      timeline.pause();
+      move.tween.pause();
+      scroll.tween.pause();
+      // Finish seating the container and lift the hook before rolling away.
+      const settle=Math.max(0,4.16-timeline.time())*.14;
+      departure=gsap.timeline({onUpdate:draw});
+      if(settle)departure.to(timeline,{time:4.16,duration:settle,ease:'none'});
+      departure.to(state,{x:span*.55+4,duration:1.08,ease:'power1.in'},settle);
+      draw();
+      return departure;
+    },
     setVisible(value){visible=value;resume()},
     dispose(){
-      disposed=true;timeline.kill();move.tween.kill();scroll.tween.kill();
+      disposed=true;departure?.kill();timeline.kill();move.tween.kill();scroll.tween.kill();
       sizes.disconnect();document.removeEventListener('visibilitychange',resume);
       parent.removeEventListener('pointermove',steer);parent.removeEventListener('pointerleave',reset);
       const resources=new Set();

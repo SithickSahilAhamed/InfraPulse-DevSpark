@@ -498,12 +498,23 @@
  #workspace #mapPanel #workMap{height:390px}
 }
 
-.signFlight{position:fixed;z-index:9999;display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;background:#ffc15b;color:#151738;border-radius:10px;font-weight:700}
-.signFlight span:last-child{font-size:22px;line-height:1}
 @media (prefers-reduced-motion:no-preference){
  html:not(.calm) #loginForm .primary:after{display:inline-block;animation:signNudge 2.6s ease-in-out infinite}
  html:not(.calm) #loginForm .primary:is(:hover,:focus-visible):after{animation:signNudge 1s ease-in-out infinite}
  @keyframes signNudge{0%,55%,100%{transform:translateX(0)}78%{transform:translateX(9px)}}
 }
-@media (prefers-reduced-motion:reduce){.signFlight{display:none}}
-html.calm .signFlight{display:none}
+
+/* Retain the original composition during the successful sign-in handoff. */
+#loginPage.driving[hidden]{
+ display:grid!important;position:fixed;z-index:1000;left:0;top:var(--start-top);
+ width:var(--start-width);pointer-events:none
+}
+#loginPage.driving #loginForm .primary:after{animation:arrowDrive .82s cubic-bezier(.45,0,.25,1) forwards}
+#loginPage.driving #yard-lorry{animation:lorryDrive 1.05s ease-in forwards}
+@keyframes arrowDrive{to{transform:translateX(min(16vw,125px))}}
+@keyframes lorryDrive{to{transform:translateX(485px)}}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.calm) .loginArt .site-motion{animation:yardReveal .38s ease-out}
+ @keyframes yardReveal{from{opacity:0}to{opacity:1}}
+}
+body:has(#loginPage.driving)::after{content:"";position:fixed;inset:0;z-index:1001;cursor:progress}

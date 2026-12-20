@@ -9,31 +9,42 @@ const workspace=document.querySelector('#workspace');
 const board=document.querySelector('#summary');
 let currentTitle,current, release=()=>{};
 
-// Let the existing submit handler validate and sign in immediately.
-login?.querySelector('#loginForm')?.addEventListener('submit',event=>{
-  if(reduced.matches||root.classList.contains('calm'))return;
-  const button=event.currentTarget.querySelector('button[type=submit]');
-  const {left,top,width,height}=button.getBoundingClientRect();
-  const label=button.textContent;
-  requestAnimationFrame(()=>{
-    if(!login.hidden||workspace.hidden||reduced.matches||root.classList.contains('calm'))return;
-    const copy=document.createElement('div');
-    copy.className='signFlight';
-    copy.setAttribute('aria-hidden','true');
-    const text=document.createElement('span'),arrow=document.createElement('span');
-    text.textContent=label;
-    arrow.textContent='→';
-    copy.append(text,arrow);
-    document.body.append(copy);
-    gsap.set(copy,{left,top,width,height});
-    const distance=Math.max(0,left+width-arrow.getBoundingClientRect().right-18);
-    arrow.animate([{transform:'translateX(0)'},{transform:'translateX('+distance+'px)'}],
-      {duration:520,easing:'cubic-bezier(.42,0,.18,1)',fill:'forwards'});
-    text.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'});
-    const fade=copy.animate([{opacity:1},{opacity:0}],{delay:400,duration:180,fill:'forwards'});
-    fade.onfinish=fade.oncancel=()=>copy.remove();
-  });
+// Capture geometry only. The application still validates and signs in synchronously.
+let loginRect,finishDrive;
+login?.querySelector('#loginForm')?.addEventListener('submit',()=>{
+  loginRect=login.getBoundingClientRect();
+  requestAnimationFrame(()=>{loginRect=null});
 },true);
+
+function depart(model,dispose){
+  const rect=loginRect;
+  login.inert=true;
+  login.style.setProperty('--start-top',rect.top+'px');
+  login.style.setProperty('--start-width',rect.width+'px');
+  login.classList.add('driving');
+  // Use the same animation clock for the wheels, truck and final fade.
+  const drive=model?.depart();
+  const fade=gsap.timeline({onComplete:finish});
+  if(drive)fade.add(drive,0);
+  fade.to(login,{opacity:0,duration:.21,ease:'sine.inOut'},(drive?.duration()??1.05)-.125);
+  const timer=setTimeout(finish,4500);
+  function finish(){
+    if(finishDrive!==finish)return;
+    finishDrive=null;
+    clearTimeout(timer);
+    fade.kill();
+    login.style.removeProperty('opacity');
+    login.classList.remove('driving');
+    login.style.removeProperty('--start-top');
+    login.style.removeProperty('--start-width');
+    login.inert=false;
+    window.removeEventListener('keydown',finish,true);
+    dispose();
+  }
+  finishDrive=finish;
+  fade.onfinish=finish;
+  window.addEventListener('keydown',finish,true);
+}
 
 function animatePage(host){
   const yard=host.classList.contains('loginArt');
@@ -128,12 +139,17 @@ function animatePage(host){
       canvas.addEventListener('webglcontextlost',()=>{canvas.remove();model?.setVisible(false)},{once:true});
     }).catch(()=>canvas.remove());
   }
-  return ()=>{
+  return signingIn=>{
     closed=true;cancelAnimationFrame(frame);layout.disconnect();changes.disconnect();view.disconnect();
     context.revert();rail.remove();reveals.forEach(t=>t.revert());
     nodes.forEach(t=>t.kill());
-    canvas.remove();model?.dispose();
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    function dispose(){
+      canvas.remove();model?.dispose();
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    if(yard&&signingIn&&loginRect&&!document.hidden){
+      depart(canvas.isConnected?model:null,dispose);
+    }else dispose();
   };
 }
 
@@ -143,7 +159,10 @@ function update(){
   const next=reduced.matches||root.classList.contains('calm')?null:host;
   if(current===next&&(!board||!next||board.querySelector('h1')===currentTitle))return;
   currentTitle=board?.querySelector('h1');
-  release();current=next;
+  finishDrive?.();
+  release(next?.id==='hero');
+  loginRect=null;
+  current=next;
   root.classList.toggle('motion-ready',!!next);
   release=next?animatePage(next):()=>{};
 }
