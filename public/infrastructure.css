@@ -126,14 +126,23 @@
  @media(max-width:760px){
   #loginPage{padding:16px 3.5vw}
   #loginPage .loginBox{grid-template-columns:100%;max-width:540px}
-  #loginPage .loginArt{display:grid;grid-template-columns:45% 55%;align-content:center;min-height:auto}
-  .loginArt .yard{height:100%;min-height:0;position:absolute;inset:0;width:45%}
-   .loginArt>:is(.eyebrow,h2,p,.demoLine){grid-column:2}
-  .loginArt .eyebrow{margin-block:15px 0;font-size:10px}
-  .loginArt #loginProject{font-size:clamp(17px,4.7vw,24px);margin-block:7px}
-  .loginArt #loginZone{display:block;max-width:none;font-size:12px;margin-bottom:6px}
-  #loginRoad{height:100%;width:48%;inset:0 0 auto auto;opacity:.15}
-  .loginArt .demoLine{display:flex;margin-block:4px 13px;font-size:9px;letter-spacing:.02em}
+  #loginPage .loginArt{
+   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+   align-items:center;min-height:0;padding-bottom:12px
+  }
+  .loginArt .yard{grid-column:1/-1;grid-row:1;width:100%;height:auto;min-height:0;margin:0}
+  .loginArt .eyebrow,.loginArt .demoLine{
+   grid-row:2;margin:12px 0 0;line-height:1.35;font-size:clamp(9px,2.5vw,11px);
+   letter-spacing:.035em;gap:7px;overflow-wrap:anywhere
+  }
+  .loginArt .eyebrow{grid-column:1;margin-left:16px}
+  .loginArt .eyebrow:before{width:17px;flex:none}
+  .loginArt .demoLine{grid-column:2;display:flex;justify-self:end;margin-right:16px}
+  .loginArt .demoLine i{flex:none}
+  .loginArt #loginProject,.loginArt #loginZone{grid-column:1/-1;margin-inline:16px;max-width:none}
+  .loginArt #loginProject{font-size:clamp(19px,5.3vw,27px);line-height:1.09;margin-block:8px 4px;text-wrap:balance}
+  .loginArt #loginZone{display:block;font-size:13px;margin-block:0;overflow-wrap:anywhere}
+  #loginRoad{height:30%;width:48%;inset:auto 0 0 auto;opacity:.15}
   #loginPage .loginContent{padding:22px 16px}
   #accountChoices button{padding-block:12px}
   #hero h1,#summary h1,.tourHero h2{max-width:96%;overflow-wrap:anywhere}
@@ -404,9 +413,7 @@
   background:center / 100% 100% no-repeat url('/assets/yard-1440.webp')
 }
 .loginArt:not(.yardFallback) .yard>*{display:none}
-@media(max-width:760px){
- .loginArt:not(.yardFallback) .yard{background-image:url('/assets/yard-390.webp');background-size:cover}
-}
+
 @media screen and (prefers-reduced-motion:no-preference){
  html.motion-ready #hero #road,html.motion-ready #workspace #hero,
  html.motion-ready #hero h1,html.motion-ready #hero #location,
@@ -525,3 +532,41 @@
  @keyframes yardReveal{from{opacity:0}to{opacity:1}}
 }
 body:has(#loginPage.driving)::after{content:"";position:fixed;inset:0;z-index:1001;cursor:progress}
+
+@media screen and (max-width:760px){
+ #loginPage{padding:12px clamp(8px,3vw,16px)}
+ #loginPage .loginContent{padding:16px clamp(12px,4vw,22px)}
+ #loginTitle{font-size:clamp(25px,6vw,32px)}
+ #loginPage .loginContent .lead35{margin-block:6px 12px}
+ #loginPage #accountHint{font-size:13px;line-height:1.4;margin:8px 0}
+ #loginForm .extra35{padding-block:0;margin-block:8px 0}
+ #loginForm .extra35 summary{min-height:44px}
+ #loginForm .extra35[open]{padding-bottom:12px}
+ #loginPage #accountChoices button{padding-block:8px}
+ #loginPage #accountChoices button:nth-child(n+5){gap:4px}
+ #loginPage #loginForm .primary{margin-top:10px}
+ #loginForm :is(input,select){font-size:16px;min-width:0;max-width:100%}
+ #accountChoices button{min-height:44px;min-width:0;overflow-wrap:anywhere}
+ #workspace #mapPanel #workMap{height:clamp(300px,46svh,410px)}
+ #workspace #mapPanel .flex.between>.flex{width:100%;flex-wrap:wrap;gap:8px}
+ #workspace #mapPanel :is(#fit,#place){min-height:44px;flex:1 1 auto}
+ #workspace #mapPanel #mapCoords{overflow-wrap:anywhere}
+}
+@media screen and (max-width:480px){
+ #workspace #mapPanel #mapCoords{flex-basis:100%}
+ #loginPage .loginContent .lead35{font-size:13px}
+ #loginPage .loginBox{min-width:0}
+ #loginPage .loginArt .demoLine{text-align:end;line-height:1.4}
+ #workspace #mapPanel #gps35{gap:8px;padding:12px}
+ #workspace #mapPanel #gps35 button{min-height:44px;width:100%}
+ #workspace #mapPanel #gps35 span{font-size:13px}
+}
+@media screen and (min-width:761px) and (max-width:1024px){
+ #loginPage{padding:22px 2vw}
+ #loginPage .loginBox{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+ #loginPage .loginContent{min-width:0;padding:clamp(16px,2.5vw,26px)}
+ #loginPage #accountChoices button{min-width:0;overflow-wrap:anywhere}
+ #loginPage .loginArt{display:flex;flex-direction:column;justify-content:flex-start}
+ #loginPage .loginArt .yard{margin-bottom:auto}
+ #loginPage .loginArt .demoLine{margin-bottom:auto;padding-bottom:22px}
+}

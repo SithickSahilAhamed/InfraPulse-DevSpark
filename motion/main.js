@@ -25,6 +25,8 @@ function depart(model,dispose){
   // Use the same animation clock for the wheels, truck and final fade.
   const drive=model?.depart();
   const fade=gsap.timeline({onComplete:finish});
+  // On short screens the submit button can be a full scroll below the artwork.
+  if(rect.top<0)fade.to(login,{y:-rect.top,duration:.32,ease:'power2.out'},0);
   if(drive)fade.add(drive,0);
   fade.to(login,{opacity:0,duration:.21,ease:'sine.inOut'},(drive?.duration()??1.05)-.125);
   const timer=setTimeout(finish,4500);
@@ -33,7 +35,7 @@ function depart(model,dispose){
     finishDrive=null;
     clearTimeout(timer);
     fade.kill();
-    login.style.removeProperty('opacity');
+    gsap.set(login,{clearProps:'opacity,transform'});
     login.classList.remove('driving');
     login.style.removeProperty('--start-top');
     login.style.removeProperty('--start-width');
