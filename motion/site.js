@@ -38,13 +38,19 @@ function kit(scene){
 }
 
 function vehicle({part,group,round}){
-  const truck=group(),wheels=[];
-  const box=(...args)=>part(truck,...args);
+  const truck=group(),body=group(truck),wheels=[];
+  const box=(...args)=>part(body,...args);
   box(ink,.1,.43,0,6.6,.22,1.52);
   box(0x749099,-.76,.64,0,4.98,.17,1.76);
   box(amber,2.48,1.25,0,1.55,1.55,1.64);
   box(glass,2.59,1.49,0,1.4,.66,1.68);
   box(amber,2.46,1.91,0,1.64,.23,1.77);
+  // Cab trim, split windshield, steps and an amber roof light.
+  box(steel,2.52,1.48,0,.065,.65,1.71);
+  box(ink,2.26,2.06,0,.47,.09,.55);
+  box(0xff8e30,2.26,2.16,0,.31,.14,.37);
+  box(steel,2.02,.51,0,.52,.13,1.85);
+  box(cream,2.5,.93,0,1.47,.055,1.67);
   box(ink,3.27,.81,0,.08,.39,.97);
   box(steel,3.34,.49,0,.12,.16,1.73);
   for(const side of [-1,1]){
@@ -63,7 +69,7 @@ function vehicle({part,group,round}){
       part(hub,cream,.15,.185*side,0,.035,.02,.035);
     }
   }
-  return {truck,wheels};
+  return {truck,body,wheels};
 }
 
 function container({part,group,beam}){
@@ -181,7 +187,7 @@ export function createSite(canvas,context,box,yard,gsap){
   const rim=new T.DirectionalLight(0xd5cfff,2.1);
   rim.position.set(-7,6,-9);
   scene.add(new T.HemisphereLight(0xe6ffff,0x6f93af,1.7),sunlight,rim);
-  const k=kit(scene),{truck,wheels}=vehicle(k),load=container(k);
+  const k=kit(scene),{truck,body,wheels}=vehicle(k),load=container(k);
   const site=yard?yardScene(k):crossing(k);
   if(yard){
     scene.fog=new T.Fog(0xb8a4d3,32,53);
@@ -189,8 +195,29 @@ export function createSite(canvas,context,box,yard,gsap){
     sun.position.set(4.6,3.65,-17);
     scene.add(sun);
   }
+  if(yard){
+    // Soft contact shadows on the tarmac and the passing trailer bed.
+    function shadow(parent,width,depth,y){
+      const plane=new T.Mesh(new T.PlaneGeometry(width,depth),new T.ShaderMaterial({
+        transparent:true,depthWrite:false,uniforms:{strength:{value:1}},
+        vertexShader:`varying vec2 p; void main(){
+          p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+        fragmentShader:`uniform float strength; varying vec2 p; void main(){
+          float edge=max(abs(p.x),abs(p.y));
+          gl_FragColor=vec4(.035,.023,.095,strength*.72*(1.-smoothstep(.54,1.,edge)));
+        }`
+      }));
+      plane.rotation.x=-Math.PI/2;
+      plane.position.y=y;
+      parent.add(plane);
+      return plane;
+    }
+    shadow(truck,8.7,3.6,.032);
+    site.shade=shadow(scene,5.4,2.3,.731);
+  }
   k.finish();
-  const state={x:-10.8,y:4.38,rail:4.25,retract:0,yaw:-.11,travel:0,look:0,drift:0};
+  const state={x:-9.75,y:4.38,rail:4.25,compression:0,retract:0,yaw:-.11,travel:0,look:0,drift:0};
   let span=22,visible=false,disposed=false;
   const target=new T.Vector3();
   function draw(){
@@ -198,12 +225,16 @@ export function createSite(canvas,context,box,yard,gsap){
     const x=yard?state.x:span*(state.x+state.travel*.25)+4*state.x;
     const rigX=yard?state.rail:0;
     truck.position.set(x,0,0);
+    body.position.y=-state.compression;
     wheels.forEach(hub=>hub.rotation.y=-x/.36);
     const aboard=!yard||state.y<=.726;
-    load.position.set(aboard?x-.76:rigX,yard?state.y:.725,0);
+    load.position.set(aboard?x-.76:rigX,yard?state.y-state.compression:.725,0);
     if(yard){
-      const hook=state.y+3.2+state.retract*3.55;
-      site.sling.scale.setScalar(Math.max(.001,1-state.retract*5));
+      site.shade.visible=state.y<4.2&&!aboard;
+      site.shade.position.x=rigX;
+      site.shade.material.uniforms.strength.value=T.MathUtils.clamp((4.2-state.y)/3.5,0,1);
+      const hook=state.y-state.compression+3.2+state.retract*3.55;
+      site.sling.scale.setScalar(Math.max(.001,1-state.retract*2.4));
       site.trolley.position.x=rigX;
       site.hoist.position.set(rigX,hook,0);
       site.cables.position.set(rigX,8.92,0);
@@ -241,11 +272,13 @@ export function createSite(canvas,context,box,yard,gsap){
   resize();
   const timeline=gsap.timeline({paused:true,onUpdate:draw});
   if(yard){
-    timeline.to(state,{yaw:.12,duration:4.6,ease:'power2.inOut'},0)
-      .to(state,{x:1.76,duration:1.94,ease:'power1.out'},0)
+    timeline.to(state,{yaw:.085,duration:4.6,ease:'power2.inOut'},0)
+      .to(state,{x:1.76,duration:2.03,ease:'sine.out'},0)
       .to(state,{y:4.7,duration:.7,ease:'sine.inOut'},0)
       .to(state,{rail:1,duration:1.59,ease:'sine.inOut'},.23)
-      .to(state,{y:.725,duration:1.51,ease:'sine.inOut'},1.86)
+      .to(state,{y:.725,duration:1.43,ease:'sine.inOut'},1.94)
+      .to(state,{compression:.075,duration:.105,ease:'power1.out'},3.37)
+      .to(state,{compression:0,duration:.29,ease:'back.out(1.35)'},3.475)
       .to(state,{retract:1,duration:.86,ease:'power2.inOut'},3.49)
       .to(state,{rail:4.25,duration:2.7,ease:'sine.inOut'},4.95);
     // A slow orbit keeps the parked truck in frame after the lift.
@@ -268,11 +301,16 @@ export function createSite(canvas,context,box,yard,gsap){
   const reset=()=>move(0);
   const parent=box.parentElement;
   if(yard){parent.addEventListener('pointermove',steer);parent.addEventListener('pointerleave',reset)}
-  let departure;
+  let departure,firstFrame;
   function resume(){
     if(departure)return;
-    timeline.paused(!visible||document.hidden);
+    cancelAnimationFrame(firstFrame);
+    if(!visible||document.hidden){timeline.pause();return}
     draw();
+    // Compile and paint before starting the clock on slower GPUs.
+    firstFrame=requestAnimationFrame(()=>{
+      if(!disposed&&!departure&&visible&&!document.hidden)timeline.play();
+    });
   }
   document.addEventListener('visibilitychange',resume);
   return {
@@ -292,7 +330,7 @@ export function createSite(canvas,context,box,yard,gsap){
     },
     setVisible(value){visible=value;resume()},
     dispose(){
-      disposed=true;departure?.kill();timeline.kill();move.tween.kill();scroll.tween.kill();
+      disposed=true;cancelAnimationFrame(firstFrame);departure?.kill();timeline.kill();move.tween.kill();scroll.tween.kill();
       sizes.disconnect();document.removeEventListener('visibilitychange',resume);
       parent.removeEventListener('pointermove',steer);parent.removeEventListener('pointerleave',reset);
       const resources=new Set();

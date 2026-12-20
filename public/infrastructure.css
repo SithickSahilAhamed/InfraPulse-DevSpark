@@ -399,7 +399,14 @@
 #summary .site-motion{z-index:-1}
 #hero .site-motion{z-index:2}
 #hero:has(.site-motion)::after{display:none}
-.loginArt:has(.site-motion) .yard{visibility:hidden}
+/* The first frame stays in place beneath WebGL during shader startup. */
+.loginArt:not(.yardFallback) .yard{
+  background:center / 100% 100% no-repeat url('/assets/yard-1440.webp')
+}
+.loginArt:not(.yardFallback) .yard>*{display:none}
+@media(max-width:760px){
+ .loginArt:not(.yardFallback) .yard{background-image:url('/assets/yard-390.webp');background-size:cover}
+}
 @media screen and (prefers-reduced-motion:no-preference){
  html.motion-ready #hero #road,html.motion-ready #workspace #hero,
  html.motion-ready #hero h1,html.motion-ready #hero #location,
@@ -514,7 +521,7 @@
 @keyframes arrowDrive{to{transform:translateX(min(16vw,125px))}}
 @keyframes lorryDrive{to{transform:translateX(485px)}}
 @media(prefers-reduced-motion:no-preference){
- html:not(.calm) .loginArt .site-motion{animation:yardReveal .38s ease-out}
+ html:not(.calm) .loginArt .site-motion{animation:yardReveal .18s ease-out}
  @keyframes yardReveal{from{opacity:0}to{opacity:1}}
 }
 body:has(#loginPage.driving)::after{content:"";position:fixed;inset:0;z-index:1001;cursor:progress}

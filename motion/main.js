@@ -126,28 +126,35 @@ function animatePage(host){
   const canvas=document.createElement('canvas');
   canvas.className='site-motion';
   canvas.setAttribute('aria-hidden','true');
+  const fallback=()=>{
+    canvas.remove();
+    if(yard&&!closed)host.classList.add('yardFallback');
+  };
   let gl;
   try{gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})}
   catch{/* The static illustration is also available with canvas access blocked. */}
-  if(gl){
+  if(!gl)fallback();
+  else{
     import('./site.js').then(({createSite})=>{
       if(closed)return;
       model=createSite(canvas,gl,sceneBox,yard,gsap);
       model.scroll(progress);
       model.setVisible(visible);
       host.append(canvas);
-      canvas.addEventListener('webglcontextlost',()=>{canvas.remove();model?.setVisible(false)},{once:true});
-    }).catch(()=>canvas.remove());
+      canvas.addEventListener('webglcontextlost',()=>{fallback();model?.setVisible(false)},{once:true});
+    }).catch(fallback);
   }
   return signingIn=>{
     closed=true;cancelAnimationFrame(frame);layout.disconnect();changes.disconnect();view.disconnect();
     context.revert();rail.remove();reveals.forEach(t=>t.revert());
     nodes.forEach(t=>t.kill());
     function dispose(){
+      host.classList.remove('yardFallback');
       canvas.remove();model?.dispose();
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     }
     if(yard&&signingIn&&loginRect&&!document.hidden){
+      if(!canvas.isConnected)host.classList.add('yardFallback');
       depart(canvas.isConnected?model:null,dispose);
     }else dispose();
   };
