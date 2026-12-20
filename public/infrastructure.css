@@ -1,0 +1,228 @@
+/* Shared presentation for the field and public workspaces. */
+@font-face{font-family:Inter;src:url("assets/inter.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@media screen{
+ :root{
+  --ink:#181b1c;--muted:#596061;--line:#d9dbd7;--blue:#a93408;--pale:#f2f3ef;
+  --signal:#ff642a;--asphalt:#17191b;--paper:#fff;--tint:#fff0e8;
+  --ease:cubic-bezier(.22,.68,.23,1)
+ }
+ html.night{--ink:#f5f5ee;--muted:#c4c7c4;--blue:#ff996a;--pale:#121415;--paper:#202325;--line:#44494b;--tint:#432a20;color-scheme:dark}
+ html body:not(.projector){background:var(--pale);color:var(--ink);font-family:Inter,Arial,sans-serif}
+ body>header,html.night body>header{background:var(--paper);color:var(--ink);border-bottom:1px solid var(--line)}
+ .brand{font-weight:850;letter-spacing:-.055em}
+ .brand svg rect{fill:var(--signal);rx:6}
+ .brand svg path{stroke:#17191b}
+ #topBar .team,.eyebrow,.demoLine,.railTitle,#summary>.flex>b{
+  font:650 12px/1.5 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase
+ }
+ #topBar .team{color:var(--muted)}
+ h1,h2,h3{line-height:1.15;letter-spacing:-.035em;text-wrap:balance}
+ h1{font-weight:820}h2{font-weight:730}
+ button,select,input:not([type=checkbox],[type=radio],[type=range]),textarea,.extra35 summary{
+  border-radius:6px;transition:background-color .19s,color .19s,border-color .19s,box-shadow .19s
+ }
+ html:not(.night) :is(input,select,textarea,button:not(.primary,.danger,[aria-pressed=true],.text)):not(:disabled){border-color:#cfd3d2}
+ html:not(.night) :is(input,select,textarea){color:var(--ink)}
+ body :is(input,select,textarea):focus{border-color:var(--signal);box-shadow:0 0 0 3px #ff692322}
+ body :focus-visible{outline:3px solid #f37634;outline-offset:3px}
+ input{accent-color:#ab3508}
+ body button.primary,body #loginForm button.primary,html.night body button.primary{
+  background:var(--signal)!important;color:#191a1b!important;border-color:transparent!important;
+  box-shadow:none;font-weight:740
+ }
+ body button.primary:not(:disabled):hover,body #loginForm button.primary:hover{background:#ff824e!important;box-shadow:0 4px 12px #a63a0d22}
+ body dialog,body #tour35{border-radius:14px;border:1px solid var(--line);box-shadow:0 24px 90px #0b0b0b38}
+ dialog::backdrop,#portalGate::backdrop,#tour35::backdrop{background:#111313a1;backdrop-filter:blur(5px)}
+ body dialog h2{font-size:clamp(21px,2.25vw,30px)}
+ /* Project entry */
+ #loginPage{
+  padding:clamp(22px,5vh,72px) 4vw;
+  background-color:var(--pale);background-image:radial-gradient(#777a7b33 .8px,transparent .9px);background-size:18px 18px
+ }
+ #loginPage .loginBox{
+  grid-template-columns:52fr 48fr;max-width:1216px;border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 18px 48px #27251a0d;background:var(--paper)
+ }
+ #loginPage .loginArt{background:var(--asphalt);padding:0;min-width:0;color:white}
+ .loginArt .yard{width:100%;height:auto;aspect-ratio:720/392;display:block;margin-bottom:auto;flex-shrink:0}
+ #loginRoad{position:absolute;bottom:0;left:auto;right:0;height:28%;width:40%;mask-image:linear-gradient(125deg,transparent 35%,black);opacity:.32;filter:grayscale(1)}
+ .loginArt .eyebrow,.loginArt h2,.loginArt p,.loginArt .demoLine{margin-inline:7%}
+ .loginArt .eyebrow{margin-top:30px;display:flex;align-items:center;gap:10px;color:#ff9565}
+ .loginArt .eyebrow:before,#hero .eyebrow:before{content:"";display:inline-block;width:28px;height:10px;background:repeating-linear-gradient(-60deg,var(--signal) 0 4px,transparent 4px 7px)}
+ #loginProject{
+  max-width:none;font-size:clamp(28px,3.5vw,50px);letter-spacing:-.053em;font-weight:840;
+  line-height:1.02;text-transform:uppercase;margin-block:14px 12px;overflow-wrap:anywhere
+ }
+ #loginZone{max-width:86%;color:#d4d6d6;line-height:1.45;font-size:15px}
+ .loginArt .demoLine{margin-block:34px 26px;color:#d6d8d8;font-size:11px}
+ .loginArt .demoLine i{background:var(--signal);box-shadow:0 0 0 4px #ff652530}
+ #loginPage .loginContent{align-self:center;background:var(--paper);padding:clamp(24px,3.5vw,56px);overflow-wrap:anywhere}
+ #loginTitle{font-size:clamp(30px,3.3vw,48px);line-height:1.04;letter-spacing:-.055em;font-weight:815}
+ #loginTitle:after,#summary h1:after{content:"";display:inline-block;background:var(--signal);width:.16em;height:.16em;margin-left:.06em}
+ .loginContent .lead35,#accountHint,.loginFoot{color:var(--muted)}
+ #accountChoices button{border-radius:7px;background:var(--paper);color:var(--ink);padding-block:16px;font-weight:620;box-shadow:none}
+ #accountChoices button svg{width:23px;height:23px}
+ #accountChoices button[aria-pressed=true],html.night #loginPage #accountChoices button[aria-pressed=true]{
+  background:var(--asphalt)!important;color:white!important;border-color:var(--signal)!important;box-shadow:inset 0 -3px var(--signal)
+ }
+ #accountChoices [aria-pressed=true] svg{color:var(--signal)}
+ #accountHint{font-size:13px;line-height:1.5}
+ #loginForm .extra35{border-block:1px solid var(--line);padding:12px 0}
+ #loginForm .extra35 summary{font-size:14px;font-weight:580}
+ #loginForm .primary:after{content:'→';font-size:22px;line-height:1;transition:transform .24s var(--ease)}
+ #loginForm .primary:hover:after{transform:translateX(5px)}
+ #loginPage #openVendor{color:var(--ink);border-color:var(--line);background:var(--paper);min-height:46px}
+ /* Project banner, navigation, public status and work surfaces */
+ #workspace #hero,#summary,.tourHero,.forecastHero{
+  background-color:var(--asphalt);background-image:linear-gradient(110deg,#161819 44%,#303235);
+  border-radius:10px;color:white
+ }
+ #hero .info{background:linear-gradient(90deg,#161819 12%,#161819db 47%,transparent);position:relative}
+ #hero #road{filter:grayscale(.83) contrast(1.08)}
+ #hero .eyebrow,#summary>.flex>b,.tourHero b{color:#ff996a}
+ #hero .eyebrow:before{margin-right:10px}
+ #hero h1,#summary h1,.tourHero h2{font-weight:805;max-width:72%;line-height:1.04;letter-spacing:-.045em;text-transform:uppercase}
+ #hero h1{font-size:clamp(25px,3vw,42px)}
+ #hero #location,#summary p,#summary small,.tourHero p{color:#e0e2df}
+ #hero #meter span,.tourMeter,#summary .tag{background:#484c4d;border-radius:2px}
+ #hero #meter .done,.tourMeter div{background:var(--signal)}
+ #summary progress::-webkit-progress-value{background:var(--signal)}
+ #summary progress::-moz-progress-bar{background:var(--signal)}
+ .team25 #workspace #insightNav{background:var(--asphalt);border-radius:10px}
+ .team25 #insightNav :is(small,.railTitle){color:#c7c8c5}
+ .team25 #workspace #insightNav button{border-radius:5px;color:#efefed}
+ .team25 #workspace #insightNav button:hover{background:#393c3f}
+ .team25 #workspace #insightNav button[aria-pressed=true]{background:var(--signal)!important;color:#17191b!important}
+ :is(#workspace,dialog,.frame) :is(.panel,.card,.shiftPanel,.projectTile,.crewEntry,.flowZone,.vendorAccess,.row,.plan35,#gps35,.deskStats>div,article){
+  border-radius:10px;border-color:var(--line);box-shadow:none
+ }
+ #workspace :is(.panel,.card),.frame article{background-color:var(--paper)}
+ #workspace .panel>h2:first-child,.frame #zoneHeadline h2{letter-spacing:-.04em;font-weight:780}
+ :is(#workspace,dialog,.frame) :is(.tabs,.photoModes,.filterSet,.prefTabs,.switch35) button[aria-pressed=true],
+ #zoneList button[aria-pressed=true]{background:var(--asphalt);color:white;border-color:var(--asphalt);box-shadow:inset 0 -3px var(--signal)}
+ html:not(.night) :is(#workspace,dialog,.frame) :is(.note.blue,.log35,.plan35,#gps35,.projectJob,.shiftPanel){background:#f4f5f2;border-color:var(--line);color:#34393a}
+ html:not(.night) :is(.frame,#workspace,dialog) :is(.muted,.small:not(.bad,.danger),.projectTile b){color:var(--muted)}
+ html:not(.night) :is(#workspace,dialog,.frame) a:not(.leaflet-container *){color:var(--blue)}
+ html:not(.night) :is(table th,.deskStats>div){background:#eeefec;color:var(--ink)}
+ :is(table th,.deskStats b){font-variant-numeric:tabular-nums}
+ @media(hover:hover){
+  html:not(.night) #accountChoices button:not([aria-pressed=true]):hover,#loginPage #openVendor:hover,
+  html:not(.night) button:not(.primary,.danger,.text,[aria-pressed=true],#insightNav button):enabled:hover{
+   border-color:var(--signal);background-color:var(--tint);color:var(--ink)
+  }
+ }
+ @media(max-width:960px){
+  #loginPage .loginBox{grid-template-columns:43fr 57fr}
+  #loginPage .loginContent{padding:24px}
+  #accountChoices button{font-size:12px}
+ }
+ @media(max-width:760px){
+  #loginPage{padding:16px 3.5vw}
+  #loginPage .loginBox{grid-template-columns:100%;max-width:540px}
+  #loginPage .loginArt{display:grid;grid-template-columns:45% 55%;align-content:center;min-height:auto}
+  .loginArt .yard{height:100%;min-height:0;position:absolute;inset:0;width:45%}
+   .loginArt>:is(.eyebrow,h2,p,.demoLine){grid-column:2}
+  .loginArt .eyebrow{margin-block:15px 0;font-size:10px}
+  .loginArt #loginProject{font-size:clamp(17px,4.7vw,24px);margin-block:7px}
+  .loginArt #loginZone{display:block;max-width:none;font-size:12px;margin-bottom:6px}
+  #loginRoad{height:100%;width:48%;inset:0 0 auto auto;opacity:.15}
+  .loginArt .demoLine{display:flex;margin-block:4px 13px;font-size:9px;letter-spacing:.02em}
+  #loginPage .loginContent{padding:22px 16px}
+  #accountChoices button{padding-block:12px}
+  #hero h1,#summary h1,.tourHero h2{max-width:96%;overflow-wrap:anywhere}
+  #hero .info{background:linear-gradient(90deg,#161819 0%,#161819ab 90%)}
+ }
+ @media(max-width:480px){
+  #accountChoices button:nth-child(-n+4){grid-column:span 6;flex-direction:row}
+  #accountChoices button{font-size:13px}
+  .loginContent .lead35{font-size:14px;margin-bottom:12px}
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ @keyframes enterSurface{from{opacity:0;transform:translateY(10px)}}
+ @keyframes revealRoad{from{clip-path:inset(0 0 0 100%)}}
+ @keyframes raisePanel{from{opacity:.6;translate:0 9px}}
+ #loginPage:not([hidden]) .loginContent,#workspace:not([hidden]) #hero,dialog[open],#summary{
+  animation:enterSurface .38s var(--ease) backwards
+ }
+ #hero #road{animation:revealRoad .8s var(--ease)}
+ #accountChoices button{animation:enterSurface .36s var(--ease) backwards}
+ #accountChoices button:nth-child(n+3){animation-delay:.06s}
+ #accountChoices button:nth-child(n+5){animation-delay:.12s}
+ button:active:not(:disabled){scale:.98}
+ @supports(animation-timeline:view()){
+  :is(#view,#work,#insights)>:is(article,.panel,.card){
+   animation:raisePanel linear both;animation-timeline:view();animation-range:entry 0% entry 50px
+  }
+ }
+}
+
+ @media(prefers-reduced-motion:no-preference){
+  #yard-lift{animation:hoist 1.5s cubic-bezier(.2,.72,.3,1) both}
+  #yard-lorry{animation:arrive 2.2s cubic-bezier(.21,.67,.32,1) both}
+  @keyframes hoist{from{transform:translateY(94px)}}
+  @keyframes arrive{from{transform:translateX(-565px)}}
+ }
+
+@media screen{
+ #workspace #toolbar .managerBar{border-color:var(--signal)}
+ #workspace .panel h2,.frame #zoneHeadline h2{font-size:clamp(20px,1.8vw,26px)}
+ #workspace .card h3,.frame article h3{letter-spacing:-.025em;font-weight:730}
+ #workspace .deskStats b{font-size:clamp(22px,2.2vw,36px);font-weight:780;letter-spacing:-.045em}
+ #workspace .deskStats>div{border-top:3px solid var(--signal);border-radius:4px}
+ #workspace .row time{font-family:ui-monospace,monospace}
+ #workspace .row{border-radius:0}
+ #workspace .card .icon{border-radius:6px}
+ #workspace .card:not(:last-child):after{background:var(--asphalt);color:#ff9162;border-color:var(--asphalt)}
+ #workspace .badge,.frame .tag{font-weight:640;border-radius:5px}
+ #workspace .panel,#workspace .card,.frame article{transition:border-color .2s,box-shadow .2s}
+ html:not(.night) :is(#workspace,dialog,.frame) :is(.managerBar p,#mapLabel,#positionResult,.activity,.lead35,.sourceLine,.hint){color:var(--muted)}
+ html:not(.night) :is(#managerPlan .stepTitle,#managerPlan .crewEntry>div:first-child b,#workspace .text,.projectTile b){color:var(--blue)}
+ html:not(.night) :is(#managerPlan .crewEntry,.flowZone h3,.prefTabs,.captureNote,.captureInfo,.frame aside,#profileForm .accountCard,.weekHeader){
+  background:#f2f3ef;color:var(--ink);border-color:var(--line);border-radius:8px
+ }
+ html:not(.night) :is(#profileForm .avatar,.prefTabs button[aria-pressed=true]){background:var(--asphalt);color:white}
+ html:not(.night) #workspace :is(.deskStats>div,.task25,.roleHead){color:var(--ink)}
+ html.night #workspace .deskStats>div{background:#26292a;color:var(--ink)}
+ html.night body #loginPage #accountChoices button[aria-pressed=true]{background:#423025!important}
+ #managerPlan #editMap,#workMap,.frame #map{border-radius:8px;outline:1px solid var(--line)}
+ .frame #tools{border-bottom:1px solid var(--line);padding-bottom:16px}
+ .frame article{border-left:3px solid var(--signal)}
+ .frame #summary{border-bottom:4px solid var(--signal)}
+ @media(hover:hover){
+  #workspace .card:hover,.frame article:hover{border-color:#e58557;box-shadow:0 8px 18px #181b1c0a}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ body :is(button,select,input,textarea,article,.panel,.card,.extra35 summary),#loginForm .primary:after{transition:none!important}
+}
+
+/* Route line is decorative and never intercepts pointer or keyboard input. */
+@media screen{
+ #hero::before,#hero::after{content:"";position:absolute;bottom:0;pointer-events:none}
+ #hero::before{inset-inline:0;height:7px;background:repeating-linear-gradient(90deg,#ffffff66 0 12px,transparent 12px 23px) center/100% 1px no-repeat,var(--asphalt);z-index:1}
+ #hero::after{width:62px;height:21px;right:8%;z-index:2;bottom:4px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 21'%3E%3Cpath fill='%23ff642a' d='M0 0H41V14H0zM44 3H54L61 10V16H44z'/%3E%3Cpath fill='%23242627' d='M48 5H53L57 10H48z'/%3E%3Cpath stroke='%23eee' stroke-width='2' d='M1 15H60'/%3E%3Cg stroke='%23eee' stroke-width='2' fill='%23161616'%3E%3Ccircle cx='7' cy='17' r='3'/%3E%3Ccircle cx='34' cy='17' r='3'/%3E%3Ccircle cx='42' cy='17' r='3'/%3E%3Ccircle cx='55' cy='17' r='3'/%3E%3C/g%3E%3C/svg%3E")
+ }
+ #workspace #hero .info{padding-bottom:34px}
+ #view>.title:first-child{margin-block:25px 18px;border-top:1px solid var(--line);padding-top:24px}
+ #view>.title:first-child h2{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.045em;font-weight:805}
+ #view>.title:first-child p{font-size:15px;color:var(--muted)}
+ #view figure,.stageScores>div{border-radius:8px;border-color:var(--line);background:var(--pale)}
+ #view figure img,#view figure canvas{border-radius:5px}
+ #workspace .pair figure>strong:first-child{font:700 13px/1.6 ui-monospace,monospace;letter-spacing:.07em}
+ #workspace .pair figure>strong:first-child:before{content:"";display:inline-block;width:8px;height:8px;background:var(--signal);margin-right:7px}
+ #accountChoices button{min-width:0;overflow-wrap:anywhere}
+ :root:not(:lang(en)) #loginPage #accountChoices button,html.reader #loginPage #accountChoices button{grid-column:auto;flex-direction:column}
+ html.reader #loginPage #accountChoices{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+ :root:not(:lang(en)) :is(h1,h2,h3,#loginTitle,#loginProject,#hero h1){line-height:1.32;letter-spacing:normal}
+ @media(max-width:400px){#workspace #hero .info{padding-bottom:38px}}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ @keyframes truckArrival{from{right:102%}to{right:8%}}
+ #hero::after{animation:truckArrival 1.55s var(--ease) both}
+ @supports(animation-timeline:scroll()){
+  @keyframes roadMarkings{to{background-position:-184px center,center}}
+  #hero::before{animation:roadMarkings linear both;animation-timeline:scroll()}
+ }
+}

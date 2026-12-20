@@ -37,16 +37,16 @@ html.calm *,html.calm *:before,html.calm *:after{animation:none!important;transi
 :root:not(:lang(en)) .loginContent{min-width:0}
 @media(max-width:660px){#portalGate{padding:16px}.vendorAccess .tempEntry{display:block}#startLang{max-width:114px}#profileForm .fields{display:block}#profileForm .prefTabs{display:flex;flex-wrap:wrap}nav>.flex button{font-size:13px;padding:8px 10px}#profileButton,#settingsButton,#myProjectMenu{flex-grow:1}.vendorAccess{padding:10px}}
 @media screen{
- html.night{color-scheme:dark;--ink:#e3eeff;--muted:#bed0e6;--line:#344b65;--pale:#0c1929;--blue:#8dc0ff}
- html.night :is(body,main#loginPage,header,footer,#workspace,#toolbar,nav){background:#0c1929;color:var(--ink)}
- html.night :is(.loginContent,.loginBox,dialog,.panel,.card,.shiftPanel,fieldset,.crewEntry,.vendorAccess,.vendorRow,.row,.log,details,.team25 #insightNav,.flowZone,.projectTile,.prefTabs,.note,.overview,article,.tableBox,table,tr,td,th,.weekTable,.weekRow,.weekRow>div,.weekHeader,.task25,.roleHead,.note.blue,.task,.stage,.tile,.weekHint,.loginContent #accountChoices button){background-color:#142840!important;border-color:#354f6b!important;color:var(--ink)!important}
- html.night :is(.panel,.card,dialog,nav,.loginContent,footer,#insights,#toolbar,#audit,.shiftPanel,#roleView,#insightNav) :is(h1,h2,h3,h4,label,legend,strong,b,small,p,summary,.muted,.hint,.clock,.activity,.team,.small,.text){color:#d6e6fb!important}
- html.night :is(button,select,input,textarea,.flowZone h3,#profileForm .accountCard,.loginContent #accountChoices button[aria-pressed=true],.prefTabs button[aria-pressed=true],.weekRow button,.zoneChip){background-color:#203c5a!important;color:#f0f6ff!important;border-color:#486580!important}
- html.night :is(.primary,button[aria-pressed=true],button:hover,.loginContent #accountChoices button[aria-pressed=true]){background-color:#1759aa!important;color:#fff!important;border-color:#87baff!important}
+ html.night{color-scheme:dark;--ink:#e3eeff;--muted:#bed0e6;--line:#344b65;--pale:#121415;--blue:#8dc0ff}
+ html.night :is(body,main#loginPage,header,footer,#workspace,#toolbar,nav){background:#121415;color:var(--ink)}
+ html.night :is(.loginContent,.loginBox,dialog,.panel,.card,.shiftPanel,fieldset,.crewEntry,.vendorAccess,.vendorRow,.row,.log,details,.team25 #insightNav,.flowZone,.projectTile,.prefTabs,.note,.overview,article,.tableBox,table,tr,td,th,.weekTable,.weekRow,.weekRow>div,.weekHeader,.task25,.roleHead,.note.blue,.task,.stage,.tile,.weekHint,.loginContent #accountChoices button){background-color:#202325!important;border-color:#43484b!important;color:var(--ink)!important}
+ html.night :is(.panel,.card,dialog,nav,.loginContent,footer,#insights,#toolbar,#audit,.shiftPanel,#roleView,#insightNav) :is(h1,h2,h3,h4,label,legend,strong,b,small,p,summary,.muted,.hint,.clock,.activity,.team,.small,.text){color:#e8e9e6!important}
+ html.night :is(button,select,input,textarea,.flowZone h3,#profileForm .accountCard,.loginContent #accountChoices button[aria-pressed=true],.prefTabs button[aria-pressed=true],.weekRow button,.zoneChip){background-color:#2b2e30!important;color:#f0f6ff!important;border-color:#565c5e!important}
+ html.night :is(.primary,button[aria-pressed=true],button:hover,.loginContent #accountChoices button[aria-pressed=true]){background-color:#993808!important;color:#fff!important;border-color:#ff955e!important}
  html.night :is(input,textarea)::placeholder{color:#a9bcd1}
  html.night .leaflet-container :is(a,span){color:revert}
  html.night .leaflet-container .sitePin span{color:white}
- html.night .projectTile b,html.night #mapCoords,html.night #managerPlan .stepTitle{color:#94cbff}
+ html.night .projectTile b,html.night #mapCoords,html.night #managerPlan .stepTitle{color:#ffae82}
  html.night :is(#accessError,#prefError,#planError,#managerError,.bad,#loginError){color:#ffafaa!important}
 }
 .cameraButton{display:flex;width:100%;align-items:center;gap:6px;white-space:normal;margin-top:10px}
@@ -57,5 +57,5 @@ html.calm *,html.calm *:before,html.calm *:after{animation:none!important;transi
 #cameraPanel video{display:block;width:100%;height:min(52vh,460px);background:#0d2438;object-fit:contain;border-radius:12px}
 #cameraStatus{font-size:15px;font-weight:620;min-height:30px}
 .uploadChoice{font-size:13px}
-html.night .captureInfo,html.night .captureNote{background:#122e4d;color:#deedfb;border-color:#416482}
+html.night .captureInfo,html.night .captureNote{background:#292b2d;color:#f1f1ec;border-color:#515455}
 @media(max-width:760px){.triplet.pair{display:grid;grid-template-columns:minmax(0,1fr)}}
