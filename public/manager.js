@@ -11,6 +11,7 @@ function managerFrame(){
   $('#weekly').hidden=true;
   $('#mapPanel').hidden=!manager;
   if(manager)showMap();
+  trackControls35(manager&&!$('#workMap').hidden?'map':'work');
  }
  if(!manager)return;
  if(shared){

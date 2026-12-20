@@ -73,6 +73,7 @@ function selectAccount(a){
  $('#accountHint').textContent=a.description||jobs[a.slot].name+' · '+jobs[a.slot].vendor+' · '+zone.code;
 }
 function showLogin(preferred=accounts[0]){
+ if(typeof stopTrack35==='function')stopTrack35();
  if(sheet.open)sheet.close();
  const wasSignedIn=!!account;
  photoTrial=null;

@@ -290,7 +290,7 @@ function showMap(){
   $('#zoneList').replaceChildren();return;
  }
  const center=[zone.lat,zone.lon],signature=JSON.stringify(project.zones.map(z=>[z.code,z.lat,z.lon,z.radius]));
- $('#mapLabel').textContent=(zone.sampleLocation?'Sample · Fort, Mumbai · ':'')+project.road+' · '+siteLabel()+' · PIN '+project.pin+' · '+zone.radius+' m radius · '+(zone.strict?'GPS required':'GPS off');
+ $('#mapLabel').textContent=(zone.sampleLocation?'Sample · Fort, Mumbai · ':'')+project.road+' · '+siteLabel()+' · PIN '+project.pin+' · '+zone.radius+' m radius · '+(zone.strict?'GPS required':'GPS optional');
  $('#mapCoords').textContent=zone.lat.toFixed(5)+', '+zone.lon.toFixed(5);
  $('#mapCoords').href='https://www.openstreetmap.org/?mlat='+zone.lat+'&mlon='+zone.lon+'#map=17/'+zone.lat+'/'+zone.lon;
  if(!liveMap){

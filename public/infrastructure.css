@@ -480,3 +480,20 @@
  html.motion-ready dialog[open] h2 svg{animation:iconTurn .5s var(--ease)}
  @keyframes iconTurn{from{rotate:-22deg;scale:.7}65%{rotate:4deg;scale:1.1}}
 }
+
+/* Project cartography */
+#workspace #mapPanel #workMap{height:clamp(330px,43vh,510px);border-radius:16px}
+#workMap .ipZoneFocus span{background:#282359;color:#fff;border:2px solid white;box-shadow:0 3px 12px #22195a55;padding:5px 9px;border-radius:8px}
+#workMap .ipZonePin:not(.ipZoneFocus) span{border-radius:7px;padding:4px 7px}
+#workMap .ipZoneKey{box-shadow:0 3px 16px #2220491a;border:1px solid #28235915}
+.streetLights .zoneTrace path:first-child{stroke:#fff;opacity:.86}
+.streetLights .zoneTrace path:nth-child(2){stroke:#493ada;opacity:.92}
+.streetLights .zoneTrace path:last-child{stroke:#fff5ac;opacity:1}
+#workMap .gpsFix{filter:drop-shadow(0 2px 3px #141b4055)}
+@media (prefers-reduced-motion:no-preference){
+ html:not(.calm) #workMap .gpsFix{animation:fixArrival .64s ease-out}
+ @keyframes fixArrival{from{stroke-width:14;stroke-opacity:.2}to{stroke-width:3;stroke-opacity:1}}
+}
+@media(max-width:600px){
+ #workspace #mapPanel #workMap{height:390px}
+}

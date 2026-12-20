@@ -19,10 +19,19 @@ const InfraStreets=(()=>{
   if(memo.has(key))return memo.get(key);
   const result=(async()=>{
    const path=local?'/assets/fort/'+key+'.pbf':(await endpoint()).replace('{z}',z).replace('{x}',x).replace('{y}',y);
-   const r=await fetch(path,{signal:AbortSignal.timeout(9500),credentials:'omit'});
-   if(!r.ok||/image|html/i.test(r.headers.get('Content-Type')||''))throw Error('Not vector data');
-   const layers=window.decodeStreetTile(await r.arrayBuffer());
-   return {layers,local};
+   try{
+    const r=await fetch(path,{signal:AbortSignal.timeout(9500),credentials:'omit'});
+    if(!r.ok||/image|html/i.test(r.headers.get('Content-Type')||''))throw Error('Not vector data');
+    const layers=window.decodeStreetTile(await r.arrayBuffer());
+    if(!Object.keys(layers).length)throw Error('Empty tile');
+    return {layers,local};
+   }catch(error){
+    if(!local)throw error;
+    const backup=await fetch('/motion/'+key+'.json',{signal:AbortSignal.timeout(5000)});
+    if(!backup.ok)throw error;
+    const bytes=Uint8Array.from(atob(await backup.json()),c=>c.charCodeAt(0));
+    return {layers:window.decodeStreetTile(bytes.buffer),local};
+   }
   })().catch(()=>{memo.delete(key);return null;});
   memo.set(key,result);if(memo.size>72)memo.delete(memo.keys().next().value);
   return result;
@@ -37,7 +46,7 @@ const InfraStreets=(()=>{
  const refreshers=new WeakMap();
  function zoneStyle(kind,focus=false){
   const [color,fillColor]=palette[kind];
-  return {ipZone:kind,color,fillColor,weight:focus?1.8:1.2,opacity:.86,
+  return {ipZone:kind,ipFocus:focus,color,fillColor,weight:focus?1.8:1.2,opacity:.86,
    fillOpacity:kind==='idle'?.13:.16,dashArray:kind==='proposed'?'5 4':undefined};
  }
  function legend(map){
@@ -83,7 +92,7 @@ const InfraStreets=(()=>{
   const control=L.control({position:'bottomright'});
   const button=document.createElement('button');
   button.type='button';button.className='streetToggle';button.hidden=true;
-  button.title='Decorative road lighting · No live traffic data';
+  button.title='Street highlights · Illustrative, not live traffic or directions';
   let paused=false;
   function label(){
    button.textContent=paused?'Play map lights':'Pause map lights';
@@ -96,16 +105,46 @@ const InfraStreets=(()=>{
   const observer=new IntersectionObserver(([entry])=>layer.classList.toggle('offscreen',!entry.isIntersecting));
   observer.observe(canvas);
   map.on('unload',()=>observer.disconnect());
-  return (w,h,roads)=>{
+  return (w,h,roads,zones)=>{
    layer.replaceChildren();
    layer.setAttribute('width',w);layer.setAttribute('height',h);
    L.DomUtil.setPosition(layer,map.containerPointToLayerPoint([0,0]));
+   // Highlight a real street segment near the pin, never a straight line
+   // between zones. Score by distance to the projected segment, not vertices.
+   const focus=zones.find(z=>z.focus);
+   let best,score=Infinity;
+   if(focus)for(const road of roads){
+    for(let i=1;i<road.points.length;i++){
+     const [x,y]=road.points[i-1],[u,v]=road.points[i],dx=u-x,dy=v-y;
+     const t=Math.max(0,Math.min(1,((focus.x-x)*dx+(focus.y-y)*dy)/(dx*dx+dy*dy||1)));
+     const distance=Math.hypot(x+t*dx-focus.x,y+t*dy-focus.y);
+     const cost=distance+1600/road.length;
+     if(distance<=focus.r&&cost<score){best=road;score=cost}
+    }
+   }
+   if(best){
+    const trace=svg('g');
+    trace.classList.add('zoneTrace');
+    trace.style.setProperty('--duration',Math.max(2.5,best.length/75)+'s');
+    trace.style.setProperty('--delay','0s');
+    for(const width of [10,5,3]){
+     const path=svg('path');
+     path.setAttribute('d','M'+best.points.join('L'));
+     path.style.strokeWidth=width;
+     if(width===3){
+      path.setAttribute('stroke-dasharray','16 38');
+      path.style.setProperty('--distance','-108');
+     }else path.style.animation='none';
+     trace.append(path);
+    }
+    layer.append(trace);
+   }
    const tiles=new Set();
    for(const {points,length} of roads.sort((a,b)=>b.length-a.length)){
     if(tiles.size>=10)break;
     const mid=points[Math.floor(points.length/2)];
     const key=Math.floor(mid[0]/125)+':'+Math.floor(mid[1]/85);
-    if(tiles.has(key))continue;
+    if(tiles.has(key)||points===best?.points)continue;
     tiles.add(key);
     const group=svg('g');
     group.style.setProperty('--delay',(-tiles.size*1.73)+'s');
@@ -119,15 +158,15 @@ const InfraStreets=(()=>{
     }
     layer.append(group);
    }
-   button.hidden=!tiles.size;
+   button.hidden=!tiles.size&&!best;
   };
  }
  function collectStreet(road,left,top,size,w,h,lights){
-  if(road.rank<2||road.width<4||road.f.type!==2)return;
+  if(road.rank<2||road.width<2||road.f.type!==2)return;
   for(const line of road.f.loadGeometry()){
    let points=[],length=0;
    function finish(){
-    if(length>65)lights.push({length,points});
+    if(length>42)lights.push({length,points});
     points=[];length=0;
    }
    for(const pt of line){
@@ -273,7 +312,7 @@ const InfraStreets=(()=>{
     const kind=layer.options?.ipZone;if(!kind)return;
     const center=layer.getLatLng(),pt=map.latLngToContainerPoint(center);
     const edge=map.latLngToContainerPoint([center.lat,layer.getBounds().getEast()]);
-    zones.push({x:pt.x,y:pt.y,r:Math.abs(edge.x-pt.x),kind});
+    zones.push({x:pt.x,y:pt.y,r:Math.abs(edge.x-pt.x),kind,focus:layer.options.ipFocus});
    });
    state.textContent='Loading streets…';
    let available=0,offline=0;
@@ -289,7 +328,7 @@ const InfraStreets=(()=>{
    Promise.allSettled(requests).then(()=>{
     if(ticket!==turn)return;
     typography(ctx,labels,w,h,zones,key);
-    illuminate?.(w,h,lights);
+    illuminate?.(w,h,lights,zones);
     if(zoned)state.hidden=available===requests.length&&available>0;
     if(!available){
      ctx.fillStyle='#4a647c';ctx.font='12px Inter, sans-serif';
@@ -301,6 +340,8 @@ const InfraStreets=(()=>{
    });
   }
   map.on('moveend resize',render);map.on('unload',()=>{turn++;cancelAnimationFrame(frame);refreshers.delete(map);});
+  window.addEventListener?.('online',render);
+  map.on('unload',()=>window.removeEventListener?.('online',render));
   if(map.getZoom()!=null)render();
  }
  return {attach,zoneStyle,refresh:map=>refreshers.get(map)?.()};

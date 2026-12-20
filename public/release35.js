@@ -141,7 +141,7 @@ function trackControls35(tab){
    t.layer.clearLayers();clearTimeout(t.timeout);
    if(Math.abs(Date.now()-pos.timestamp)>60000){status.textContent='Stale reading. Waiting for GPS.';return;}
    L.circle(point,{radius:accuracy,color,fillOpacity:.10,weight:1,interactive:false}).addTo(t.layer);
-   L.circleMarker(point,{radius:8,color:'white',fillColor:color,fillOpacity:1,interactive:false}).addTo(t.layer);
+   L.circleMarker(point,{className:'gpsFix',radius:8,color:'white',fillColor:color,fillOpacity:1,interactive:false}).addTo(t.layer);
    const message=inside?'Inside zone':dist>zone.radius?'Outside zone':'Uncertain at boundary';
    status.textContent=message+' · '+Math.round(dist)+' m from centre · ±'+Math.ceil(accuracy)+' m · '+istDate(pos.timestamp)+(liveMap.map.getBounds().contains(point)?'':' · Beyond map view');
    t.timeout=setTimeout(()=>{if(t===tracker35){t.layer.clearLayers();status.textContent='No recent position. Waiting for GPS.';}},60000);
