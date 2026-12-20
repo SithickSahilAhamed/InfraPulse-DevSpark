@@ -31,12 +31,18 @@
    <stop stop-color="#fff9d9" stop-opacity=".55"/><stop offset="1" stop-color="#b8ffeb" stop-opacity="0"/>
   </radialGradient>
   <linearGradient id="yard-steel"><stop stop-color="#abffdb"/><stop offset=".5" stop-color="#52efbf"/><stop offset="1" stop-color="#17bdac"/></linearGradient>
+  <linearGradient id="yard-depth" x2="0" y2="1">
+   <stop stop-color="#0b3347" stop-opacity="0"/><stop offset="1" stop-color="#072436"/>
+  </linearGradient>
+  <pattern id="yard-windows" width="40" height="48" patternUnits="userSpaceOnUse">
+   <path d="M3 4h5m5 12h5m14 0h5M3 31h5m16 9h4" stroke="#ffecaa" stroke-width="3"/>
+  </pattern>
   <pattern id="yard-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#e0fff4" opacity=".1"/></pattern>
   <pattern id="yard-glass" width="10" height="14" patternUnits="userSpaceOnUse"><path fill="#1b5364" d="M1 1h7v11H1z"/></pattern>
   <pattern id="yard-floors" width="26" height="24" patternUnits="userSpaceOnUse"><path fill="#0a3545" d="M0 0h26v4H0zM3 4h4v20H3z"/><path fill="#175869" d="M18 4h3v20h-3z"/></pattern>
   <pattern id="yard-jib" patternUnits="userSpaceOnUse" width="32" height="18"><path d="M0 18 16 0 32 18M16 0v18" stroke="#42d8bb" stroke-width="2.5" fill="none"/></pattern>
   <pattern id="yard-tower" patternUnits="userSpaceOnUse" width="30" height="48"><path d="M0 0 30 24 0 48M0 0h30M0 24h30" fill="none" stroke="#3cdbbc" stroke-width="4"/></pattern>
-  <g id="yard-building"><path fill="#79bcbf" d="M0 0h70v225H0z"/><path fill="url(#yard-glass)" d="M0 0h70v225H0z"/><path fill="#143c50" d="M70 0l30 11v214H70z"/></g>
+  <g id="yard-building"><path fill="#79bcbf" d="M0 0h70v225H0z"/><path fill="url(#yard-glass)" d="M0 0h70v225H0z"/><path fill="url(#yard-windows)" d="M0 0h70v225H0z"/><path fill="#143c50" d="M70 0l30 11v214H70z"/></g>
  </defs>
 
  <path fill="url(#yard-sky)" d="M0 0h720v392H0z"/>
@@ -53,6 +59,19 @@
   <use href="#yard-building" x="372" y="306"/><use href="#yard-building" x="510" y="281"/>
   <use href="#yard-building" x="670" y="175"/>
  </g>
+ <!-- A lower city layer and bridge silhouette anchor the lifting scene. -->
+ <g fill="#113b50" opacity=".86">
+  <path d="M0 358V313h46v-50h25v-9h9v9h13v95zm181 0v-33h25v-32h32v65zm133 0v-103h30v12h12v42h37v49zm260 0v-65h48v65z"/>
+  <path d="M65 264v-24m5 24v-14m255 7v-19" stroke="#184b5d" stroke-width="2"/>
+ </g>
+ <path d="M0 260h720v100H0z" fill="url(#yard-depth)"/>
+ <g class="viaduct" fill="none" stroke="#092f40">
+  <path d="M0 311Q196 318 324 309T720 316" stroke-width="8"/>
+  <path d="M270 358V210m369 148V200" stroke-width="7"/>
+  <path d="M179 313l90-95 92 89m-68 5-23-88-34 89m-28 0 62-92 56 89M528 307l111-99 86 107m-120-6 34-93 34 97m-104-6 70-95 65 104" stroke-width="1.8"/>
+  <path d="M0 306Q196 313 324 304T720 311" stroke="#e5f6c0" stroke-dasharray="2 11" stroke-width="2"/>
+ </g>
+ <path class="gulls" d="M305 173q8-4 13 3 4-9 12-9m-45 22q6-3 10 2 3-7 9-6m36-30q6-3 10 2 3-7 9-6" stroke="#cbf6e9" stroke-width="2" fill="none"/>
  <path d="M0 286h116v72H0zm584-70h136v142H584z" fill="url(#yard-floors)" opacity=".7"/>
  <path d="M585 215v-16m11 16v-16m56 16v-16m12 16v-16m28 16v-16m11 16v-16" stroke="#565b5a" stroke-width="2"/>
  <g stroke="#b9ede2" stroke-width="1.8" fill="none">
@@ -72,7 +91,8 @@
   <g id="yard-lift">
    <path d="M128-110V34h12v-144M66 78l68-38 68 38" fill="none" stroke="#222826" stroke-width="2.6"/>
    <path d="M125 26h18v12l-9 9-9-9z" fill="#202324"/>
-   <rect x="58" y="76" width="152" height="94" rx="3" fill="#076966"/>
+   <path fill="#066757" d="M58 76h146l12 8v89H69l-11-7z"/>
+   <path fill="#0e9380" d="M204 76l12 8v89l-12-7z"/>
    <rect x="58" y="76" width="146" height="90" rx="3" fill="url(#yard-steel)"/>
    <path d="M64 81h134v80H64z" fill="none" stroke="#bcffe5" stroke-width="2"/>
    <path class="pulseTrace" d="M82 121h17l13-26 17 53 16-42 9 15h28" stroke="#062d3c" stroke-width="9" fill="none" stroke-linejoin="round"/>
@@ -83,6 +103,8 @@
  <path d="M0 359H720" stroke="#52efbf" stroke-width="3"/>
  <path d="M0 380H720" stroke="#8d908e" stroke-width="2" stroke-dasharray="24 22"/>
  <g id="yard-lorry">
+  <ellipse cx="453" cy="362" rx="129" ry="6" fill="#020d16" opacity=".66"/>
+  <path d="M568 333l107 21-26 4-81-21z" fill="#f7f2b9" opacity=".32"/>
   <path fill="#252929" d="M337 339h238v12H337z"/>
   <path fill="#54e9bd" d="M506 301h44l20 28v15h-64z"/>
   <path fill="#1e2426" d="M523 305h24l15 22h-39z"/>

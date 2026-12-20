@@ -50,7 +50,7 @@
  .loginArt .eyebrow{margin-top:30px;display:flex;align-items:center;gap:10px;color:#87ebd6}
  .loginArt .eyebrow:before,#hero .eyebrow:before{content:"";display:inline-block;width:28px;height:10px;background:repeating-linear-gradient(-60deg,var(--signal) 0 4px,transparent 4px 7px)}
  #loginProject{
-  max-width:none;font-size:clamp(28px,3.5vw,50px);letter-spacing:-.053em;font-weight:840;
+  max-width:none;font-size:clamp(28px,3.5vw,50px);letter-spacing:-.045em;font-weight:780;
   line-height:1.02;text-transform:uppercase;margin-block:14px 12px;overflow-wrap:anywhere
  }
  #loginZone{max-width:86%;color:#d4d6d6;line-height:1.45;font-size:15px}
@@ -58,12 +58,19 @@
  .loginArt .demoLine i{background:var(--signal);box-shadow:0 0 0 4px #53edbd33}
  #loginPage .loginContent{align-self:center;background:var(--paper);padding:clamp(24px,3.5vw,56px);overflow-wrap:anywhere}
  #loginTitle{font-size:clamp(30px,3.3vw,48px);line-height:1.04;letter-spacing:-.055em;font-weight:815}
- #loginTitle:after,#summary h1:after{content:"";display:inline-block;background:var(--signal);width:.16em;height:.16em;margin-left:.06em}
+ #summary h1:after{content:"";display:inline-block;background:var(--signal);width:.16em;height:.16em;margin-left:.06em}
  .loginContent .lead35,#accountHint,.loginFoot{color:var(--muted)}
- #accountChoices button{border-radius:7px;background:var(--paper);color:var(--ink);padding-block:16px;font-weight:620;box-shadow:none}
+ #accountChoices button{position:relative;background:var(--paper);color:var(--ink);padding:13px 8px;font-weight:620;box-shadow:none}
+ #accountChoices button:nth-child(-n+4){grid-column:span 6;flex-direction:row;justify-content:flex-start;padding-inline:14px;gap:10px;text-align:left}
+ #accountChoices [aria-pressed=true]::after{
+  content:"";display:block;width:11px;height:6px;border:solid var(--signal);border-width:0 0 2px 2px;
+  transform:rotate(-45deg);margin-inline-start:auto;flex:none
+ }
+ #accountChoices button:nth-child(n+5)[aria-pressed=true]::after{position:absolute;top:7px;right:7px;width:7px;height:4px}
+ #accountChoices button:nth-child(n+5){background:var(--pale)}
  #accountChoices button svg{width:23px;height:23px}
  #accountChoices button[aria-pressed=true],html.night #loginPage #accountChoices button[aria-pressed=true]{
-  background:var(--asphalt)!important;color:white!important;border-color:var(--signal)!important;box-shadow:inset 0 -3px var(--signal)
+  background:var(--asphalt)!important;color:white!important;border-color:var(--signal)!important;box-shadow:0 3px 8px #04162420
  }
  #accountChoices [aria-pressed=true] svg{color:var(--signal)}
  #accountHint{font-size:13px;line-height:1.5}
@@ -78,11 +85,11 @@
   border-radius:10px;color:white
  }
  #hero .info{background:linear-gradient(90deg,#081f30 12%,#081f30db 47%,transparent);position:relative}
- #hero #road{filter:grayscale(.75) sepia(.3) hue-rotate(123deg) saturate(1.55) contrast(1.06)}
+ #hero #road{opacity:.85;filter:grayscale(.75) sepia(.3) hue-rotate(123deg) saturate(1.55) contrast(1.06)}
  #hero .eyebrow,#summary>.flex>b,.tourHero b{color:#7ce6cb}
  #hero .eyebrow:before{margin-right:10px}
  #hero h1,#summary h1,.tourHero h2{font-weight:805;max-width:72%;line-height:1.04;letter-spacing:-.045em;text-transform:uppercase}
- #hero h1{font-size:clamp(25px,3vw,42px)}
+ #hero h1{font-size:clamp(25px,2.6vw,36px)}
  #hero #location,#summary p,#summary small,.tourHero p{color:#e0e2df}
  #hero #meter span,.tourMeter,#summary .tag{background:#484c4d;border-radius:2px}
  #hero #meter .done,.tourMeter div{background:var(--signal)}
@@ -133,8 +140,7 @@
   #hero .info{background:linear-gradient(90deg,#081f30 0%,#081f30ab 90%)}
  }
  @media(max-width:480px){
-  #accountChoices button:nth-child(-n+4){grid-column:span 6;flex-direction:row}
-  #accountChoices button{font-size:13px}
+   #accountChoices button{font-size:13px}
   .loginContent .lead35{font-size:14px;margin-bottom:12px}
  }
 }
@@ -152,7 +158,7 @@
  button:active:not(:disabled){scale:.98}
  @supports(animation-timeline:view()){
   :is(#view,#work,#insights)>:is(article,.panel,.card){
-   animation:raisePanel linear both;animation-timeline:view();animation-range:entry 0% entry 50px
+   animation:raisePanel linear backwards;animation-timeline:view();animation-range:entry 0% entry 48px
   }
  }
 }
@@ -192,6 +198,7 @@
 
 /* Route line is decorative and never intercepts pointer or keyboard input. */
 @media screen{
+ #hero{container-type:inline-size}
  #hero::before,#hero::after{content:"";position:absolute;bottom:0;pointer-events:none}
  #hero::before{inset-inline:0;height:7px;background:repeating-linear-gradient(90deg,#ffffff66 0 12px,transparent 12px 23px) center/100% 1px no-repeat,var(--asphalt);z-index:1}
  #hero::after{width:62px;height:21px;right:8%;z-index:2;bottom:4px;
@@ -212,8 +219,8 @@
  @media(max-width:400px){#workspace #hero .info{padding-bottom:38px}}
 }
 @media screen and (prefers-reduced-motion:no-preference){
- @keyframes truckArrival{from{right:102%}to{right:8%}}
- #hero::after{animation:truckArrival 1.55s var(--ease) both}
+ @keyframes truckArrival{from{transform:translateX(-100cqw)}to{transform:translateX(0)}}
+ @supports(width:1cqw){#hero::after{animation:truckArrival 1.55s var(--ease) both}}
  @supports(animation-timeline:scroll()){
   @keyframes roadMarkings{to{background-position:-184px center,center}}
   #hero::before{animation:roadMarkings linear both;animation-timeline:scroll()}
@@ -222,20 +229,21 @@
 
 /* Jade highlights on ivory and deep ink. Keep operational status colours independent. */
 @media screen{
- #loginPage .loginBox{border-radius:22px}
+ #loginPage .loginBox{border-radius:20px}
+ #loginPage .loginContent{padding-block:clamp(26px,3vw,42px)}
  #loginPage #accountChoices button{border-radius:11px}
  #accountChoices button[aria-pressed=true]{background-image:linear-gradient(130deg,#153e50,#081f30)!important}
  #loginForm .primary,#loginPage #openVendor{border-radius:10px}
  #loginTitle{letter-spacing:-.06em}
- #loginTitle:after{background:#079978}
+
  .brand svg rect{rx:10px}
  #hero .eyebrow,.loginArt .eyebrow{color:#84f4d7}
  #hero #meter .done{box-shadow:0 0 12px #53edbd54}
- #hero .info{z-index:1}
+ #hero .info{z-index:1;background:linear-gradient(96deg,#081f30 34%,#081f30db 53%,transparent 86%)}
  #workspace #hero,.tourHero,#summary{border-radius:16px;box-shadow:0 9px 26px -14px #07314475}
  #workspace .panel,.frame article,body dialog{border-radius:14px;box-shadow:0 6px 24px -16px #09263938}
  #workspace .card .icon{border-radius:12px}
- html.night #loginTitle:after{background:var(--signal)}
+
  html.night #loginPage #loginForm .primary,html.night #workspace button.primary,html.night dialog button.primary{
   background:var(--signal)!important;color:#052635!important
  }
@@ -296,4 +304,91 @@
   #settingsButton:hover svg{transform:rotate(45deg)}
   .loginArt:hover .pulseTrace{animation:drawPulse .86s ease-out both}
  }
+}
+
+/* Work surfaces share one hierarchy, including the public board. */
+@media screen{
+ #loginPage .loginContent .lead35{margin:8px 0 18px;font-size:15px;max-width:44ch}
+ #accountChoices{margin-top:0;gap:10px}
+ #loginPage #accountHint{margin:12px 0 16px;line-height:1.55;font-size:14px}
+ #loginForm .extra35 summary{display:flex;gap:10px;align-items:center;list-style:none;color:var(--muted)}
+ #loginForm .extra35 summary::-webkit-details-marker{display:none}
+ #loginForm .extra35 summary:after{content:"";width:7px;height:7px;border-bottom:2px solid currentColor;border-right:2px solid currentColor;margin:0 5px 4px auto;transform:rotate(45deg)}
+ #loginForm .extra35[open] summary:after{transform:rotate(225deg);margin-block:4px 0}
+ #loginForm .extra35{margin-block:15px 10px}
+ .loginContent .loginFoot{line-height:1.55;max-width:48ch;margin:14px auto 0;text-wrap:pretty}
+ #loginPage #accountChoices [aria-pressed=true]{border-color:transparent!important}
+ #loginPage #startLang,body #startLang{min-height:44px;border-radius:10px}
+ #workspace #hero .info{padding-block:22px 32px}
+ #workspace #hero .progress{margin-top:16px}
+ #hero #meter span{height:6px}
+ #hero #location{font-variant-numeric:tabular-nums}
+ #workspace #toolbar{margin-block:16px}
+ #workspace #toolbar .managerBar{border:0;padding:0 0 10px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+ #toolbar .managerBar strong{font-size:14px;font-weight:700}
+ #toolbar .managerBar p{margin:0}
+ #workspace #toolbar .tabs{gap:5px}
+ #workspace #toolbar .tabs button,#workspace #zoneList button{border-radius:8px}
+ #workspace #toolbar .tabs button[aria-pressed=true],#workspace #zoneList button[aria-pressed=true]{box-shadow:none}
+ #workspace #mapPanel{margin-top:14px}
+ #mapPanel #mapLabel{line-height:1.6;margin:4px 0 0}
+ #workspace #mapPanel #workMap{margin-top:16px}
+ #workspace #mapPanel #zoneList{margin-top:12px;gap:8px}
+ #workspace .card:has(.clock){display:flex;flex-direction:column}
+ #workspace .card .clock{font-variant-numeric:tabular-nums;align-items:flex-start;line-height:1.65}
+ #workspace .clock svg{margin-top:3px}
+ #workspace .card .activity{font-size:15px}
+ #workspace .card .hint{margin-top:auto;font-size:14px;line-height:1.55}
+ #workspace .card .icon{width:40px;height:40px;background:var(--tint);color:var(--blue)}
+ #workspace .card h3{margin:14px 0 3px}
+ #workspace .overview .line{font-variant-numeric:tabular-nums;gap:10px 18px}
+ #workspace #audit .row time{font-variant-numeric:tabular-nums}
+ #workspace #audit .row p{font-size:14px;line-height:1.6;color:var(--muted)}
+ html:not(.night) :is(#workspace,dialog,.frame) :is(.badge.blue,.tag:not(.good,.warm)){background:#e5f0f6;color:#254958}
+ html:not(.night) :is(#workspace,dialog) .badge:not(.blue,.warn,.good,.bad){background:#edf1f0;color:#40565a}
+ #workspace #insightNav button{min-height:44px}
+ :is(.frame,#workspace,dialog) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea,select){border-radius:9px;min-height:44px}
+ dialog :is(input,textarea,select){font-size:16px}
+ body :is(button,summary,a,select,input,textarea):focus-visible{outline:3px solid #00745f;outline-offset:3px}
+ html.night body :focus-visible,#insightNav button:focus-visible{outline-color:#58f5ce}
+ body :is(button,a,input,select,textarea,summary){scroll-margin-block:5rem}
+ .frame #work article{padding:20px;border-inline-start-width:1px}
+ .frame #work article h3{line-height:1.35}
+ .frame #work article:has(.tag.good){border-inline-start:4px solid #00785f}
+ @media(min-width:761px) and (max-width:1080px),(max-width:500px){
+  #accountChoices button:nth-child(-n+4){gap:7px;padding-inline:9px}
+  #accountChoices button svg{width:19px;height:19px}
+  #accountChoices button:nth-child(n+5){flex-direction:column;padding-block:10px}
+ }
+ @media(max-width:760px){
+  #loginPage .loginContent{padding-block:21px}
+  #loginPage .loginContent .lead35{margin-bottom:13px}
+  #accountChoices{gap:8px}
+  #workspace #hero .info{padding:20px 18px 34px;background:linear-gradient(100deg,#081f30 20%,#081f30b8)}
+  #workspace #hero h1{max-width:100%;line-height:1.11}
+  #workspace #toolbar>.flex:not(.tabs){gap:8px}
+  #workspace #toolbar .tabs button,#workspace #zoneList button,#accountActions button,.frame button{min-height:44px}
+  #workspace #mapPanel #mapLabel{font-size:13px}
+  #workspace #mapPanel #mapCoords{display:inline-flex;align-items:center;min-height:40px}
+  #workspace .title p{font-size:14px}
+  #workspace #view>.title:first-child{margin-block:16px 14px;padding-top:18px}
+  body dialog{max-width:calc(100vw - 20px)}
+ }
+ @media(min-width:381px) and (max-width:500px){
+  html:lang(en):not(.reader) #accountChoices button:nth-child(-n+4){font-size:12px;padding:13px 7px;gap:5px}
+  #accountChoices button:nth-child(-n+4)[aria-pressed=true]::after{position:absolute;right:6px;top:6px;width:7px;height:4px}
+ }
+ @media(max-width:380px){
+  #accountChoices button:nth-child(-n+4){flex-direction:column;justify-content:center;text-align:center}
+  #accountChoices [aria-pressed=true]::after{position:absolute;right:8px;top:9px}
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ @keyframes crossSky{from{opacity:0;transform:translate(-46px,12px)}to{opacity:1;transform:translate(0)}}
+ @keyframes settleSkyline{from{transform:translateY(22px);opacity:.45}}
+ .yard .skyline{animation:settleSkyline 1.2s var(--ease) backwards}
+ .yard .gulls{animation:crossSky 3.6s .42s var(--ease) backwards}
+ #loginForm .extra35 summary:after{transition:transform .2s var(--ease)}
+ @keyframes confirmChoice{from{scale:.6;opacity:0}}
+ #accountChoices button[aria-pressed=true]::after{animation:confirmChoice .22s var(--ease)}
 }
