@@ -17,7 +17,12 @@ function animatePage(host){
   if(!yard)document.body.append(rail);
   let closed=false,frame,progress=0,visible=false,model;
   const context=gsap.context(()=>{
-    if(!yard){
+    if(yard){
+      const choices=login.querySelectorAll('#accountChoices button');
+      if(choices.length)gsap.from(choices,{
+        y:12,opacity:.6,duration:.48,stagger:.055,ease:'power3.out',clearProps:'opacity,transform'
+      });
+    }else{
       gsap.fromTo(rail,{scaleX:0},{scaleX:1,ease:'none',scrollTrigger:{
         start:0,end:'max',scrub:.18,onRefresh:t=>{rail.hidden=t.end<=1}
       }});
