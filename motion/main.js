@@ -7,7 +7,57 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const login=document.querySelector('#loginPage');
 const workspace=document.querySelector('#workspace');
 const board=document.querySelector('#summary');
-let currentTitle,current, release=()=>{};
+let currentTitle,current, release=()=>{},finishDeparture;
+
+// Only the artwork travels across the page change. Authentication and
+// dashboard rendering proceed normally, including keyboard submission.
+let origin;
+login?.querySelector('#loginForm')?.addEventListener('submit',()=>{
+  origin=login.querySelector('.yard').getBoundingClientRect();
+},true);
+function driveOut(art,model,dispose){
+  const frame=document.createElement('div');
+  frame.className='truckDeparture';
+  frame.setAttribute('aria-hidden','true');
+  const parent=art.parentNode,after=art.nextSibling;
+  const w=origin.width||Math.min(innerWidth,680),h=origin.height||w*.545;
+  const onscreen=origin.bottom>0&&origin.top<innerHeight&&origin.width;
+  const style=art.getAttribute('style');
+  document.body.append(frame);
+  frame.append(art);
+  gsap.set(art,{position:'absolute',width:w,height:h,
+    left:onscreen?origin.left:(innerWidth-w)/2,top:onscreen?origin.top:(innerHeight-h)/2,
+    borderRadius:18});
+  const transition=gsap.timeline({paused:true});
+  const drive=model?.depart();
+  const duration=drive?drive.duration():1.15;
+  // Start both clocks on a fresh frame after the workspace has laid out.
+  const start=requestAnimationFrame(()=>{
+    if(finishDeparture!==finish)return;
+    gsap.ticker.tick();
+    drive?.play();
+    transition.play();
+  });
+  if(!model)transition.to(art.querySelector('#yard-lorry'),{x:500,duration,ease:'power1.in'},0);
+  transition.to(art,{left:(innerWidth-w)/2,top:(innerHeight-h)/2,
+    scale:Math.min(1.12,innerWidth*.96/w,innerHeight*.9/h),duration:.64,ease:'power3.out'},0)
+    .to(frame,{opacity:0,duration:.29,ease:'power2.inOut'},duration-.12);
+  function finish(){
+    cancelAnimationFrame(start);transition.kill();
+    if(!model){
+      gsap.set(art.querySelector('#yard-lorry'),{clearProps:'transform'});
+      if(style===null)art.removeAttribute('style');else art.setAttribute('style',style);
+      parent.insertBefore(art,after);
+    }
+    frame.remove();dispose();finishDeparture=null;
+    window.removeEventListener('pointerdown',finish,true);
+    window.removeEventListener('keydown',finish,true);
+  }
+  finishDeparture=finish;
+  transition.eventCallback('onComplete',finish);
+  window.addEventListener('pointerdown',finish,true);
+  window.addEventListener('keydown',finish,true);
+}
 
 function animatePage(host){
   const yard=host.classList.contains('loginArt');
@@ -102,12 +152,18 @@ function animatePage(host){
       canvas.addEventListener('webglcontextlost',()=>{canvas.remove();model?.setVisible(false)},{once:true});
     }).catch(()=>canvas.remove());
   }
-  return ()=>{
+  return departing=>{
     closed=true;cancelAnimationFrame(frame);layout.disconnect();changes.disconnect();view.disconnect();
     context.revert();rail.remove();reveals.forEach(t=>t.revert());
     nodes.forEach(t=>t.kill());
-    canvas.remove();model?.dispose();
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    const dispose=()=>{
+      canvas.remove();model?.dispose();
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    };
+    if(yard&&departing&&origin&&!document.hidden){
+      const active=model&&canvas.isConnected;
+      driveOut(active?canvas:sceneBox,active?model:null,dispose);
+    }else dispose();
   };
 }
 
@@ -117,7 +173,8 @@ function update(){
   const next=reduced.matches||root.classList.contains('calm')?null:host;
   if(current===next&&(!board||!next||board.querySelector('h1')===currentTitle))return;
   currentTitle=board?.querySelector('h1');
-  release();current=next;
+  finishDeparture?.();
+  release(next?.id==='hero');origin=null;current=next;
   root.classList.toggle('motion-ready',!!next);
   release=next?animatePage(next):()=>{};
 }

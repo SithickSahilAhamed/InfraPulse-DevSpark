@@ -497,3 +497,8 @@
 @media(max-width:600px){
  #workspace #mapPanel #workMap{height:390px}
 }
+
+.truckDeparture{position:fixed;inset:0;z-index:9999;overflow:hidden;pointer-events:none;background:#101331ed}
+.truckDeparture .site-motion{background:radial-gradient(ellipse at 76% 58%,#ffcc9a77,transparent 35%),linear-gradient(#171942,#7067ae 55%,#f7bc92 78%)}
+.truckDeparture #yard-lorry{animation:none}
+@media print,(prefers-reduced-motion:reduce){.truckDeparture{display:none}}

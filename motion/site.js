@@ -190,7 +190,7 @@ export function createSite(canvas,context,box,yard,gsap){
     scene.add(sun);
   }
   k.finish();
-  const state={x:-16,y:4.72,rail:4.25,retract:0,yaw:-.33,travel:0,look:0,drift:0};
+  const state={x:-8.4,y:4.38,rail:4.25,retract:0,yaw:-.17,travel:0,look:0,drift:0,follow:0};
   let span=22,visible=false,disposed=false;
   const target=new T.Vector3();
   function draw(){
@@ -209,8 +209,8 @@ export function createSite(canvas,context,box,yard,gsap){
       site.cables.position.set(rigX,8.92,0);
       site.cables.scale.y=8.92-hook;
       const angle=state.yaw+state.drift+state.look+state.travel*.17;
-      target.set(-.74,5.65,0);
-      camera.position.set(31*Math.sin(angle),11+state.travel*4+state.drift*9,31*Math.cos(angle));
+      target.set(-.74+state.follow,5.65,0);
+      camera.position.set(state.follow+31*Math.sin(angle),11+state.travel*4+state.drift*9,31*Math.cos(angle));
     }else{
       // Rise from road level as the visitor scrolls through the banner.
       const rise=state.travel+state.drift;
@@ -241,15 +241,15 @@ export function createSite(canvas,context,box,yard,gsap){
   resize();
   const timeline=gsap.timeline({paused:true,onUpdate:draw});
   if(yard){
-    timeline.to(state,{yaw:.245,duration:4.9,ease:'power2.inOut'},0)
-      .to(state,{x:1.76,duration:2.28,ease:'power2.out'},0)
-      .to(state,{y:5.08,duration:.62,ease:'sine.inOut'},0)
+    timeline.to(state,{yaw:.16,duration:4.9,ease:'power2.inOut'},0)
+      .to(state,{x:1.76,duration:2.13,ease:'sine.out'},0)
+      .to(state,{y:4.85,duration:.82,ease:'sine.inOut'},0)
       .to(state,{rail:1,duration:1.65,ease:'power2.inOut'},.4)
-      .to(state,{y:.725,duration:1.74,ease:'power2.inOut'},1.98)
+      .to(state,{y:.725,duration:1.68,ease:'sine.inOut'},2.06)
       .to(state,{retract:1,duration:.94,ease:'power2.inOut'},3.83)
       .to(state,{rail:4.25,duration:2.7,ease:'sine.inOut'},4.95);
     // A slow orbit keeps the parked truck in frame after the lift.
-    timeline.to(state,{drift:-.32,duration:8,repeat:-1,yoyo:true,ease:'sine.inOut'},5);
+    timeline.to(state,{drift:-.21,duration:8,repeat:-1,yoyo:true,ease:'sine.inOut'},5);
   }else{
     state.x=-.85;
     // Both ends are outside the frustum, even when the page is scrolled.
@@ -273,11 +273,27 @@ export function createSite(canvas,context,box,yard,gsap){
     draw();
   }
   document.addEventListener('visibilitychange',resume);
+  let exit;
+  function depart(){
+    sizes.disconnect();
+    visible=true;
+    timeline.pause();
+    move.tween.pause();
+    scroll.tween.pause();
+    const at=timeline.time();
+    // Finish the lift before applying forward motion, even on an early submit.
+    const settle=Math.max(0,4.55-at)*.15;
+    exit=gsap.timeline({paused:true,onUpdate:draw});
+    if(settle)exit.to(timeline,{time:4.55,duration:settle,ease:'sine.inOut'});
+    exit.to(state,{x:span*.6+7,duration:1.12,ease:'power1.in'},settle)
+      .to(state,{follow:1.65,duration:1.12,ease:'sine.inOut'},settle);
+    return exit;
+  }
   return {
-    scroll,
+    depart,scroll,
     setVisible(value){visible=value;resume()},
     dispose(){
-      disposed=true;timeline.kill();move.tween.kill();scroll.tween.kill();
+      disposed=true;exit?.kill();timeline.kill();move.tween.kill();scroll.tween.kill();
       sizes.disconnect();document.removeEventListener('visibilitychange',resume);
       parent.removeEventListener('pointermove',steer);parent.removeEventListener('pointerleave',reset);
       const resources=new Set();
