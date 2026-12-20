@@ -16,3 +16,9 @@ Continue on the existing managed Site project `appgprj_6b235028eb2c8191ae9e250ba
 - tool-scan.js downloads Transformers.js 3.7.2 from jsDelivr and the quantized Xenova/owlvit-base-patch32 model from Hugging Face on demand. It runs on resized RGB data in a browser worker. Allow roughly 155 MB plus runtime for first use. On failure the base scan remains available. The label list is limited to selected tools, machines and safety items. Scores from 0.12 up to 0.25 are weak candidates, excluded from counts. These are provisional display thresholds.
 - Annotations are advisory. Validate against labelled field photos before relying on category accuracy. A submitted scan can be viewed by its vendor and inspector. An inspector's additional on-screen analysis of a submitted revision does not overwrite the vendor record.
 - Camera and GPS require a secure context and device permission. Use fictional data in the demo. Quality approval still requires independent inspection. Payment is simulated.
+
+## Motion layer
+
+Run `npm run dev` or `npm run build` to compile the GSAP/ScrollTrigger entry and the lazy Three.js module into ignored `public/motion/`. After editing files in `motion/` during development, run `npm run motion` and reload. See [GSAP licensing](https://gsap.com/standard-license/). The Three.js MIT notice ships with the generated assets.
+
+The crane, truck and scroll indicator are decorative. The 3D scene uses WebGL 2 and falls back to the original artwork. Both the system motion preference and Settings → Reduce motion disable the enhancement. Test entry, scrolling, sign-out, reduced motion, public report refresh and WebGL fallback after animation changes.

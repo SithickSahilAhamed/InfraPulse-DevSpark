@@ -1,0 +1,243 @@
+import * as T from 'three';
+
+const jade=0x38e6b2,ink=0x102b3d,steel=0x36566b,glass=0x184960,cream=0xfff5cb;
+
+// Build the lattice, windows and road markings in batches, with one draw per group.
+function kit(scene){
+  const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,24);
+  const paint=new T.MeshStandardMaterial({roughness:.62,metalness:.12});
+  const batches=new Map(),tmp=new T.Object3D();
+  function part(parent,color,x,y,z,w,h,d,geometry=cube,angle=0){
+    tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(0,0,angle);tmp.updateMatrix();
+    if(!batches.has(parent))batches.set(parent,new Map());
+    const group=batches.get(parent);
+    if(!group.has(geometry))group.set(geometry,[]);
+    group.get(geometry).push([tmp.matrix.clone(),new T.Color(color)]);
+  }
+  function beam(parent,color,a,b,r){
+    const start=new T.Vector3(...a),end=new T.Vector3(...b);
+    const len=start.distanceTo(end);
+    tmp.position.lerpVectors(start,end,.5);
+    tmp.scale.set(r,len,r);tmp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.sub(start).normalize());
+    tmp.updateMatrix();
+    if(!batches.has(parent))batches.set(parent,new Map());
+    const group=batches.get(parent);
+    if(!group.has(cube))group.set(cube,[]);
+    group.get(cube).push([tmp.matrix.clone(),new T.Color(color)]);
+  }
+  function finish(){
+    for(const [parent,batch] of batches)for(const [geometry,parts] of batch){
+      const mesh=new T.InstancedMesh(geometry,paint,parts.length);
+      parts.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)});
+      parent.add(mesh);
+    }
+    batches.clear();
+  }
+  const group=(parent=scene)=>{const g=new T.Group();parent.add(g);return g};
+  return {part,beam,group,finish,round};
+}
+
+function vehicle({part,group,round}){
+  const truck=group(),wheels=[];
+  const box=(...args)=>part(truck,...args);
+  box(ink,.1,.43,0,6.6,.22,1.52);
+  box(0x749099,-.76,.64,0,4.98,.17,1.76);
+  box(jade,2.48,1.25,0,1.55,1.55,1.64);
+  box(glass,2.59,1.49,0,1.4,.66,1.68);
+  box(jade,2.46,1.91,0,1.64,.23,1.77);
+  box(ink,3.27,.81,0,.08,.39,.97);
+  box(steel,3.34,.49,0,.12,.16,1.73);
+  for(const side of [-1,1]){
+    box(cream,3.29,.8,.65*side,.08,.19,.29);
+    box(0xef624a,-3.19,.48,.69*side,.06,.17,.15);
+    box(jade,3.2,1.47,.81*side,.1,.72,.08);
+    box(steel,3,1.46,.94*side,.11,.24,.18);
+    box(ink,2.11,1.04,.83*side,.18,.04,.05);
+    for(let i=0;i<7;i++)box(cream,-3+i*.69,.65,.885*side,.24,.065,.025);
+    for(const x of [-2.6,-1.71,1.25,2.64]){
+      const hub=group(truck);hub.position.set(x,.35,side*.78);wheels.push(hub);
+      hub.rotation.x=Math.PI/2;
+      part(hub,0x091420,0,0,0,.36,.31,.36,round);
+      part(hub,0xa7bbbe,0,side*.16,0,.21,.035,.21,round);
+      part(hub,ink,0,.19*side,0,.115,.035,.115,round);
+      part(hub,cream,.15,.185*side,0,.035,.02,.035);
+    }
+  }
+  return {truck,wheels};
+}
+
+function container({part,group,beam}){
+  const load=group();
+  part(load,0x0eb68e,0,.94,0,4.15,1.88,1.64);
+  for(const side of [-1,1]){
+    for(let i=-9;i<=9;i++)part(load,jade,i*.21,.94,side*.83,.105,1.76,.055);
+    for(const y of [.06,1.82])part(load,0x80ffcf,0,y,side*.84,4.22,.12,.1);
+    for(const x of [-2.03,2.03])part(load,jade,x,.94,side*.84,.14,1.85,.12);
+  }
+  part(load,ink,0,.94,.885,2.45,1.23,.04);
+  const line=[[-1,.92],[-.59,.92],[-.37,1.34],[-.08,.49],[.25,1.24],[.44,.92],[1,.92]];
+  line.slice(1).forEach(([x,y],i)=>beam(load,0x8effd8,[...line[i],.92],[x,y,.92],.09));
+  return load;
+}
+
+function yardScene(k){
+  const {group,part,beam}=k;
+  const world=group(),hoist=group(),cables=group();
+  const roadY=.02;
+  part(world,ink,0,-1.25,2,64,2.5,6);
+  part(world,0x356b78,0,-1.1,-10,80,.18,25);
+  for(let x=-29;x<30;x+=2)part(world,cream,x,roadY,3.46,1,.02,.065);
+  for(const z of [-.85,4.85]){
+    part(world,0xc8e2de,0,.04,z,64,.14,.14);
+    for(let x=-28;x<28;x+=2)part(world,0x12374a,x,.08,z,1,.13,.16);
+  }
+  // Tower crane with a triangular jib, braced mast, counterweight and trolley.
+  const mx=-5.3,mast=group(world);
+  mast.position.z=-2.4;
+  for(const z of [-.58,.58]){
+    for(const x of [mx-.56,mx+.56])part(mast,jade,x,4.65,z,.16,9.3,.16);
+    for(let i=0;i<9;i++){
+      const dx=i%2?.55:-.55;
+      beam(mast,jade,[mx+dx,i,z],[mx-dx,i+1,z],.095);
+      part(mast,0x19af90,mx,i,z,1.14,.075,.1);
+    }
+    part(world,jade,.2,9.07,z,20,.15,.14);
+    for(let i=-9;i<=9;i++){
+      beam(world,jade,[i-.5,9.1,z],[i,9.86,0],.07);
+      beam(world,jade,[i+.5,9.1,z],[i,9.86,0],.07);
+    }
+    beam(world,jade,[mx+z,9.15,z],[mx,11.8,0],.13);
+  }
+  part(world,0x83ffd1,.2,9.86,0,20,.12,.12);
+  for(const x of [-9.6,.5,8.9])beam(world,steel,[mx,11.8,0],[x,9.9,0],.05);
+  part(world,cream,mx,11.94,0,.18,.24,.18);
+  part(world,ink,mx,8.63,-1.18,2.4,.5,4.1);
+  part(world,jade,mx+1,8.9,.66,1.15,1.56,1.24);
+  part(world,glass,mx+1,9,.67,1.18,1.03,1.27);
+  for(let i=0;i<4;i++)part(world,steel,-9.5+.42*i,8.85,0,.4,1.64,1.6);
+  part(mast,steel,mx,.29,0,2.15,.58,2.15);
+  part(world,ink,1,8.93,0,1,.33,1.4);
+  for(const x of [-.14,.14])part(cables,ink,x,-.5,0,.048,1,.048);
+  part(hoist,steel,0,0,0,.48,.43,.38);
+  for(const x of [-1.93,1.93])for(const z of [-.68,.68])beam(hoist,ink,[0,0,0],[x,-1.32,z],.045);
+  // Curved suspension cables, deck and towers behind the work site.
+  part(world,0x3c6776,0,1.43,-6,60,.36,1.4);
+  for(const x of [-11,4,19]){
+    part(world,0x71959a,x,2.96,-6,.4,8.2,.6);
+    for(let i=0;i<15;i++){
+      const y=t=>2.18+4.65*((t-7.5)/7.5)**2;
+      beam(world,0xd1d9bc,[x+i,y(i),-6],[x+i+1,y(i+1),-6],.065);
+      beam(world,steel,[x+i,1.48,-6],[x+i,y(i),-6],.035);
+    }
+  }
+  for(let i=0;i<36;i++){
+    const x=i*1.64-30,h=1.6+Math.sin(i*83)**4*5.2,z=-12-(i%3)*2;
+    part(world,0x245266,x,h/2-1,z,1.48,h,1.9);
+    for(let j=0;j<h-1;j+=.56){
+      part(world,0x629297,x,j,z+.96,1.51,.09,.06);
+      if((i+Math.round(j*2))%3===0)part(world,cream,x+.25,j+.2,z+.97,.36,.14,.04);
+    }
+  }
+  return {hoist,cables};
+}
+
+export function createSite(canvas,context,box,yard,gsap){
+  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,120);
+  const sunlight=new T.DirectionalLight(0xffedd1,2.45);
+  sunlight.position.set(8,12,6);
+  const rim=new T.DirectionalLight(0xaffffb,2.1);
+  rim.position.set(-7,6,-9);
+  scene.add(new T.HemisphereLight(0xe6ffff,0x6f93af,1.7),sunlight,rim);
+  const k=kit(scene),{truck,wheels}=vehicle(k),load=container(k);
+  const site=yard?yardScene(k):null;
+  if(yard){
+    scene.fog=new T.Fog(0x73bbbd,32,53);
+    const sun=new T.Mesh(new T.CircleGeometry(2.65,64),new T.MeshBasicMaterial({color:0xfff4d1,fog:false}));
+    sun.position.set(4.6,3.65,-17);
+    scene.add(sun);
+  }
+  k.finish();
+  const state={x:-16,y:4.72,yaw:-.33,travel:0,look:0};
+  let span=22,visible=false,disposed=false;
+  const target=new T.Vector3();
+  function draw(){
+    if(!visible||disposed||document.hidden||context.isContextLost())return;
+    const x=yard?state.x:span*(state.x-state.travel*.84);
+    truck.position.set(x,0,0);
+    wheels.forEach(hub=>hub.rotation.y=-x/.36);
+    const aboard=!yard||state.y<=.726;
+    load.position.set(aboard?x-.76:1,yard?state.y:.725,0);
+    if(yard){
+      const hook=state.y+3.2;
+      site.hoist.position.set(1,hook,0);
+      site.cables.position.set(1,8.92,0);
+      site.cables.scale.y=8.92-hook;
+      const angle=state.yaw+state.look+state.travel*.17;
+      target.set(-.74,5.65,0);
+      camera.position.set(31*Math.sin(angle),11+state.travel*4,31*Math.cos(angle));
+    }else{
+      target.set(0,1.29,0);
+      camera.position.set(3.2,4.3,32);
+    }
+    camera.lookAt(target);
+    renderer.render(scene,camera);
+  }
+  function resize(){
+    const w=box.clientWidth,h=yard?box.clientHeight:32;
+    if(!w||!h)return;
+    const ratio=w/h;
+    const height=yard?Math.max(13.9,13.6/ratio):3.45;
+    span=height*ratio;
+    camera.left=-span/2;camera.right=span/2;
+    camera.top=height/2;camera.bottom=-height/2;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+    renderer.setSize(w,h);
+    canvas.style.top=yard?'0':'auto';
+    if(!yard)canvas.style.bottom='3px';
+    draw();
+  }
+  const sizes=new ResizeObserver(resize);sizes.observe(box);
+  resize();
+  const timeline=gsap.timeline({paused:true,onUpdate:draw});
+  if(yard){
+    timeline.to(state,{yaw:.245,duration:4.65,ease:'power2.inOut'},0)
+      .to(state,{x:1.76,duration:2.42,ease:'power2.out'},0)
+      .to(state,{y:5.08,duration:.9,ease:'sine.inOut'},0)
+      .to(state,{y:.725,duration:2.15,ease:'power2.inOut'},1.94);
+  }else{
+    state.x=-.57;
+    timeline.to(state,{x:.395,duration:1.58,ease:'power2.out'},0);
+  }
+  const move=gsap.quickTo(state,'look',{duration:.72,ease:'power3.out',onUpdate:draw});
+  const scroll=gsap.quickTo(state,'travel',{duration:.34,ease:'power2.out',onUpdate:draw});
+  function steer(e){
+    if(!visible||e.pointerType!=='mouse')return;
+    const rect=box.getBoundingClientRect();
+    move(((e.clientX-rect.left)/rect.width-.5)*.28);
+  }
+  const reset=()=>move(0);
+  const parent=box.parentElement;
+  if(yard){parent.addEventListener('pointermove',steer);parent.addEventListener('pointerleave',reset)}
+  function resume(){
+    timeline.paused(!visible||document.hidden);
+    draw();
+  }
+  document.addEventListener('visibilitychange',resume);
+  return {
+    scroll,
+    setVisible(value){visible=value;resume()},
+    dispose(){
+      disposed=true;timeline.kill();move.tween.kill();scroll.tween.kill();
+      sizes.disconnect();document.removeEventListener('visibilitychange',resume);
+      parent.removeEventListener('pointermove',steer);parent.removeEventListener('pointerleave',reset);
+      const resources=new Set();
+      scene.traverse(o=>{
+        if(o.isInstancedMesh)o.dispose();
+        if(o.isMesh){resources.add(o.geometry);resources.add(o.material)}
+      });
+      resources.forEach(obj=>obj.dispose());renderer.dispose();
+    }
+  };
+}
