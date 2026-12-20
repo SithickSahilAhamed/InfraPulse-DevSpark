@@ -22,3 +22,5 @@ Continue on the existing managed Site project `appgprj_6b235028eb2c8191ae9e250ba
 Run `npm run dev` or `npm run build` to compile the GSAP/ScrollTrigger entry and the lazy Three.js module into ignored `public/motion/`. After editing files in `motion/` during development, run `npm run motion` and reload. See [GSAP licensing](https://gsap.com/standard-license/). The Three.js MIT notice ships with the generated assets.
 
 The crane, truck and scroll indicator are decorative. The 3D scene uses WebGL 2 and falls back to the original artwork. Both the system motion preference and Settings → Reduce motion disable the enhancement. Test entry, scrolling, sign-out, reduced motion, public report refresh and WebGL fallback after animation changes.
+
+The indigo and amber interface uses inline Lucide SVGs (notice in public/assets/Lucide-LICENSE.txt). Street lights are decorative loops on a subset of rendered road lines, never live vehicle or work data. Check pause/resume, zoom, pin placement, and reduced motion after changes to public/streets.js.

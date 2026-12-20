@@ -2,16 +2,16 @@
 @font-face{font-family:Inter;src:url("assets/inter.woff2") format("woff2");font-weight:100 900;font-display:swap}
 @media screen{
  :root{
-  --ink:#0b2532;--muted:#4d6268;--line:#d3dfdb;--blue:#006958;--pale:#f6f6ee;
-  --signal:#53edbd;--asphalt:#081f30;--paper:#fff;--tint:#e3faf2;
+  --ink:#171932;--muted:#565975;--line:#dadbea;--blue:#4845ac;--pale:#f5f5fc;
+  --signal:#ffc15a;--asphalt:#151738;--paper:#fff;--tint:#eeedff;
   --ease:cubic-bezier(.22,.68,.23,1)
  }
- html.night{--ink:#f5f5ee;--muted:#c4c7c4;--blue:#7ce6cb;--pale:#061722;--paper:#102937;--line:#44494b;--tint:#103e42;color-scheme:dark}
+ html.night{--ink:#f5f5ee;--muted:#c4c7c4;--blue:#bab9ff;--pale:#10122a;--paper:#1d2041;--line:#44494b;--tint:#342f62;color-scheme:dark}
  html body:not(.projector){background:var(--pale);color:var(--ink);font-family:Inter,Arial,sans-serif}
  body>header,html.night body>header{background:var(--paper);color:var(--ink);border-bottom:1px solid var(--line)}
  .brand{font-weight:850;letter-spacing:-.055em}
  .brand svg rect{fill:var(--signal);rx:6}
- .brand svg path{stroke:#081f30}
+ .brand svg path{stroke:#151738}
  #topBar .team,.eyebrow,.demoLine,.railTitle,#summary>.flex>b{
   font:650 12px/1.5 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase
  }
@@ -23,31 +23,31 @@
  }
  html:not(.night) :is(input,select,textarea,button:not(.primary,.danger,[aria-pressed=true],.text)):not(:disabled){border-color:#cfd3d2}
  html:not(.night) :is(input,select,textarea){color:var(--ink)}
- body :is(input,select,textarea):focus{border-color:var(--signal);box-shadow:0 0 0 3px #009f8126}
- body :focus-visible{outline:3px solid #008773;outline-offset:3px}
- input{accent-color:#00785f}
+ body :is(input,select,textarea):focus{border-color:var(--signal);box-shadow:0 0 0 3px #5647bd26}
+ body :focus-visible{outline:3px solid #5543bd;outline-offset:3px}
+ input{accent-color:#4841ae}
  body button.primary,body #loginForm button.primary,html.night body button.primary{
-  background:var(--signal)!important;color:#04283a!important;border-color:transparent!important;
+  background:var(--signal)!important;color:#191a35!important;border-color:transparent!important;
   box-shadow:none;font-weight:740
  }
- body button.primary:not(:disabled):hover,body #loginForm button.primary:hover{background:#83f6d3!important;box-shadow:0 4px 12px #00775e33}
+ body button.primary:not(:disabled):hover,body #loginForm button.primary:hover{background:#ffd084!important;box-shadow:0 4px 12px #53419833}
  body dialog,body #tour35{border-radius:14px;border:1px solid var(--line);box-shadow:0 24px 90px #0b0b0b38}
  dialog::backdrop,#portalGate::backdrop,#tour35::backdrop{background:#111313a1;backdrop-filter:blur(5px)}
  body dialog h2{font-size:clamp(21px,2.25vw,30px)}
  /* Project entry */
  #loginPage{
   padding:clamp(22px,5vh,72px) 4vw;
-  background-color:var(--pale);background-image:radial-gradient(ellipse at top left,#c5eee4,transparent 58%),radial-gradient(#14655525 .7px,transparent .9px);background-size:auto,18px 18px
+  background-color:var(--pale);background-image:radial-gradient(ellipse at top left,#d8d6ff,transparent 58%),radial-gradient(#46467b25 .7px,transparent .9px);background-size:auto,18px 18px
  }
  #loginPage .loginBox{
   grid-template-columns:52fr 48fr;max-width:1216px;border:1px solid var(--line);
   border-radius:14px;box-shadow:0 28px 75px -34px #063d4b55,0 4px 10px #09263908;background:var(--paper)
  }
- #loginPage .loginArt{background:radial-gradient(ellipse at bottom right,#114e56,transparent 55%),var(--asphalt);padding:0;min-width:0;color:white}
+ #loginPage .loginArt{background:radial-gradient(ellipse at bottom right,#392e70,transparent 55%),var(--asphalt);padding:0;min-width:0;color:white}
  .loginArt .yard{width:100%;height:auto;aspect-ratio:720/392;display:block;margin-bottom:auto;flex-shrink:0}
  #loginRoad{position:absolute;bottom:0;left:auto;right:0;height:28%;width:40%;mask-image:linear-gradient(125deg,transparent 35%,black);opacity:.32;filter:grayscale(1)}
  .loginArt .eyebrow,.loginArt h2,.loginArt p,.loginArt .demoLine{margin-inline:7%}
- .loginArt .eyebrow{margin-top:30px;display:flex;align-items:center;gap:10px;color:#87ebd6}
+ .loginArt .eyebrow{margin-top:30px;display:flex;align-items:center;gap:10px;color:#ffd893}
  .loginArt .eyebrow:before,#hero .eyebrow:before{content:"";display:inline-block;width:28px;height:10px;background:repeating-linear-gradient(-60deg,var(--signal) 0 4px,transparent 4px 7px)}
  #loginProject{
   max-width:none;font-size:clamp(28px,3.5vw,50px);letter-spacing:-.045em;font-weight:780;
@@ -55,7 +55,7 @@
  }
  #loginZone{max-width:86%;color:#d4d6d6;line-height:1.45;font-size:15px}
  .loginArt .demoLine{margin-block:34px 26px;color:#d6d8d8;font-size:11px}
- .loginArt .demoLine i{background:var(--signal);box-shadow:0 0 0 4px #53edbd33}
+ .loginArt .demoLine i{background:var(--signal);box-shadow:0 0 0 4px #ffc15a33}
  #loginPage .loginContent{align-self:center;background:var(--paper);padding:clamp(24px,3.5vw,56px);overflow-wrap:anywhere}
  #loginTitle{font-size:clamp(30px,3.3vw,48px);line-height:1.04;letter-spacing:-.055em;font-weight:815}
  #summary h1:after{content:"";display:inline-block;background:var(--signal);width:.16em;height:.16em;margin-left:.06em}
@@ -81,12 +81,12 @@
  #loginPage #openVendor{color:var(--ink);border-color:var(--line);background:var(--paper);min-height:46px}
  /* Project banner, navigation, public status and work surfaces */
  #workspace #hero,#summary,.tourHero,.forecastHero{
-  background-color:var(--asphalt);background-image:linear-gradient(110deg,#081f30 44%,#145566);
+  background-color:var(--asphalt);background-image:linear-gradient(110deg,#151738 44%,#403776);
   border-radius:10px;color:white
  }
- #hero .info{background:linear-gradient(90deg,#081f30 12%,#081f30db 47%,transparent);position:relative}
+ #hero .info{background:linear-gradient(90deg,#151738 12%,#151738db 47%,transparent);position:relative}
  #hero #road{opacity:.85;filter:grayscale(.75) sepia(.3) hue-rotate(123deg) saturate(1.55) contrast(1.06)}
- #hero .eyebrow,#summary>.flex>b,.tourHero b{color:#7ce6cb}
+ #hero .eyebrow,#summary>.flex>b,.tourHero b{color:#bab9ff}
  #hero .eyebrow:before{margin-right:10px}
  #hero h1,#summary h1,.tourHero h2{font-weight:805;max-width:72%;line-height:1.04;letter-spacing:-.045em;text-transform:uppercase}
  #hero h1{font-size:clamp(25px,2.6vw,36px)}
@@ -98,8 +98,8 @@
  .team25 #workspace #insightNav{background:var(--asphalt);border-radius:10px}
  .team25 #insightNav :is(small,.railTitle){color:#c7c8c5}
  .team25 #workspace #insightNav button{border-radius:5px;color:#efefed}
- .team25 #workspace #insightNav button:hover{background:#1c4354}
- .team25 #workspace #insightNav button[aria-pressed=true]{background:var(--signal)!important;color:#081f30!important}
+ .team25 #workspace #insightNav button:hover{background:#373765}
+ .team25 #workspace #insightNav button[aria-pressed=true]{background:var(--signal)!important;color:#151738!important}
  :is(#workspace,dialog,.frame) :is(.panel,.card,.shiftPanel,.projectTile,.crewEntry,.flowZone,.vendorAccess,.row,.plan35,#gps35,.deskStats>div,article){
   border-radius:10px;border-color:var(--line);box-shadow:none
  }
@@ -107,7 +107,7 @@
  #workspace .panel>h2:first-child,.frame #zoneHeadline h2{letter-spacing:-.04em;font-weight:780}
  :is(#workspace,dialog,.frame) :is(.tabs,.photoModes,.filterSet,.prefTabs,.switch35) button[aria-pressed=true],
  #zoneList button[aria-pressed=true]{background:var(--asphalt);color:white;border-color:var(--asphalt);box-shadow:inset 0 -3px var(--signal)}
- html:not(.night) :is(#workspace,dialog,.frame) :is(.note.blue,.log35,.plan35,#gps35,.projectJob,.shiftPanel){background:#f0f6f3;border-color:var(--line);color:#34393a}
+ html:not(.night) :is(#workspace,dialog,.frame) :is(.note.blue,.log35,.plan35,#gps35,.projectJob,.shiftPanel){background:#f2f2fa;border-color:var(--line);color:#34393a}
  html:not(.night) :is(.frame,#workspace,dialog) :is(.muted,.small:not(.bad,.danger),.projectTile b){color:var(--muted)}
  html:not(.night) :is(#workspace,dialog,.frame) a:not(.leaflet-container *){color:var(--blue)}
  html:not(.night) :is(table th,.deskStats>div){background:#eeefec;color:var(--ink)}
@@ -137,7 +137,7 @@
   #loginPage .loginContent{padding:22px 16px}
   #accountChoices button{padding-block:12px}
   #hero h1,#summary h1,.tourHero h2{max-width:96%;overflow-wrap:anywhere}
-  #hero .info{background:linear-gradient(90deg,#081f30 0%,#081f30ab 90%)}
+  #hero .info{background:linear-gradient(90deg,#151738 0%,#151738ab 90%)}
  }
  @media(max-width:480px){
    #accountChoices button{font-size:13px}
@@ -172,24 +172,24 @@
  #workspace .row time{font-family:ui-monospace,monospace}
  #workspace .row{border-radius:0}
  #workspace .card .icon{border-radius:6px}
- #workspace .card:not(:last-child):after{background:var(--asphalt);color:#87ebd6;border-color:var(--asphalt)}
+ #workspace .card:not(:last-child):after{background:var(--asphalt);color:#ffd893;border-color:var(--asphalt)}
  #workspace .badge,.frame .tag{font-weight:640;border-radius:5px}
  #workspace .panel,#workspace .card,.frame article{transition:border-color .2s,box-shadow .2s}
  html:not(.night) :is(#workspace,dialog,.frame) :is(.managerBar p,#mapLabel,#positionResult,.activity,.lead35,.sourceLine,.hint){color:var(--muted)}
  html:not(.night) :is(#managerPlan .stepTitle,#managerPlan .crewEntry>div:first-child b,#workspace .text,.projectTile b){color:var(--blue)}
  html:not(.night) :is(#managerPlan .crewEntry,.flowZone h3,.prefTabs,.captureNote,.captureInfo,.frame aside,#profileForm .accountCard,.weekHeader){
-  background:#f6f6ee;color:var(--ink);border-color:var(--line);border-radius:8px
+  background:#f5f5fc;color:var(--ink);border-color:var(--line);border-radius:8px
  }
  html:not(.night) :is(#profileForm .avatar,.prefTabs button[aria-pressed=true]){background:var(--asphalt);color:white}
  html:not(.night) #workspace :is(.deskStats>div,.task25,.roleHead){color:var(--ink)}
- html.night #workspace .deskStats>div{background:#143342;color:var(--ink)}
- html.night body #loginPage #accountChoices button[aria-pressed=true]{background:#114742!important}
+ html.night #workspace .deskStats>div{background:#252849;color:var(--ink)}
+ html.night body #loginPage #accountChoices button[aria-pressed=true]{background:#403768!important}
  #managerPlan #editMap,#workMap,.frame #map{border-radius:8px;outline:1px solid var(--line)}
  .frame #tools{border-bottom:1px solid var(--line);padding-bottom:16px}
  .frame article{border-left:3px solid var(--signal)}
  .frame #summary{border-bottom:4px solid var(--signal)}
  @media(hover:hover){
-  #workspace .card:hover,.frame article:hover{border-color:#13a589;box-shadow:0 8px 18px #0b25320a}
+  #workspace .card:hover,.frame article:hover{border-color:#8474d8;box-shadow:0 8px 18px #1719320a}
  }
 }
 @media(prefers-reduced-motion:reduce){
@@ -202,7 +202,7 @@
  #hero::before,#hero::after{content:"";position:absolute;bottom:0;pointer-events:none}
  #hero::before{inset-inline:0;height:7px;background:repeating-linear-gradient(90deg,#ffffff66 0 12px,transparent 12px 23px) center/100% 1px no-repeat,var(--asphalt);z-index:1}
  #hero::after{width:62px;height:21px;right:8%;z-index:2;bottom:4px;
-  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 21'%3E%3Cpath fill='%2353edbd' d='M0 0H41V14H0zM44 3H54L61 10V16H44z'/%3E%3Cpath fill='%23242627' d='M48 5H53L57 10H48z'/%3E%3Cpath stroke='%23eee' stroke-width='2' d='M1 15H60'/%3E%3Cg stroke='%23eee' stroke-width='2' fill='%23161616'%3E%3Ccircle cx='7' cy='17' r='3'/%3E%3Ccircle cx='34' cy='17' r='3'/%3E%3Ccircle cx='42' cy='17' r='3'/%3E%3Ccircle cx='55' cy='17' r='3'/%3E%3C/g%3E%3C/svg%3E")
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 21'%3E%3Cpath fill='%23ffc15a' d='M0 0H41V14H0zM44 3H54L61 10V16H44z'/%3E%3Cpath fill='%23242627' d='M48 5H53L57 10H48z'/%3E%3Cpath stroke='%23eee' stroke-width='2' d='M1 15H60'/%3E%3Cg stroke='%23eee' stroke-width='2' fill='%23161616'%3E%3Ccircle cx='7' cy='17' r='3'/%3E%3Ccircle cx='34' cy='17' r='3'/%3E%3Ccircle cx='42' cy='17' r='3'/%3E%3Ccircle cx='55' cy='17' r='3'/%3E%3C/g%3E%3C/svg%3E")
  }
  #workspace #hero .info{padding-bottom:34px}
  #view>.title:first-child{margin-block:25px 18px;border-top:1px solid var(--line);padding-top:24px}
@@ -232,20 +232,20 @@
  #loginPage .loginBox{border-radius:20px}
  #loginPage .loginContent{padding-block:clamp(26px,3vw,42px)}
  #loginPage #accountChoices button{border-radius:11px}
- #accountChoices button[aria-pressed=true]{background-image:linear-gradient(130deg,#153e50,#081f30)!important}
+ #accountChoices button[aria-pressed=true]{background-image:linear-gradient(130deg,#303061,#151738)!important}
  #loginForm .primary,#loginPage #openVendor{border-radius:10px}
  #loginTitle{letter-spacing:-.06em}
 
  .brand svg rect{rx:10px}
- #hero .eyebrow,.loginArt .eyebrow{color:#84f4d7}
- #hero #meter .done{box-shadow:0 0 12px #53edbd54}
- #hero .info{z-index:1;background:linear-gradient(96deg,#081f30 34%,#081f30db 53%,transparent 86%)}
+ #hero .eyebrow,.loginArt .eyebrow{color:#ffce84}
+ #hero #meter .done{box-shadow:0 0 12px #ffc15a54}
+ #hero .info{z-index:1;background:linear-gradient(96deg,#151738 34%,#151738db 53%,transparent 86%)}
  #workspace #hero,.tourHero,#summary{border-radius:16px;box-shadow:0 9px 26px -14px #07314475}
  #workspace .panel,.frame article,body dialog{border-radius:14px;box-shadow:0 6px 24px -16px #09263938}
  #workspace .card .icon{border-radius:12px}
 
  html.night #loginPage #loginForm .primary,html.night #workspace button.primary,html.night dialog button.primary{
-  background:var(--signal)!important;color:#052635!important
+  background:var(--signal)!important;color:#171932!important
  }
  html.night :focus-visible{outline-color:var(--signal)}
  html:not(.night) #accountChoices button:not([aria-pressed=true]) svg{color:var(--blue)}
@@ -349,12 +349,12 @@
  #workspace #insightNav button{min-height:44px}
  :is(.frame,#workspace,dialog) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea,select){border-radius:9px;min-height:44px}
  dialog :is(input,textarea,select){font-size:16px}
- body :is(button,summary,a,select,input,textarea):focus-visible{outline:3px solid #00745f;outline-offset:3px}
- html.night body :focus-visible,#insightNav button:focus-visible{outline-color:#58f5ce}
+ body :is(button,summary,a,select,input,textarea):focus-visible{outline:3px solid #5141b9;outline-offset:3px}
+ html.night body :focus-visible,#insightNav button:focus-visible{outline-color:#ffd18a}
  body :is(button,a,input,select,textarea,summary){scroll-margin-block:5rem}
  .frame #work article{padding:20px;border-inline-start-width:1px}
  .frame #work article h3{line-height:1.35}
- .frame #work article:has(.tag.good){border-inline-start:4px solid #00785f}
+ .frame #work article:has(.tag.good){border-inline-start:4px solid #4841ae}
  @media(min-width:761px) and (max-width:1080px),(max-width:500px){
   #accountChoices button:nth-child(-n+4){gap:7px;padding-inline:9px}
   #accountChoices button svg{width:19px;height:19px}
@@ -364,7 +364,7 @@
   #loginPage .loginContent{padding-block:21px}
   #loginPage .loginContent .lead35{margin-bottom:13px}
   #accountChoices{gap:8px}
-  #workspace #hero .info{padding:20px 18px 34px;background:linear-gradient(100deg,#081f30 20%,#081f30b8)}
+  #workspace #hero .info{padding:20px 18px 34px;background:linear-gradient(100deg,#151738 20%,#151738b8)}
   #workspace #hero h1{max-width:100%;line-height:1.11}
   #workspace #toolbar>.flex:not(.tabs){gap:8px}
   #workspace #toolbar .tabs button,#workspace #zoneList button,#accountActions button,.frame button{min-height:44px}
@@ -409,11 +409,35 @@
 }
 @media print{.site-motion{display:none}}
 .loginArt .site-motion{
- background:radial-gradient(ellipse at 76% 58%,#ffecb577,transparent 35%),linear-gradient(#0b2c44,#388995 55%,#b0eccc 78%)
+ background:radial-gradient(ellipse at 76% 58%,#ffcc9a77,transparent 35%),linear-gradient(#171942,#7067ae 55%,#f7bc92 78%)
 }
 #summary:has(.site-motion){padding-bottom:42px}
 @media screen and (prefers-reduced-motion:no-preference){
  #hero:has(.site-motion)::before{height:6px}
 }
-.reading-line{position:fixed;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#008575,#40ebba);transform-origin:left;pointer-events:none;z-index:1100}
+.reading-line{position:fixed;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#5348bd,#ffbb51);transform-origin:left;pointer-events:none;z-index:1100}
 @media print{.reading-line{display:none}}
+
+/* Indigo, amber and lavender. Semantic zone status colours stay independent. */
+@media screen{
+ #workspace #hero,#summary,.tourHero,.forecastHero{background-image:linear-gradient(115deg,#151738 35%,#363279 95%)}
+ #workspace #hero .info{background:linear-gradient(90deg,#151738 15%,#151738e0 48%,#28255725 92%)}
+ #hero #road{filter:grayscale(.48) hue-rotate(32deg) contrast(1.12)}
+ #workspace .deskStats>div{border-top-color:#7a70dd}
+ #accountChoices button svg,#accountActions svg,#insightNav button svg,.title button svg,.card .icon svg{stroke-width:1.85;flex-shrink:0}
+ #accountActions button svg,#insightNav button svg,.title button svg{width:19px;height:19px}
+ #workspace #zoneList button[aria-pressed=true]{background:#353176}
+ .leaflet-container .streetLights{position:absolute;inset:0 auto auto 0;pointer-events:none;overflow:hidden;fill:none;stroke-linecap:round}
+ .streetLights path{animation:streetPass var(--duration) linear var(--delay) infinite;stroke:#5042ae;stroke-width:5;opacity:.21}
+ .streetLights path:nth-child(2){stroke-width:3;opacity:.8}
+ .streetLights path:last-child{stroke:#fff;stroke-width:1.6;opacity:1}
+ .streetLights:is(.paused,.offscreen) path{animation-play-state:paused}
+ .leaflet-container .streetToggle{font:600 11px/1.3 Inter,Arial,sans-serif;background:#fff;color:#302d61;border:1px solid #302d6122;box-shadow:0 2px 7px #19153120;border-radius:7px;min-height:32px;padding:6px 9px;gap:6px}
+ .streetToggle[hidden],html.calm :is(.streetLights,.streetToggle){display:none!important}
+ @keyframes streetPass{to{stroke-dashoffset:var(--distance)}}
+ @media(max-width:600px){
+  .leaflet-container .streetToggle{min-height:40px}
+  #workspace #hero .info{background:linear-gradient(90deg,#151738fa,#151738bc)}
+ }
+}
+@media print,(prefers-reduced-motion:reduce){.streetLights,.streetToggle{display:none!important}}

@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const jade=0x38e6b2,ink=0x102b3d,steel=0x36566b,glass=0x184960,cream=0xfff5cb;
+const amber=0xffb739,ink=0x15183c,steel=0x36566b,glass=0x343765,cream=0xfff5cb;
 
 // Build the lattice, windows and road markings in batches, with one draw per group.
 function kit(scene){
@@ -42,15 +42,15 @@ function vehicle({part,group,round}){
   const box=(...args)=>part(truck,...args);
   box(ink,.1,.43,0,6.6,.22,1.52);
   box(0x749099,-.76,.64,0,4.98,.17,1.76);
-  box(jade,2.48,1.25,0,1.55,1.55,1.64);
+  box(amber,2.48,1.25,0,1.55,1.55,1.64);
   box(glass,2.59,1.49,0,1.4,.66,1.68);
-  box(jade,2.46,1.91,0,1.64,.23,1.77);
+  box(amber,2.46,1.91,0,1.64,.23,1.77);
   box(ink,3.27,.81,0,.08,.39,.97);
   box(steel,3.34,.49,0,.12,.16,1.73);
   for(const side of [-1,1]){
     box(cream,3.29,.8,.65*side,.08,.19,.29);
     box(0xef624a,-3.19,.48,.69*side,.06,.17,.15);
-    box(jade,3.2,1.47,.81*side,.1,.72,.08);
+    box(amber,3.2,1.47,.81*side,.1,.72,.08);
     box(steel,3,1.46,.94*side,.11,.24,.18);
     box(ink,2.11,1.04,.83*side,.18,.04,.05);
     for(let i=0;i<7;i++)box(cream,-3+i*.69,.65,.885*side,.24,.065,.025);
@@ -68,15 +68,15 @@ function vehicle({part,group,round}){
 
 function container({part,group,beam}){
   const load=group();
-  part(load,0x0eb68e,0,.94,0,4.15,1.88,1.64);
+  part(load,0xe18a20,0,.94,0,4.15,1.88,1.64);
   for(const side of [-1,1]){
-    for(let i=-9;i<=9;i++)part(load,jade,i*.21,.94,side*.83,.105,1.76,.055);
-    for(const y of [.06,1.82])part(load,0x80ffcf,0,y,side*.84,4.22,.12,.1);
-    for(const x of [-2.03,2.03])part(load,jade,x,.94,side*.84,.14,1.85,.12);
+    for(let i=-9;i<=9;i++)part(load,amber,i*.21,.94,side*.83,.105,1.76,.055);
+    for(const y of [.06,1.82])part(load,0xffdd88,0,y,side*.84,4.22,.12,.1);
+    for(const x of [-2.03,2.03])part(load,amber,x,.94,side*.84,.14,1.85,.12);
   }
   part(load,ink,0,.94,.885,2.45,1.23,.04);
   const line=[[-1,.92],[-.59,.92],[-.37,1.34],[-.08,.49],[.25,1.24],[.44,.92],[1,.92]];
-  line.slice(1).forEach(([x,y],i)=>beam(load,0x8effd8,[...line[i],.92],[x,y,.92],.09));
+  line.slice(1).forEach(([x,y],i)=>beam(load,0xffd077,[...line[i],.92],[x,y,.92],.09));
   return load;
 }
 
@@ -85,34 +85,34 @@ function yardScene(k){
   const world=group(),hoist=group(),cables=group();
   const roadY=.02;
   part(world,ink,0,-1.25,2,64,2.5,6);
-  part(world,0x356b78,0,-1.1,-10,80,.18,25);
+  part(world,0x474379,0,-1.1,-10,80,.18,25);
   for(let x=-29;x<30;x+=2)part(world,cream,x,roadY,3.46,1,.02,.065);
   for(const z of [-.85,4.85]){
     part(world,0xc8e2de,0,.04,z,64,.14,.14);
-    for(let x=-28;x<28;x+=2)part(world,0x12374a,x,.08,z,1,.13,.16);
+    for(let x=-28;x<28;x+=2)part(world,0x2d2c54,x,.08,z,1,.13,.16);
   }
   // Tower crane with a triangular jib, braced mast, counterweight and trolley.
   const mx=-5.3,mast=group(world);
   mast.position.z=-2.4;
   for(const z of [-.58,.58]){
-    for(const x of [mx-.56,mx+.56])part(mast,jade,x,4.65,z,.16,9.3,.16);
+    for(const x of [mx-.56,mx+.56])part(mast,amber,x,4.65,z,.16,9.3,.16);
     for(let i=0;i<9;i++){
       const dx=i%2?.55:-.55;
-      beam(mast,jade,[mx+dx,i,z],[mx-dx,i+1,z],.095);
-      part(mast,0x19af90,mx,i,z,1.14,.075,.1);
+      beam(mast,amber,[mx+dx,i,z],[mx-dx,i+1,z],.095);
+      part(mast,0xd38029,mx,i,z,1.14,.075,.1);
     }
-    part(world,jade,.2,9.07,z,20,.15,.14);
+    part(world,amber,.2,9.07,z,20,.15,.14);
     for(let i=-9;i<=9;i++){
-      beam(world,jade,[i-.5,9.1,z],[i,9.86,0],.07);
-      beam(world,jade,[i+.5,9.1,z],[i,9.86,0],.07);
+      beam(world,amber,[i-.5,9.1,z],[i,9.86,0],.07);
+      beam(world,amber,[i+.5,9.1,z],[i,9.86,0],.07);
     }
-    beam(world,jade,[mx+z,9.15,z],[mx,11.8,0],.13);
+    beam(world,amber,[mx+z,9.15,z],[mx,11.8,0],.13);
   }
-  part(world,0x83ffd1,.2,9.86,0,20,.12,.12);
+  part(world,0xffe3a1,.2,9.86,0,20,.12,.12);
   for(const x of [-9.6,.5,8.9])beam(world,steel,[mx,11.8,0],[x,9.9,0],.05);
   part(world,cream,mx,11.94,0,.18,.24,.18);
   part(world,ink,mx,8.63,-1.18,2.4,.5,4.1);
-  part(world,jade,mx+1,8.9,.66,1.15,1.56,1.24);
+  part(world,amber,mx+1,8.9,.66,1.15,1.56,1.24);
   part(world,glass,mx+1,9,.67,1.18,1.03,1.27);
   for(let i=0;i<4;i++)part(world,steel,-9.5+.42*i,8.85,0,.4,1.64,1.6);
   part(mast,steel,mx,.29,0,2.15,.58,2.15);
@@ -132,9 +132,9 @@ function yardScene(k){
   }
   for(let i=0;i<36;i++){
     const x=i*1.64-30,h=1.6+Math.sin(i*83)**4*5.2,z=-12-(i%3)*2;
-    part(world,0x245266,x,h/2-1,z,1.48,h,1.9);
+    part(world,0x353668,x,h/2-1,z,1.48,h,1.9);
     for(let j=0;j<h-1;j+=.56){
-      part(world,0x629297,x,j,z+.96,1.51,.09,.06);
+      part(world,0x8888b5,x,j,z+.96,1.51,.09,.06);
       if((i+Math.round(j*2))%3===0)part(world,cream,x+.25,j+.2,z+.97,.36,.14,.04);
     }
   }
@@ -146,13 +146,13 @@ export function createSite(canvas,context,box,yard,gsap){
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,120);
   const sunlight=new T.DirectionalLight(0xffedd1,2.45);
   sunlight.position.set(8,12,6);
-  const rim=new T.DirectionalLight(0xaffffb,2.1);
+  const rim=new T.DirectionalLight(0xd5cfff,2.1);
   rim.position.set(-7,6,-9);
   scene.add(new T.HemisphereLight(0xe6ffff,0x6f93af,1.7),sunlight,rim);
   const k=kit(scene),{truck,wheels}=vehicle(k),load=container(k);
   const site=yard?yardScene(k):null;
   if(yard){
-    scene.fog=new T.Fog(0x73bbbd,32,53);
+    scene.fog=new T.Fog(0xb8a4d3,32,53);
     const sun=new T.Mesh(new T.CircleGeometry(2.65,64),new T.MeshBasicMaterial({color:0xfff4d1,fog:false}));
     sun.position.set(4.6,3.65,-17);
     scene.add(sun);

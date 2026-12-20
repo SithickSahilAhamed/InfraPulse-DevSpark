@@ -37,16 +37,16 @@ html.calm *,html.calm *:before,html.calm *:after{animation:none!important;transi
 :root:not(:lang(en)) .loginContent{min-width:0}
 @media(max-width:660px){#portalGate{padding:16px}.vendorAccess .tempEntry{display:block}#startLang{max-width:114px}#profileForm .fields{display:block}#profileForm .prefTabs{display:flex;flex-wrap:wrap}nav>.flex button{font-size:13px;padding:8px 10px}#profileButton,#settingsButton,#myProjectMenu{flex-grow:1}.vendorAccess{padding:10px}}
 @media screen{
- html.night{color-scheme:dark;--ink:#e3eeff;--muted:#bed0e6;--line:#344b65;--pale:#061722;--blue:#8dc0ff}
- html.night :is(body,main#loginPage,header,footer,#workspace,#toolbar,nav){background:#061722;color:var(--ink)}
- html.night :is(.loginContent,.loginBox,dialog,.panel,.card,.shiftPanel,fieldset,.crewEntry,.vendorAccess,.vendorRow,.row,.log,details,.team25 #insightNav,.flowZone,.projectTile,.prefTabs,.note,.overview,article,.tableBox,table,tr,td,th,.weekTable,.weekRow,.weekRow>div,.weekHeader,.task25,.roleHead,.note.blue,.task,.stage,.tile,.weekHint,.loginContent #accountChoices button){background-color:#102937!important;border-color:#30505b!important;color:var(--ink)!important}
+ html.night{color-scheme:dark;--ink:#e3eeff;--muted:#bed0e6;--line:#344b65;--pale:#10122a;--blue:#8dc0ff}
+ html.night :is(body,main#loginPage,header,footer,#workspace,#toolbar,nav){background:#10122a;color:var(--ink)}
+ html.night :is(.loginContent,.loginBox,dialog,.panel,.card,.shiftPanel,fieldset,.crewEntry,.vendorAccess,.vendorRow,.row,.log,details,.team25 #insightNav,.flowZone,.projectTile,.prefTabs,.note,.overview,article,.tableBox,table,tr,td,th,.weekTable,.weekRow,.weekRow>div,.weekHeader,.task25,.roleHead,.note.blue,.task,.stage,.tile,.weekHint,.loginContent #accountChoices button){background-color:#1d2041!important;border-color:#414567!important;color:var(--ink)!important}
  html.night :is(.panel,.card,dialog,nav,.loginContent,footer,#insights,#toolbar,#audit,.shiftPanel,#roleView,#insightNav) :is(h1,h2,h3,h4,label,legend,strong,b,small,p,summary,.muted,.hint,.clock,.activity,.team,.small,.text){color:#e8e9e6!important}
- html.night :is(button,select,input,textarea,.flowZone h3,#profileForm .accountCard,.loginContent #accountChoices button[aria-pressed=true],.prefTabs button[aria-pressed=true],.weekRow button,.zoneChip){background-color:#173747!important;color:#f0f6ff!important;border-color:#42616c!important}
- html.night :is(.primary,button[aria-pressed=true],button:hover,.loginContent #accountChoices button[aria-pressed=true]){background-color:#006451!important;color:#fff!important;border-color:#61efc9!important}
+ html.night :is(button,select,input,textarea,.flowZone h3,#profileForm .accountCard,.loginContent #accountChoices button[aria-pressed=true],.prefTabs button[aria-pressed=true],.weekRow button,.zoneChip){background-color:#292c51!important;color:#f0f6ff!important;border-color:#42616c!important}
+ html.night :is(.primary,button[aria-pressed=true],button:hover,.loginContent #accountChoices button[aria-pressed=true]){background-color:#494396!important;color:#fff!important;border-color:#ffce7c!important}
  html.night :is(input,textarea)::placeholder{color:#a9bcd1}
  html.night .leaflet-container :is(a,span){color:revert}
  html.night .leaflet-container .sitePin span{color:white}
- html.night .projectTile b,html.night #mapCoords,html.night #managerPlan .stepTitle{color:#7ce6cb}
+ html.night .projectTile b,html.night #mapCoords,html.night #managerPlan .stepTitle{color:#bab9ff}
  html.night :is(#accessError,#prefError,#planError,#managerError,.bad,#loginError){color:#ffafaa!important}
 }
 .cameraButton{display:flex;width:100%;align-items:center;gap:6px;white-space:normal;margin-top:10px}

@@ -73,7 +73,74 @@ const InfraStreets=(()=>{
    ctx.restore();
   }
  }
- function paint(ctx,layers,offsetX,offsetY,size,z,labels,zones){
+ // A decorative light pass along visible vector roads. No traffic or GPS data.
+ function streetLights(map,canvas){
+  const svg=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+  const layer=svg('svg');
+  layer.classList.add('streetLights','leaflet-zoom-hide');
+  layer.setAttribute('aria-hidden','true');
+  canvas.after(layer);
+  const control=L.control({position:'bottomright'});
+  const button=document.createElement('button');
+  button.type='button';button.className='streetToggle';button.hidden=true;
+  button.title='Decorative road lighting · No live traffic data';
+  let paused=false;
+  function label(){
+   button.textContent=paused?'Play map lights':'Pause map lights';
+   layer.classList.toggle('paused',paused);
+  }
+  label();
+  button.onclick=()=>{paused=!paused;label()};
+  control.onAdd=()=>{L.DomEvent.disableClickPropagation(button);return button};
+  control.addTo(map);
+  const observer=new IntersectionObserver(([entry])=>layer.classList.toggle('offscreen',!entry.isIntersecting));
+  observer.observe(canvas);
+  map.on('unload',()=>observer.disconnect());
+  return (w,h,roads)=>{
+   layer.replaceChildren();
+   layer.setAttribute('width',w);layer.setAttribute('height',h);
+   L.DomUtil.setPosition(layer,map.containerPointToLayerPoint([0,0]));
+   const tiles=new Set();
+   for(const {points,length} of roads.sort((a,b)=>b.length-a.length)){
+    if(tiles.size>=10)break;
+    const mid=points[Math.floor(points.length/2)];
+    const key=Math.floor(mid[0]/125)+':'+Math.floor(mid[1]/85);
+    if(tiles.has(key))continue;
+    tiles.add(key);
+    const group=svg('g');
+    group.style.setProperty('--delay',(-tiles.size*1.73)+'s');
+    group.style.setProperty('--duration',Math.min(18,Math.max(6,length/34))+'s');
+    for(const size of [20,9,4]){
+     const path=svg('path');
+     path.setAttribute('d','M'+points.join('L'));
+     path.setAttribute('stroke-dasharray',size+' '+(length+45-size));
+     path.style.setProperty('--distance',-(length+45));
+     group.append(path);
+    }
+    layer.append(group);
+   }
+   button.hidden=!tiles.size;
+  };
+ }
+ function collectStreet(road,left,top,size,w,h,lights){
+  if(road.rank<2||road.width<4||road.f.type!==2)return;
+  for(const line of road.f.loadGeometry()){
+   let points=[],length=0;
+   function finish(){
+    if(length>65)lights.push({length,points});
+    points=[];length=0;
+   }
+   for(const pt of line){
+    const x=pt.x*road.k,y=pt.y*road.k;
+    if(x<0||y<0||x>size||y>size||x+left< -90||y+top< -90||x+left>w+90||y+top>h+90){finish();continue}
+    const next=[Math.round(x+left),Math.round(y+top)],last=points.at(-1);
+    if(last)length+=Math.hypot(next[0]-last[0],next[1]-last[1]);
+    points.push(next);
+   }
+   finish();
+  }
+ }
+ function paint(ctx,layers,offsetX,offsetY,size,z,labels,zones,lights,w,h){
   ctx.save();ctx.translate(offsetX,offsetY);ctx.beginPath();ctx.rect(0,0,size+.4,size+.4);ctx.clip();
   ctx.fillStyle='#f6f4f0';ctx.fillRect(0,0,size+1,size+1);
   const each=(id,fn)=>{
@@ -94,9 +161,15 @@ const InfraStreets=(()=>{
   for(const id of ['landcover','landuse','park','water','waterway','building']){
    if(id==='building'&&z<14)continue;
    each(id,(f,c,p,k)=>{
-    const color=({park:'#c9ecbb',garden:'#c5e5b9',wood:'#b1d9b2',grass:'#cbe7bf',cemetery:'#cce5c5',hospital:'#f6dcdf',school:'#eee2d8',university:'#efe8cb',industrial:'#ece8e6',railway:'#eceaeb',pitch:'#b9dfc1',stadium:'#cae8bf',sand:'#f5e4bc'})[c]||({park:'#cdebbd',building:'#e1dcd8',water:'#b6dfeb',waterway:'#b6dfeb'})[id];
+    const color=({park:'#c9ecbb',garden:'#c5e5b9',wood:'#b1d9b2',grass:'#cbe7bf',cemetery:'#cce5c5',hospital:'#f6dcdf',school:'#eee2d8',university:'#efe8cb',industrial:'#ece8e6',railway:'#eceaeb',pitch:'#b9dfc1',stadium:'#cae8bf',sand:'#f5e4bc'})[c]||({park:'#cdebbd',building:'#dedde4',water:'#add9ef',waterway:'#add9ef'})[id];
     if(!color)return;trace(f,k);
-    if(f.type===3){ctx.fillStyle=color;ctx.fill('evenodd');}
+    if(f.type===3){
+     if(id==='building'&&z>=15){
+      ctx.save();ctx.translate(1.4,2.2);trace(f,k);ctx.fillStyle='#433c5c26';ctx.fill('evenodd');ctx.restore();
+      trace(f,k);
+     }
+     ctx.fillStyle=color;ctx.fill('evenodd');
+    }
     if(id==='building'||id==='waterway'){ctx.strokeStyle=id==='building'?'#d1cbc6':color;ctx.lineWidth=id==='building'?.6:2;ctx.stroke();}
    });
   }
@@ -109,14 +182,22 @@ const InfraStreets=(()=>{
    if(path)trace(f,k,path);
    const width=Math.max(1,Math.min(42,(1.1+rank*1.65)*Math.pow(2,(z-16)*.6)));
    roads.push({rank,path,width,c,f,k});
+   if(lights&&z>=14)collectStreet(roads.at(-1),offsetX,offsetY,size,w,h,lights);
   });
   roads.sort((a,b)=>a.rank-b.rank);
   for(const edge of [true,false])for(const {rank,path,width,c,f,k} of roads){
    ctx.lineWidth=width+(edge?1.35:0);
-   ctx.strokeStyle=rank===0?(c==='rail'?'#acafb4':'#d6d3cf'):edge?'#dfdad2':rank>=4?'#fff19c':rank===3?'#fffbdc':'#fff';
+   ctx.strokeStyle=rank===0?(c==='rail'?'#acafb4':'#d6d3cf'):edge?'#dfdad2':rank>=4?'#ffe3a0':rank===3?'#fffbdc':'#fff';
    if(!rank)ctx.setLineDash([3,3]);
    if(path)ctx.stroke(path);else{trace(f,k);ctx.stroke();}
    ctx.setLineDash([]);
+  }
+  if(z>=16){
+   ctx.save();ctx.strokeStyle='#b5995fa6';ctx.lineWidth=.85;ctx.setLineDash([5,6]);
+   for(const {rank,path,f,k} of roads)if(rank>=4){
+    if(path)ctx.stroke(path);else{trace(f,k);ctx.stroke()}
+   }
+   ctx.restore();
   }
   highlights(ctx,roads,zones,offsetX,offsetY,size);
   each('transportation_name',(f,c,p,k)=>{
@@ -168,6 +249,7 @@ const InfraStreets=(()=>{
   canvas.style.pointerEvents='none';canvas.style.position='absolute';
   const zoned=['editMap','workMap'].includes(container?.id);
   if(zoned)legend(map);
+  const illuminate=map.getContainer&&typeof IntersectionObserver!=='undefined'?streetLights(map,canvas):null;
   const badge=L.control({position:'topright'});
   badge.onAdd=()=>L.DomUtil.create('div','ipMapStatus');badge.addTo(map);
   const state=badge.getContainer();
@@ -186,7 +268,7 @@ const InfraStreets=(()=>{
    L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([0,0]));
    canvas.style.width=w+'px';canvas.style.height=h+'px';canvas.width=w*d;canvas.height=h*d;
    const ctx=canvas.getContext('2d');ctx.scale(d,d);
-   const labels=[],requests=[],zones=[];
+   const labels=[],requests=[],zones=[],lights=illuminate?[]:null;
    if(zoned)map.eachLayer(layer=>{
     const kind=layer.options?.ipZone;if(!kind)return;
     const center=layer.getLatLng(),pt=map.latLngToContainerPoint(center);
@@ -199,7 +281,7 @@ const InfraStreets=(()=>{
     const left=x*size-lo.x,top=y*size-lo.y,n=2**level;
     requests.push(load(level,(x%n+n)%n,y).then(tile=>{
      if(ticket!==turn||!tile)return;
-     paint(ctx,tile.layers,left,top,size,z,labels,zones);
+     paint(ctx,tile.layers,left,top,size,z,labels,zones,lights,w,h);
      available++;if(tile.local)offline++;
      if(available===1)state.textContent=tile.local?'Mumbai · Local streets':'Street map';
     }));
@@ -207,6 +289,7 @@ const InfraStreets=(()=>{
    Promise.allSettled(requests).then(()=>{
     if(ticket!==turn)return;
     typography(ctx,labels,w,h,zones,key);
+    illuminate?.(w,h,lights);
     if(zoned)state.hidden=available===requests.length&&available>0;
     if(!available){
      ctx.fillStyle='#4a647c';ctx.font='12px Inter, sans-serif';

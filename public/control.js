@@ -1,7 +1,7 @@
 'use strict';
 function renderTools(tabs){
  const desk=deskState.tab;
- const glyph={photo:'camera',work:'audit',timeline:'Planner',map:'pin',handover:'conflict',payments:'Finance',delivery:'clock',vendors:'Vendor',inspections:'Inspector',kit:'camera',command:'C',present:'A',community:'Citizen'};
+ const glyph={photo:'photo',work:'work',timeline:'timeline',map:'map',handover:'handover',payments:'Finance',delivery:'delivery',vendors:'Vendor',inspections:'Inspector',kit:'kit',command:'command',present:'present',community:'Citizen'};
  const bar=$('#insightNav'),current=bar.querySelector('[aria-pressed=true]')?.dataset.desk;
  const all=Object.entries(tabs);
  if(current!==desk||all.length!==bar.querySelectorAll('button').length){
