@@ -7,57 +7,33 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const login=document.querySelector('#loginPage');
 const workspace=document.querySelector('#workspace');
 const board=document.querySelector('#summary');
-let currentTitle,current, release=()=>{},finishDeparture;
+let currentTitle,current, release=()=>{};
 
-// Only the artwork travels across the page change. Authentication and
-// dashboard rendering proceed normally, including keyboard submission.
-let origin;
-login?.querySelector('#loginForm')?.addEventListener('submit',()=>{
-  origin=login.querySelector('.yard').getBoundingClientRect();
-},true);
-function driveOut(art,model,dispose){
-  const frame=document.createElement('div');
-  frame.className='truckDeparture';
-  frame.setAttribute('aria-hidden','true');
-  const parent=art.parentNode,after=art.nextSibling;
-  const w=origin.width||Math.min(innerWidth,680),h=origin.height||w*.545;
-  const onscreen=origin.bottom>0&&origin.top<innerHeight&&origin.width;
-  const style=art.getAttribute('style');
-  document.body.append(frame);
-  frame.append(art);
-  gsap.set(art,{position:'absolute',width:w,height:h,
-    left:onscreen?origin.left:(innerWidth-w)/2,top:onscreen?origin.top:(innerHeight-h)/2,
-    borderRadius:18});
-  const transition=gsap.timeline({paused:true});
-  const drive=model?.depart();
-  const duration=drive?drive.duration():1.15;
-  // Start both clocks on a fresh frame after the workspace has laid out.
-  const start=requestAnimationFrame(()=>{
-    if(finishDeparture!==finish)return;
-    gsap.ticker.tick();
-    drive?.play();
-    transition.play();
+// Let the existing submit handler validate and sign in immediately.
+login?.querySelector('#loginForm')?.addEventListener('submit',event=>{
+  if(reduced.matches||root.classList.contains('calm'))return;
+  const button=event.currentTarget.querySelector('button[type=submit]');
+  const {left,top,width,height}=button.getBoundingClientRect();
+  const label=button.textContent;
+  requestAnimationFrame(()=>{
+    if(!login.hidden||workspace.hidden||reduced.matches||root.classList.contains('calm'))return;
+    const copy=document.createElement('div');
+    copy.className='signFlight';
+    copy.setAttribute('aria-hidden','true');
+    const text=document.createElement('span'),arrow=document.createElement('span');
+    text.textContent=label;
+    arrow.textContent='→';
+    copy.append(text,arrow);
+    document.body.append(copy);
+    gsap.set(copy,{left,top,width,height});
+    const distance=Math.max(0,left+width-arrow.getBoundingClientRect().right-18);
+    arrow.animate([{transform:'translateX(0)'},{transform:'translateX('+distance+'px)'}],
+      {duration:520,easing:'cubic-bezier(.42,0,.18,1)',fill:'forwards'});
+    text.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'});
+    const fade=copy.animate([{opacity:1},{opacity:0}],{delay:400,duration:180,fill:'forwards'});
+    fade.onfinish=fade.oncancel=()=>copy.remove();
   });
-  if(!model)transition.to(art.querySelector('#yard-lorry'),{x:500,duration,ease:'power1.in'},0);
-  transition.to(art,{left:(innerWidth-w)/2,top:(innerHeight-h)/2,
-    scale:Math.min(1.12,innerWidth*.96/w,innerHeight*.9/h),duration:.64,ease:'power3.out'},0)
-    .to(frame,{opacity:0,duration:.29,ease:'power2.inOut'},duration-.12);
-  function finish(){
-    cancelAnimationFrame(start);transition.kill();
-    if(!model){
-      gsap.set(art.querySelector('#yard-lorry'),{clearProps:'transform'});
-      if(style===null)art.removeAttribute('style');else art.setAttribute('style',style);
-      parent.insertBefore(art,after);
-    }
-    frame.remove();dispose();finishDeparture=null;
-    window.removeEventListener('pointerdown',finish,true);
-    window.removeEventListener('keydown',finish,true);
-  }
-  finishDeparture=finish;
-  transition.eventCallback('onComplete',finish);
-  window.addEventListener('pointerdown',finish,true);
-  window.addEventListener('keydown',finish,true);
-}
+},true);
 
 function animatePage(host){
   const yard=host.classList.contains('loginArt');
@@ -152,18 +128,12 @@ function animatePage(host){
       canvas.addEventListener('webglcontextlost',()=>{canvas.remove();model?.setVisible(false)},{once:true});
     }).catch(()=>canvas.remove());
   }
-  return departing=>{
+  return ()=>{
     closed=true;cancelAnimationFrame(frame);layout.disconnect();changes.disconnect();view.disconnect();
     context.revert();rail.remove();reveals.forEach(t=>t.revert());
     nodes.forEach(t=>t.kill());
-    const dispose=()=>{
-      canvas.remove();model?.dispose();
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    };
-    if(yard&&departing&&origin&&!document.hidden){
-      const active=model&&canvas.isConnected;
-      driveOut(active?canvas:sceneBox,active?model:null,dispose);
-    }else dispose();
+    canvas.remove();model?.dispose();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   };
 }
 
@@ -173,8 +143,7 @@ function update(){
   const next=reduced.matches||root.classList.contains('calm')?null:host;
   if(current===next&&(!board||!next||board.querySelector('h1')===currentTitle))return;
   currentTitle=board?.querySelector('h1');
-  finishDeparture?.();
-  release(next?.id==='hero');origin=null;current=next;
+  release();current=next;
   root.classList.toggle('motion-ready',!!next);
   release=next?animatePage(next):()=>{};
 }

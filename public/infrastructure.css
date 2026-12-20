@@ -77,7 +77,7 @@
  #loginForm .extra35{border-block:1px solid var(--line);padding:12px 0}
  #loginForm .extra35 summary{font-size:14px;font-weight:580}
  #loginForm .primary:after{content:'→';font-size:22px;line-height:1;transition:transform .24s var(--ease)}
- #loginForm .primary:hover:after{transform:translateX(5px)}
+
  #loginPage #openVendor{color:var(--ink);border-color:var(--line);background:var(--paper);min-height:46px}
  /* Project banner, navigation, public status and work surfaces */
  #workspace #hero,#summary,.tourHero,.forecastHero{
@@ -498,7 +498,12 @@
  #workspace #mapPanel #workMap{height:390px}
 }
 
-.truckDeparture{position:fixed;inset:0;z-index:9999;overflow:hidden;pointer-events:none;background:#101331ed}
-.truckDeparture .site-motion{background:radial-gradient(ellipse at 76% 58%,#ffcc9a77,transparent 35%),linear-gradient(#171942,#7067ae 55%,#f7bc92 78%)}
-.truckDeparture #yard-lorry{animation:none}
-@media print,(prefers-reduced-motion:reduce){.truckDeparture{display:none}}
+.signFlight{position:fixed;z-index:9999;display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;background:#ffc15b;color:#151738;border-radius:10px;font-weight:700}
+.signFlight span:last-child{font-size:22px;line-height:1}
+@media (prefers-reduced-motion:no-preference){
+ html:not(.calm) #loginForm .primary:after{display:inline-block;animation:signNudge 2.6s ease-in-out infinite}
+ html:not(.calm) #loginForm .primary:is(:hover,:focus-visible):after{animation:signNudge 1s ease-in-out infinite}
+ @keyframes signNudge{0%,55%,100%{transform:translateX(0)}78%{transform:translateX(9px)}}
+}
+@media (prefers-reduced-motion:reduce){.signFlight{display:none}}
+html.calm .signFlight{display:none}
