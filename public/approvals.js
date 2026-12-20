@@ -13,6 +13,7 @@ const ReviewQueue=(()=>{
   const r=j.history.at(-1),a=j.approval;
   return [project.name,j.site+' · '+j.name+' · '+j.vendor,'Revision '+a.rev+' · '+r.outcome+' · '+local(r.decision),r.reason,
    ...(r.assessment?.rows||[]).map(x=>x.label+' — '+x.status+' · '+x.reason),r.assessment?.origin,
+   ...(r.assessment?.stages||[]).map(x=>x.stage+' · '+x.note),
    'Work order '+cash(j.amount)+' · '+a.phase,a.invoice?'Invoice '+a.invoice:'',
    j.bill?'Net '+cash(j.bill.net)+' · Retention '+cash(j.bill.retention)+' · Penalty '+cash(j.bill.penalty)+' · '+j.bill.reason:'',
    j.receipt?'Simulation '+j.receipt.ref+' · '+local(j.receipt.at):'No funds transferred'].filter(Boolean).join('\n');

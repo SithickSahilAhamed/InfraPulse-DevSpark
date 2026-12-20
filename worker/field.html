@@ -124,6 +124,11 @@
     <section class="loginContent">
       <h1 id="loginTitle" tabindex="-1">Choose a role</h1>
       <p id="joinError" role="alert"></p>
+      <details id="rejoin"><summary>Resume a shared project</summary>
+        <form id="rejoinForm" autocomplete="off"><label>Private role link<input id="rejoinKey" type="password" autocomplete="off" required></label>
+        <button type="submit">Open saved work</button></form>
+        <p>Use your original invitation or Vendor sign-in. Practice roles open a separate demo.</p>
+      </details>
       <div id="solo"><p class="lead35">Choose a role and select Sign in to open the practice project.</p>
       <div id="accountChoices" role="group" aria-label="Demo accounts"></div>
       <p id="accountHint" aria-live="polite"></p>
@@ -197,6 +202,6 @@
 <script src="control.js"></script>
 <script src="desk.js"></script>
 <script src="approvals.js"></script>
-<script src="release35.js"></script><script src="manager.js"></script><script src="camera.js"></script><script src="accounts.js"></script><script src="languages.js"></script><script src="preferences.js"></script><script src="app.js"></script>
+<script src="release35.js"></script><script src="manager.js"></script><script src="camera.js"></script><script src="accounts.js"></script><script src="languages.js"></script><script src="preferences.js"></script><script src="practice-store.js"></script><script src="app.js"></script>
 <script type="module" src="motion/main.js"></script></body>
 </html>

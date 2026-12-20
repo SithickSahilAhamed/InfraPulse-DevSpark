@@ -82,3 +82,11 @@ quantize_dynamic('origin.onnx', 'public/assets/origin.bin', weight_type=QuantTyp
 ```
 
 The ≥0.9 synthetic-class flag is an uncalibrated review cue. No autonomous quality or payment approval. Features sent alongside shared previews can be manipulated by the client. The server independently checks preview hashes, capture receipts where required, inspection sign-off, reviewer role, revisions, holds and ledger amounts. An invoice reference is unique within a project. Set a project budget to enforce a spending ceiling in addition to work-order and funded limits. Invitations are bearer credentials, and the manager distributes them. Production separation of human identities requires independent authentication and provisioning. Do not use this demonstration for real disbursements.
+
+## Shared work and persistence
+
+Use the same shared project across roles. Schedule the assignment as Project Manager. The assigned vendor can open the matching work from the dashboard. Submitting the three evidence stages adds one item to the inspection queue. The server reads the same revision for all roles. Inspector verification clears the quality gate. Holds, funding and all enabled payment approvals still apply. The dashboard polls every two seconds while visible and idle. Closing editing dialogs allows pending updates to appear.
+
+Reopen the original invitation via Resume a shared project or use the vendor account. Signing out removes the session credential. Shared submissions and decisions remain in the project database. Unsubmitted field captures require Save on this device. Practice roles use tab-scoped storage with IndexedDB for large photos. Allow a save to complete before refreshing. Practice is separate from shared work and does not reserve field space.
+
+Field locks compare GPS circles and time windows across projects. Occupancy continues through review and rework. Starting a later shift remains blocked while the previous crew occupies the same area. The stage findings use YOLO detections for scene context and the optional construction model for equipment. A missing object is inconclusive.

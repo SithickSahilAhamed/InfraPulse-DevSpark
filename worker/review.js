@@ -46,6 +46,38 @@ export function previousFeatures(current,older){
  }
  return false;
 }
+// COCO supplies context. A separate optional construction scan supplies tools.
+// Never translate a missing detection into proof of defective work.
+export function stageFindings(record,job={}){
+ const name=job.name||record.activity||'';
+ const [tools,check]=/trench|excavat|pipe|drain|digging/i.test(name)?
+  [['excavator','shovel','pickaxe','jackhammer'],'check the trench depth record, backfill and reinstatement']:
+  /resurfac|asphalt|paving|pavement|tarring/i.test(name)?
+  [['road roller','concrete mixer'],'check compaction records and surface continuity']:
+  /marking|striping|lane paint/i.test(name)?
+  [[], 'measure line width and inspect alignment and continuity']:
+  [[], 'check the finished work against the signed specification'];
+ const n=record.images.length;
+ const stages=n===3?['Before','During','After']:n===2?['Before','After']:['Photo'];
+ return stages.map((stage,i)=>{
+  const found=[...(record.results?.[i]||[]),...(record.tools?.[i]||[])].filter(o=>o.score>=.4);
+  const labels=[...new Set(found.map(o=>o.label))];
+  const hits=tools.filter(t=>labels.includes(t));
+  const plant=labels.filter(t=>['excavator','road roller','concrete mixer','jackhammer'].includes(t));
+  const street=labels.filter(t=>['person','truck','bus','car','motorcycle','bicycle'].includes(t));
+  const context=street.length?'Detected '+street.join(', ')+'. ':'';
+  const activity=plant.length?'Possible '+plant.join(', ')+'. ':'';
+  let note;
+  if(stage==='Before')note=activity+(plant.length?'Check capture time. Work may already be underway.':'Confirm the undisturbed baseline and matching landmarks.');
+  else if(stage==='During'){
+   note=hits.length?'Possible '+hits.join(', ')+' consistent with '+name+'. ':activity+
+    (tools.length?'Look for '+tools.join(' or ')+'. '+(record.tools?.[i]?'No strong match. ':'Run the tool scan or check manually. '):'Confirm the task and work area against the order. ');
+   if(labels.includes('person'))note+='Review crew protection and barriers. ';
+   if(plant.some(t=>!tools.includes(t))&&tools.length)note+='Check whether the equipment belongs to another activity.';
+  }else note=activity+(plant.length?'Confirm machinery has cleared the finished area. ':'')+'Inspector to '+check+'.';
+  return {stage,note:(context+note).trim()};
+ });
+}
 export function workReview(record,job={},exact=false){
  const n=record.images.length,last=n-1,stages=n===3?['Before','During','After']:n===2?['Before','After']:['Photo'];
  const data=observations(record.analysis,n),sample=record.illustrated||record.sample;
@@ -80,6 +112,6 @@ export function workReview(record,job={},exact=false){
  add('Location',bad?'Fail':located?'Pass':'Unverified',bad?'GPS uncertainty crosses the zone. Recheck location.':data.gps.some(g=>!g.inside)?'File coordinates disagree with the zone. Check the original.':located?'Camera receipts place each stage inside the zone. Confirm landmarks separately.':'No complete set of online, in-zone camera receipts. Check the site log.');
  const reject=rows.some(r=>r.status==='Fail')||record.screen?.pass===false;
  const notes=[...rows.filter(r=>r.status!=='Pass').map(r=>r.label)];
- return {rows,origin,flagged:!!(known||flagged.length),decision:reject?'Rejected':notes.length||sample||weak||known||flagged.length||data.scores.includes(null)?'Manual Review':'Approved',
+ return {stages:stageFindings(record,job),rows,origin,flagged:!!(known||flagged.length),decision:reject?'Rejected':notes.length||sample||weak||known||flagged.length||data.scores.includes(null)?'Manual Review':'Approved',
  reason:reject?(record.screen?.pass===false?'Photo usability below threshold.':rows.find(r=>r.status==='Fail').reason):'Inspector confirmation required · '+notes.join(', ')+'.'};
 }

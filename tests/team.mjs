@@ -945,10 +945,18 @@ await send('admin','schedule');
 await send('vendora','accept',{i:0});
 await send('vendora','start',{i:0});
 await send('vendora','submit',{i:0,evidence:{...evidence,analysis:{scores:[1,.02,.01]}}});
+const reloadJob=async role=>(await send(role,'read',{version:0})).project.zones[0].jobs[0];
+const pendingJob=await reloadJob('inspector');
+assert.equal(pendingJob.state,'In review');
+assert.equal(pendingJob.history.length,1);
+assert.equal((await send('inspector','photo',{image:pendingJob.history[0].images[2]})).content,evidence.images[2]);
+assert.equal((await reloadJob('finance')).gate,'Awaiting verification');
 const sign={i:0,rev:1,checks:true,safety:true,value:11};
 await send('inspector','verify',sign,400);
 const signed=await send('inspector','verify',{...sign,reuseNote:'Site visit and original files checked'});
 assert.equal(signed.project.zones[0].jobs[0].history[0].assessment.flagged,true);
+assert.equal((await reloadJob('finance')).releaseStatus,'Vendor review');
+assert.equal((await reloadJob('vendora')).history[0].outcome,'Verified');
 const billInput={i:0,amount:45000,penalty:100,retention:0,reason:'Terms checked'};
 await send('finance','bill',billInput,400);
 const act=(r,action,status=200,extra={})=>send(r,'approval',{i:0,rev:1,action,note:'Independent review',...extra},status);
@@ -971,11 +979,14 @@ await act('finance','authorize',403);
 await act('admin','authorize',403);
 await send('finance','settle',payment,400);
 assert.equal((await act('controller','authorize')).role,'controller');
+assert.equal((await reloadJob('finance')).releaseStatus,'Eligible');
 await send('controller','settle',payment,403);
 const paidJob=(await send('finance','settle',payment)).project.zones[0].jobs[0];
 assert.equal(paidJob.receipt.net,44900);
 await act('finance','reconcile',200,{ref:paidJob.receipt.ref});
 assert.equal((await send('citizen','read',{version:0})).project.zones[0].jobs[0].approval,undefined);
+assert.equal((await reloadJob('finance')).approval.phase,'Reconciled');
+assert.equal((await reloadJob('admin')).receipt.ref,paidJob.receipt.ref);
 console.log('PASS vendor disputes, invoice and escrow checks, separate authorization, settlement and reconciliation');
 
 freshDatabase();
@@ -985,3 +996,32 @@ await send('finance','enableReviews',{},403);
 keys=(await send('admin','enableReviews')).links;
 assert.equal((await send('controller','read',{version:0})).project.controlled,true);
 console.log('PASS opt-in approval upgrade and independent administrator invitation');
+
+// Book two non-overlapping shifts, then overrun the first in a different
+// project. A later shift cannot gain entry until physical occupancy clears.
+{
+ const original=Date.now;
+ try{
+  freshDatabase();setClock('2029-01-02T07:00');
+  const makeShift=async(start,end,lat)=>{
+   const team=await send('','create',{...custom,rehearsal:false,zones:[{...zone,lat,jobs:[{...zone.jobs[0],startDate:'2029-01-02',endDate:'2029-01-02',start,end}]}]});
+   keys=team.links;
+   await send('admin','schedule');
+   const vendorView=await send('vendora','read',{version:0});
+   assert.equal(vendorView.project.zones[0].jobs[0].state,'Scheduled');
+   await send('vendora','accept',{i:0});
+   return team.links;
+  };
+  const early=await makeShift('08:00','10:00',10);
+  const later=await makeShift('10:00','12:00',10.0005);
+  keys=early;setClock('2029-01-02T09:00');
+  await send('vendora','read',{version:0});
+  await send('vendora','start',{i:0,geo:gps()});
+  keys=later;setClock('2029-01-02T10:05');
+  await send('vendora','read',{version:0});
+  const failure=await send('vendora','start',{i:0,geo:{...gps(),lat:10.0005}},409);
+  assert.match(failure.error,/Another field project/);
+  assert.equal((await send('admin','read',{version:0})).project.zones[0].jobs[0].state,'Scheduled');
+  console.log('PASS actual start blocked during adjacent shift overrun in overlapping field projects');
+ }finally{Date.now=original}
+}

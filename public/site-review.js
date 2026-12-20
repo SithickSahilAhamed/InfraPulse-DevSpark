@@ -159,6 +159,9 @@ const SiteReview=(()=>{
     }
     if(!wrap.isConnected||d.results!==results)return;
     d.tools=scans;
+    const panelRoot=wrap.closest('.pairResults35,#singleLab,#view')||root;
+    const findings=panelRoot.querySelector('[data-stage-checks]');
+    if(findings)findings.innerHTML=EvidenceAI.findings(d,d.activity?{name:d.activity}:jobs?.[role==='Inspector'?review:current]);
     if(!d.rev&&role==='Vendor'&&jobs[current]?.draft===d)save();
     draw(scans);
     wrap.outerHTML=panel(d,names);

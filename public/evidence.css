@@ -16,3 +16,8 @@
 .evidenceReview details{padding:12px 0;border-top:1px solid #8193ac42}
 .evidenceReview summary{cursor:pointer;font-weight:650}
 .evidenceReview .flex{flex-wrap:wrap}
+
+#rejoin{margin:8px 0 14px;max-width:100%}
+#rejoin summary{font-weight:600;cursor:pointer}
+#rejoinForm{display:grid;gap:10px;margin-top:12px}
+#rejoinForm input{display:block;width:100%;min-width:0}

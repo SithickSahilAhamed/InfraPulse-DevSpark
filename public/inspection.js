@@ -109,7 +109,7 @@ function draftControls(j){
  let saved=false;
  try{saved=!!localStorage.getItem(fieldDraftId(j));}catch{}
  const d=j.draft;
- return `<div class="note blue"><b>Continuing another day?</b><p>${d.stamps?.some(t=>t?.pending)?'<b>Waiting for receipt sync. Keep this page open or restore the draft within seven days.</b> ':''}Save compressed photos, receipts and pending offline GPS readings on this browser. Use the same vendor link to restore them. Submit or delete to remove this browser’s copy. Use a private device.</p>
+ return `<div class="note blue"><b>Continuing another day?</b><p>Save unsubmitted stages here before refreshing or signing out. Submitted evidence is saved to the project automatically.</p><p>${d.stamps?.some(t=>t?.pending)?'<b>Waiting for receipt sync. Keep this page open or restore the draft within seven days.</b> ':''}Save compressed photos, receipts and pending offline GPS readings on this browser. Use the same vendor link to restore them. Submit or delete to remove this browser’s copy. Use a private device.</p>
  <div class="flex"><button type="button" data-stage-action="save" ${d.busy||!d.images[0]||!d.stamps?.[0]?'disabled':''}>Save on this device</button>
  ${saved?'<button type="button" data-stage-action="restore" '+(d.busy||d.images.some(Boolean)?'disabled':'')+'>Restore saved stages</button><button type="button" data-stage-action="delete">Delete saved copy</button>':''}</div></div>`;
 }

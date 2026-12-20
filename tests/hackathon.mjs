@@ -64,3 +64,17 @@ import {workReview,previousFeatures,observations} from '../worker/review.js';
  assert.ok(workReview({...input,analysis:null}).rows.every(x=>x.status==='Unverified'));
  console.log('PASS five evidence criteria, synthetic warning, exact blocking, prior matches, missing data and GPS contradictions');
 }
+
+import {stageFindings} from '../worker/review.js';
+{
+ const record={images:['before','during','after'],results:[[],[{label:'person',score:.9}],[]],tools:[[],[{label:'excavator',score:.7}],[{label:'jackhammer',score:.9}]]};
+ const findings=stageFindings(record,{name:'Trenching'});
+ assert.match(findings[0].note,/baseline/);
+ assert.match(findings[1].note,/consistent with Trenching/);
+ assert.match(findings[1].note,/crew protection/);
+ assert.match(findings[2].note,/cleared/);
+ assert.match(stageFindings(record,{name:'Resurfacing'})[1].note,/another activity/);
+ assert.match(stageFindings(record,{name:'Road markings'})[2].note,/line width/);
+ assert.doesNotMatch(stageFindings({...record,tools:[]},{name:'Road markings'})[1].note,/consistent with/);
+ console.log('PASS stage-specific equipment, safety and finish findings');
+}

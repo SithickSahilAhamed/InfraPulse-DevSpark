@@ -11,6 +11,7 @@ const tableBox=(headers,rows)=>rows.length?`<div class="scrollDesk"><table class
 const deskHeading=(label,copy,exportable=true)=>title(label,copy,exportable?'<button id="deskExport">Export CSV</button>':'');
 const groupSum=list=>list.reduce((s,j)=>s+(j.receipt?.amount??j.amount??0),0);
 const blockedGate=j=>j.gate?.toLowerCase().includes('hold');
+const paymentState=j=>j.releaseStatus||j.gate;
 function moneyButtons(j){
  const controls=[ledgerButton(j,'details',j.paid?'Receipt':'Details')];
  if(j.canTestTransfer&&!j.receipt.sandbox)controls.push(ledgerButton(j,'sandbox','Send Stripe test transfer'));
@@ -20,7 +21,7 @@ function moneyButtons(j){
   if(j.gate==='Eligible'){
    const ready=j.bill?.rev===j.history.length;
    if(!project.controlled||j.approval?.phase==='Finance billing')controls.unshift(ledgerButton(j,'bill',ready?'Revise invoice':'Prepare invoice',!ready));
-   if(ready&&(!project.controlled||j.approval?.phase==='Authorized'))controls.unshift(ledgerButton(j,'settle','Settle',true));
+   if(ready&&paymentState(j)==='Eligible')controls.unshift(ledgerButton(j,'settle','Settle',true));
   }
   controls.push(ledgerButton(j,j.stop?'release':'freeze',j.stop?'Lift hold':'Place hold'));
  }
@@ -63,19 +64,19 @@ function authorizationSummary(j){
 }
 function settlementList(){
  return title('Settlement eligibility','Finance simulation · Checked on the server at settlement.',button('reportPrint','Print progress report'))+
- '<div class="grid">'+jobs.map(j=>`<article class="card"><h3>${esc(j.vendor)}</h3><p>${esc(j.name)} · ${slot(j)}</p><b>${cash(j.amount)}</b><p>${coloured(j.gate)}</p>${authorizationSummary(j)}${moneyButtons(j)}</article>`).join('')+'</div>';
+ '<div class="grid">'+jobs.map(j=>`<article class="card"><h3>${esc(j.vendor)}</h3><p>${esc(j.name)} · ${slot(j)}</p><b>${cash(j.amount)}</b><p>${coloured(paymentState(j))}</p>${authorizationSummary(j)}${moneyButtons(j)}</article>`).join('')+'</div>';
 }
 function paymentsDesk(list){
  const active=list.filter(j=>j.state!=='Unscheduled');
- const total=groupSum(active),paid=groupSum(active.filter(j=>j.paid)),held=groupSum(active.filter(blockedGate)),eligible=groupSum(active.filter(j=>j.gate==='Eligible'));
+ const total=groupSum(active),paid=groupSum(active.filter(j=>j.paid)),held=groupSum(active.filter(blockedGate)),eligible=groupSum(active.filter(j=>paymentState(j)==='Eligible'));
  const missing=active.filter(j=>!j.amount).length;
  return deskHeading('Milestone ledger','One INR value per activity. Totals include priced, scheduled work only. All payments are simulated.')+
  escrowPanel()+reconciliation35(active)+deskTiles([['Contracted',cash(total)],['On hold',cash(held)],['Eligible now',cash(eligible)],['Gross settled',cash(paid)]])+
  `<div class="fundBar" aria-label="Recorded, eligible, held and other contracted amounts">${[paid,eligible,held].map(v=>`<span style="width:${total?100*v/total:0}%"></span>`).join('')}</div>
  <p class="small">Unsettled gross · ${cash(total-paid)} · ${missing} live activities without amounts · ${list.length-active.length} drafts excluded</p>
  ${project.board?.budget!=null&&!deskState.vendor&&!deskState.zone?`<div class="note ${total>project.board.budget?'warn':'blue'}">Project budget ${cash(project.board.budget)} · ${total>project.board.budget?'Over budget':'Unallocated'} ${cash(Math.abs(project.board.budget-total))}</div>`:''}
- ${tableBox(['Milestone','Value','Status','Actions'],list.map(j=>`<tr><td><b>${esc(j.site+' · '+j.name)}</b><small>${esc(j.vendor)}</small></td><td>${cash(j.amount)}${j.bill?'<small>Net '+cash(j.bill.net)+' · Retention '+cash(j.bill.retention)+'</small>':''}</td><td>${coloured(j.state==='Unscheduled'?'Draft':j.gate)}${j.receipt?'<small>'+esc(j.receipt.ref)+'</small>':''}</td><td>${moneyButtons(j)}</td></tr>`))}
- <details><summary>What releases a payment?</summary><p>A priced milestone needs inspector verification and all earlier sign-offs. An active investigation, required repair or finance hold on this work or its prerequisites blocks release. Finance records settlement once. Finance prepares an invoice and funds simulated escrow before settling. Existing signed records retain their prior decisions.</p></details>`;
+ ${tableBox(['Milestone','Value','Status','Actions'],list.map(j=>`<tr><td><b>${esc(j.site+' · '+j.name)}</b><small>${esc(j.vendor)}</small></td><td>${cash(j.amount)}${j.bill?'<small>Net '+cash(j.bill.net)+' · Retention '+cash(j.bill.retention)+'</small>':''}</td><td>${coloured(j.state==='Unscheduled'?'Draft':paymentState(j))}${j.receipt?'<small>'+esc(j.receipt.ref)+'</small>':''}</td><td>${moneyButtons(j)}</td></tr>`))}
+ <details><summary>What releases a payment?</summary><p>A priced milestone needs inspector verification and all earlier sign-offs. An active investigation, required repair or finance hold on this work or its prerequisites blocks release. When approvals are enabled, vendor confirmation, manager endorsement, Finance recommendation and administrator authorization are required. Finance records settlement once. Finance prepares an invoice and funds simulated escrow before settling. Existing signed records retain their prior decisions.</p></details>`;
 }
 function inspectionDesk(list){
  const records=list.flatMap(j=>j.history.map(r=>({j,r}))).sort((a,b)=>b.r.at.localeCompare(a.r.at));

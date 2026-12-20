@@ -499,8 +499,10 @@ function apply(p,role,b,photos){
   const unready=transfers(z,j).find(t=>t.state!=='Signed');
   if(unready)return audit('Start refused','Site handover required · '+unready.source+' · '+unready.state);
   if(j.needs.some(n=>held(jobs[n]).length))return audit('Start refused','Prerequisite investigation still open.');
-  const other=jobs.find(occupies);
-  if(other)return audit('Start refused',other.vendor+' holds '+z.code+' until inspection.');
+  // Check every intersecting boundary even for legacy or imported zones.
+  const occupied=p.zones.find(site=>(site===z||metres(site,z)<site.radius+z.radius)&&site.jobs.some(occupies));
+  const other=occupied?.jobs.find(occupies);
+  if(other)return audit('Start refused',other.vendor+' holds '+occupied.code+' until inspection.');
   if(z.strict)j.arrival=locationCheck(z,b.geo);
   notifyTeam(p,['admin','inspector'],z,j,'Work started',j.vendor+' · '+windowLabel(j));
   j.startedAt=now();j.state='Active';return audit('Started',j.vendor+' has exclusive access to '+z.code+'.');
@@ -693,7 +695,14 @@ async function response(p,version,role,message='',secret=null,env={}){
   if(role==='finance'||role==='admin')for(const o of z.jobs){
    if(role==='finance'&&o.receipt&&destination(env,p,o))o.canTestTransfer=true;
    o.authorization=simulatedAuthorization(o,p.escrow.available);
-   if(p.controlled&&o.approval&&o.authorization.status==='Authorized'&&o.approval.phase!=='Authorized')o.authorization={status:o.approval.phase};
+   if(p.controlled&&o.gate==='Eligible'){
+    o.releaseStatus=o.approval?.phase||'Review required';
+    if(o.releaseStatus==='Authorized'){
+     try{financialCheck(p,z,o);o.releaseStatus='Eligible';}
+     catch{ o.releaseStatus='Check funding and invoice'; }
+    }
+   }
+   if(o.releaseStatus&&o.releaseStatus!=='Eligible')o.authorization={status:o.releaseStatus};
   }
   if(!['citizen','finance'].includes(role))z.handover=z.jobs.filter(assigned).flatMap(j=>transfers(z,j).filter(t=>!role.startsWith('vendor')||t.origin===role||t.receiver===role));
   for(const r of z.reports)if(r.public){

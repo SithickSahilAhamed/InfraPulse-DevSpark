@@ -22,6 +22,7 @@ function renderTools(tabs){
   const activeWork=live.filter(j=>active(j));
   html=`<div class="roleHead"><div><h2>Today's work</h2><p>${prettyDate(todayIST())} · <span id="queueBadge">${esc(queueStatus())}</span></p></div>${goto('kit','Field kit')}</div>`+
    (activeWork.length?activeWork.map(j=>`<div class="flex between task25"><b>${esc(j.site+' · '+j.name)}</b><span>${j.updates?.at(-1)?.percent||0}% reported</span>${workJump(j.uid,'Update work')}</div>`).join(''):'<p>'+live.filter(j=>j.state==='Scheduled'&&!j.response).length+' awaiting acceptance · '+live.filter(j=>j.state==='Scheduled'&&j.response?.status==='Accepted').length+' accepted</p>');
+  html+=live.filter(j=>j.state==='Scheduled').map(j=>`<div class="flex between task25"><b>${esc(j.site+' · '+j.name)}</b><span>${esc(j.response?.status||'Awaiting acceptance')}</span>${workJump(j.uid,'View assignment')}</div>`).join('');
  }else if(role==='Inspector'){
   const pending=live.filter(j=>j.state==='In review');
   html=`<div class="roleHead"><h2>Inspection queue · ${pending.length}</h2>${goto('handover',walk+' disputed handovers')}</div>`+
@@ -30,7 +31,7 @@ function renderTools(tabs){
   $('#workspace .eyebrow').textContent='Payment authorization';
  }else if(role==='Finance'){
   html=`<div class="roleHead"><h2>Finance overview</h2>${goto('payments','Manage escrow')}</div>`+
-   deskTiles([['Available',cash(project.escrow.available)],['Eligible',live.filter(j=>j.gate==='Eligible').length],['On hold',live.filter(blockedGate).length],['Retention',cash(project.escrow.reserved)]]);
+   deskTiles([['Available',cash(project.escrow.available)],['Eligible',live.filter(j=>paymentState(j)==='Eligible').length],['On hold',live.filter(blockedGate).length],['Retention',cash(project.escrow.reserved)]]);
  }else if(role==='Planner'&&walk)html=`<div class="roleHead"><b>${walk} handover disputes need inspection</b>${goto('handover','View disputes')}</div>`;
  if(project.controlled&&['Vendor','Planner','Finance'].includes(role)&&account.id!=='controller'){
   const count=live.filter(j=>j.approval&&j.state==='Verified'&&j.approval.phase!=='Reconciled').length;

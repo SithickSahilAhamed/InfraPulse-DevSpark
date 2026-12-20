@@ -197,7 +197,7 @@ function reconciliation35(list){
  const settled=list.filter(j=>j.receipt?.net!=null).map(j=>j.receipt);
  const total=k=>settled.reduce((v,r)=>v+(r[k]||0),0);
  const released=settled.reduce((v,r)=>v+(r.released?r.retention:0),0);
- const ready=list.filter(j=>j.gate==='Eligible'&&j.bill?.rev===j.history.length&&j.bill);
+ const ready=list.filter(j=>paymentState(j)==='Eligible'&&j.bill?.rev===j.history.length&&j.bill);
  const required=ready.reduce((v,j)=>v+j.bill.net+j.bill.retention,0),gap=Math.max(0,required-project.escrow.available);
  return `<details class="plan35" open><summary>Invoice reconciliation · ${ready.length} ready</summary>
  <p>${cash(required)} needed for eligible invoices including retention · ${gap?cash(gap)+' funding gap':'Covered by available escrow'}</p>

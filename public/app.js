@@ -179,24 +179,22 @@ function notice(message='',error=false){
 }
 function update(message='',error=false){render();notice(message,error);save();}
 function refuse(stage,j,why){log(stage,j,why);renderAudit();notice(why,true);save();}
-function save(){
+async function save(){
  if(shared)return;
- try {
-  sessionStorage.setItem(sessionKey,JSON.stringify({projects,p:project.id,z:zone.code}));
+ $('#storage').textContent='Saving practice changes…';
+ try{
+  if(!await PracticeStore.write({projects,p:project.id,z:zone.code})||shared)return;
   $('#storage').textContent='Saved in this tab · Reset clears all demo projects';
- } catch {
-  // Avoid restoring an outdated approval after a large upload exceeds the tab quota.
-  try{sessionStorage.removeItem(sessionKey);}catch{}
-  $('#storage').textContent='Memory only · Refresh clears this session';
+  $('#memoryWarning').hidden=true;
+ }catch{
+  $('#storage').textContent='Changes not saved · Keep this tab open';
   $('#memoryWarning').hidden=false;
-  return;
  }
- $('#memoryWarning').hidden=true;
 }
-function boot(){
+async function boot(){
  if(location.hash.startsWith('#site='))return publicSnapshot();
  try{
-  const state=JSON.parse(sessionStorage.getItem(sessionKey));
+  const state=await PracticeStore.read();
   if(state){
    projects=state.projects;
    for(const p of projects)for(const z of p.zones)for(const j of z.jobs){
@@ -205,7 +203,7 @@ function boot(){
    }
    const p=projects.find(p=>p.id===state.p);selectZone(p,p.zones.find(z=>z.code===state.z));
   }
- }catch{project=null;}
+ }catch{project=null;$('#memoryWarning').hidden=false;$('#joinError').textContent='Practice storage unavailable. Check browser storage before continuing.';}
  if(!project)reset();
  for(const p of projects)if(p.name==='DevSpark Road Restoration Demo'&&p.pin==='400001'){
   for(const z of p.zones)if(z.lat==null&&!z.strict){
@@ -821,6 +819,5 @@ $('#username').addEventListener('input',e=>{
  for(const b of document.querySelectorAll('[data-user]'))b.setAttribute('aria-pressed',String(b.dataset.user===selected?.id));
  $('#accountHint').textContent=selected?.description||(selected?jobs[selected.slot].name:'Use a demo username from the list above.');
 });
-boot();
-initPreferences();portalBoot();teamBoot();
+boot().then(()=>{initPreferences();portalBoot();teamBoot();});
 

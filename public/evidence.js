@@ -36,6 +36,13 @@ const EvidenceAI=(()=>{
    }catch{finish()}
   });
  }
+ function findings(record,job){
+  if(record.illustrated||record.sample)return '';
+  const rows=stageFindings(record,job);
+  return '<div class="eOrigin"><b>Stage checks · '+esc(job?.name||record.activity||'Site review')+'</b>'+
+   rows.map(r=>'<p><strong>'+r.stage+'</strong> · '+esc(r.note)+'</p>').join('')+
+   '<small>Object matches are cues for inspection. Confirm measurements independently.</small></div>';
+ }
  function card(record,job){
   const analysis=record.analysis||{};
   const report=record.assessment||workReview(record,job,exact(record.images));
@@ -49,6 +56,7 @@ const EvidenceAI=(()=>{
    <p>${esc(report.reason)}</p>
    <div class="eOrigin ${suspect?'eWarn':''}"><b>AI image screening</b><p>${esc(report.origin)}</p>
    ${scores.length?'<small>YOLO26 synthetic class scores · '+scores.join(' · ')+'. Experimental, uncalibrated. These scores cannot prove authorship.</small>':''}</div>
+   <div data-stage-checks>${findings(record,job)}</div>
    ${report.rows.map(row=>`<div class="eCriterion"><strong>${esc(row.label)}</strong><span class="eTag" data-state="${row.status}">${row.status}</span><small>${esc(row.reason)}</small></div>`).join('')}
    ${!record.rev&&!record.illustrated?'<p class="small">'+esc(meta)+'</p>':''}
    <small>YOLOv8 · ${analysis.cv?'OpenCV ORB':'Alignment unavailable'} · Advisory checks only · <a href="/assets/Evidence-NOTICES.txt" target="_blank" rel="noopener">Models and source</a></small>
@@ -86,5 +94,5 @@ const EvidenceAI=(()=>{
   $('#answerAI').textContent=/fake|synthetic|origin|generated/i.test(promptText)?report.origin:
    (rows.length?rows:report.rows.filter(x=>x.status!=='Pass')).map(row=>row.label+' · '+row.reason).join(' ');
  });
- return {inspect,card,meter,copilot,exact};
+ return {inspect,findings,card,meter,copilot,exact};
 })();

@@ -12,7 +12,7 @@ export function reservations(p,previous){
      !(j.state==='Active'&&last.state!=='Active')&&
      ['lat','lon','radius'].every(k=>z[k]===old[k])&&
      ['startDate','endDate','start','end'].every(k=>j[k]===last[k]))continue;
-   locks.push([z.lat,z.lon,z.radius,j.startDate,j.endDate,j.start,j.end,j.state==='Active']);
+   locks.push([z.lat,z.lon,z.radius,j.startDate,j.endDate,j.start,j.end,['Active','Rework','In review'].includes(j.state)]);
   }
  }
  return locks;

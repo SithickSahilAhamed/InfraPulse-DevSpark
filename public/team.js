@@ -3,6 +3,12 @@ let shared=null, syncing=false, writing=false, liveMap, editMap, joinRunning=fal
 const authStorage='ip.team.session.v1';
 const cacheImages=new Map();
 function teamBoot(){
+ $('#rejoinForm').onsubmit=e=>{
+  e.preventDefault();
+  const invitation=$('#rejoinKey').value;
+  e.currentTarget.reset();
+  joinProject(invitation);
+ };
  if(location.hash.startsWith('#site='))return;
  let saved='';
  try{saved=sessionStorage.getItem(authStorage)||'';}catch{}
@@ -111,7 +117,11 @@ async function adopt(data,preferred,first=false,passive=false){
  const remember=passive?[...document.querySelectorAll('#view input[id],#view textarea[id],#view select[id]')].map(el=>({id:el.id,value:el.value,checked:el.checked,focus:document.activeElement===el})): [];
  const chosen=jobs?.[current]?.uid,oldJob=jobs?.[review]?.uid;
  const oldReview=review,oldRev=jobs?.[review]?.history.length;
- const p=data.project,z=p.zones.find(o=>o.code===(first?preferred:preferred||zone.code))||p.zones[0];
+ const p=data.project;
+ const assignedSite=first&&data.role.startsWith('vendor')&&!p.zones.some(s=>s.code===preferred&&s.jobs.some(j=>j.vendorId===data.role))?
+  p.zones.find(s=>s.jobs.some(j=>j.vendorId===data.role&&j.state!=='Verified'))||p.zones.find(s=>s.jobs.some(j=>j.vendorId===data.role)):null;
+ const reviewSite=first&&!preferred&&data.role==='inspector'?p.zones.find(s=>s.jobs.some(j=>j.state==='In review')):null;
+ const z=assignedSite||reviewSite||p.zones.find(o=>o.code===(first?preferred:preferred||zone.code))||p.zones[0];
  if(data.links)shared.links=data.links;
  account=teamAccount(data.role,p);
  projects=[p];selectZone(p,z);
@@ -121,18 +131,19 @@ async function adopt(data,preferred,first=false,passive=false){
  }
  if(role==='Inspector'){
   const pending=jobs.find(j=>j.state==='In review');
-  review=jobs.find(j=>j.uid===oldJob)?.i??pending?.i??0;
+  review=(!first&&jobs.find(j=>j.uid===oldJob))?.i??pending?.i??0;
   if(passive&&pending&&jobs[review].state!=='In review'&&!remember.some(o=>o.focus))review=pending.i;
  }
  shared.version=data.version;
  render();syncLabel(true);
  for(const o of remember){
   const el=document.getElementById(o.id);
-  if(!el||el.id==='myWork'||el.id==='target'&&![...el.options].some(opt=>opt.value===o.value))continue;
-  if(role==='Inspector'&&!o.id.startsWith('finding')&&(review!==oldReview||oldRev!==jobs[review]?.history.length))continue;
+  if(!el||el.type==='file'||el.id==='myWork'||el.id==='target'&&![...el.options].some(opt=>opt.value===o.value))continue;
+  if(role==='Inspector'&&!o.id.startsWith('finding')&&(jobs[review]?.uid!==oldJob||review!==oldReview||oldRev!==jobs[review]?.history.length))continue;
   el.value=o.value;if(el.type==='checkbox')el.checked=o.checked;
   if(o.focus)el.focus({preventScroll:true});
  }
+ if(role==='Inspector'&&$('#copilot'))EvidenceAI.copilot();
  const last=p.events.at(-1);
  if(data.message)notice(data.message,last?.stage?.includes('refused')||['The scheduled start','The start window','Outside daily','Ask the Project Manager'].some(s=>data.message.startsWith(s))||data.message.includes('cannot start')||data.message.includes('holds '));
  else if(passive&&displayPrefs.alerts)notice(last?last.actor+' · '+last.stage+' · '+last.scope:'Team update received. Check the latest work status.');
@@ -248,7 +259,8 @@ function sharedAction(action,i){
  return true;
 }
 function sharedFrame(){
- $('#storage').textContent='Online project · Updates every 2 seconds · Drafts stay on this device';
+ try{sessionStorage.setItem(authStorage,shared.key+'~'+zone.code);}catch{}
+ $('#storage').textContent='Online project · Updates every 2 seconds · Reopen with your private link or vendor account';
  for(const el of document.querySelectorAll('#workspace [data-act]')){
   if(['import'].includes(el.dataset.act))el.remove();
  }

@@ -4,7 +4,7 @@ import metrics from './metrics.js?raw';
 import sequence from './sequence.js?raw';
 import page from './field.html?raw';
 import { teamApi } from './team.js';
-const app=page.replace('<!-- scheduling -->',()=>'<script type="module">'+sequence+'\n' +metrics+'\n'+reviewRules+'\nObject.assign(window,{workReview,previousFeatures,planSequence,screenEvidence,deliveryModel,briefData});</script>');
+const app=page.replace('<!-- scheduling -->',()=>'<script type="module">'+sequence+'\n' +metrics+'\n'+reviewRules+'\nObject.assign(window,{stageFindings,workReview,previousFeatures,planSequence,screenEvidence,deliveryModel,briefData});</script>');
 export default {
  async fetch(request:Request, env:any) {
   const url=new URL(request.url);
