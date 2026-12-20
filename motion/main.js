@@ -30,14 +30,15 @@ function animatePage(host){
       });
     }
     ScrollTrigger.create({
-      trigger:host,start:'top top',end:'bottom top',
+      trigger:host,start:0,end:'bottom top',
       onUpdate:self=>{progress=self.progress;model?.scroll(progress)}
     });
   });
   // Animate decorative accents only. Do not replace the browser's native focus or scroll.
   const reveals=new Set();
   function reveal(items){
-    const tween=gsap.from(items,{y:16,opacity:.65,duration:.44,stagger:{amount:.16},
+    const tween=gsap.from(items,{y:24,rotationX:5,transformPerspective:950,
+      opacity:.7,duration:.58,stagger:{amount:Math.min(.32,items.length*.065)},
       ease:'power3.out',clearProps:'opacity,transform',onComplete:()=>reveals.delete(tween)});
     reveals.add(tween);
   }
@@ -50,7 +51,7 @@ function animatePage(host){
       if(!node.isConnected){trigger.kill();nodes.delete(node)}
     }
     if(!yard){
-      for(const node of document.querySelectorAll('#view>.panel,#view>.grid,#insights>.panel,#audit,#work>article,#weekly,.deskStats')){
+      for(const node of document.querySelectorAll('#view>.panel,#view>.grid,#insights>.panel,#audit .flowZone,#audit .log>.row,#work>article,#weekly,.deskStats')){
         if(seen.has(node)||!node.offsetHeight)continue;
         seen.add(node);
         if(node.getBoundingClientRect().top<innerHeight*.86)continue;
@@ -58,7 +59,8 @@ function animatePage(host){
           trigger:node,start:'top 94%',once:true,
           onEnter:()=>{
             if(closed||node.contains(document.activeElement))return;
-            const items=node.matches('.grid,.deskStats')?[...node.children]:[node];
+            const items=node.matches('.flowZone')?[...node.querySelectorAll('h3,li')]:
+              node.matches('.grid,.deskStats')?[...node.children]:[node];
             if(items.length)reveal(items);
           }
         });
@@ -71,7 +73,7 @@ function animatePage(host){
   const layout=new ResizeObserver(queue);
   layout.observe(workspace||document.querySelector('main'));
   const changes=new MutationObserver(queue);
-  for(const el of document.querySelectorAll('#view,#work,#insights'))changes.observe(el,{childList:true});
+  for(const el of document.querySelectorAll('#view,#work,#insights,#audit'))changes.observe(el,{childList:true,subtree:el.id==='audit'});
   queue();
   const view=new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;

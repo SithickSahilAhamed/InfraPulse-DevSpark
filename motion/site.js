@@ -82,7 +82,7 @@ function container({part,group,beam}){
 
 function yardScene(k){
   const {group,part,beam}=k;
-  const world=group(),hoist=group(),cables=group();
+  const world=group(),hoist=group(),cables=group(),trolley=group(),sling=group(hoist);
   const roadY=.02;
   part(world,ink,0,-1.25,2,64,2.5,6);
   part(world,0x474379,0,-1.1,-10,80,.18,25);
@@ -116,10 +116,10 @@ function yardScene(k){
   part(world,glass,mx+1,9,.67,1.18,1.03,1.27);
   for(let i=0;i<4;i++)part(world,steel,-9.5+.42*i,8.85,0,.4,1.64,1.6);
   part(mast,steel,mx,.29,0,2.15,.58,2.15);
-  part(world,ink,1,8.93,0,1,.33,1.4);
+  part(trolley,ink,0,8.93,0,1,.33,1.4);
   for(const x of [-.14,.14])part(cables,ink,x,-.5,0,.048,1,.048);
   part(hoist,steel,0,0,0,.48,.43,.38);
-  for(const x of [-1.93,1.93])for(const z of [-.68,.68])beam(hoist,ink,[0,0,0],[x,-1.32,z],.045);
+  for(const x of [-1.93,1.93])for(const z of [-.68,.68])beam(sling,ink,[0,0,0],[x,-1.32,z],.045);
   // Curved suspension cables, deck and towers behind the work site.
   part(world,0x3c6776,0,1.43,-6,60,.36,1.4);
   for(const x of [-11,4,19]){
@@ -138,7 +138,39 @@ function yardScene(k){
       if((i+Math.round(j*2))%3===0)part(world,cream,x+.25,j+.2,z+.97,.36,.14,.04);
     }
   }
-  return {hoist,cables};
+  return {hoist,cables,trolley,sling};
+}
+
+// Bridge deck in the foreground, with separate pylon groups for responsive framing.
+function crossing({group,part,beam}){
+  const deck=group();
+  const piers=[];
+  part(deck,0x20244b,0,-.36,0,240,.7,4.6);
+  for(const side of [-1,1]){
+    part(deck,0x8286b7,0,-.19,side*2.32,240,.22,.09);
+    part(deck,amber,0,-.44,side*2.32,240,.06,.08);
+    part(deck,0xe7d8be,0,.025,side*1.92,240,.045,.05);
+  }
+  for(let x=-115;x<=115;x+=2.4){
+    part(deck,cream,x,.014,1.25,1.15,.028,.06);
+    part(deck,steel,x,.23,-2.17,.055,.46,.055);
+    part(deck,0x686b96,x,-1.02,0,.28,.74,3.8);
+    part(deck,0xa7b4ed,x,.46,-2.17,2.42,.055,.055);
+  }
+  for(const direction of [-1,1]){
+    const pier=group();
+    for(const side of [-1,1]){
+      const foot=direction*.6;
+      beam(pier,side===1?0xb0b2e0:0x636a9c,[foot,-.5,-2.15],[side*.16,7.8,-2.15],.28);
+      part(pier,amber,side*.16,7.83,-2.15,.3,.14,.3);
+      for(let i=0;i<6;i++){
+        beam(pier,0xe2dcca,[side*.16,7.52-i*.43,-2.15],
+          [side*(9.6-i*1.35),.14,-2.15],.047);
+      }
+    }
+    piers.push(pier);
+  }
+  return {piers};
 }
 
 export function createSite(canvas,context,box,yard,gsap){
@@ -150,7 +182,7 @@ export function createSite(canvas,context,box,yard,gsap){
   rim.position.set(-7,6,-9);
   scene.add(new T.HemisphereLight(0xe6ffff,0x6f93af,1.7),sunlight,rim);
   const k=kit(scene),{truck,wheels}=vehicle(k),load=container(k);
-  const site=yard?yardScene(k):null;
+  const site=yard?yardScene(k):crossing(k);
   if(yard){
     scene.fog=new T.Fog(0xb8a4d3,32,53);
     const sun=new T.Mesh(new T.CircleGeometry(2.65,64),new T.MeshBasicMaterial({color:0xfff4d1,fog:false}));
@@ -158,36 +190,43 @@ export function createSite(canvas,context,box,yard,gsap){
     scene.add(sun);
   }
   k.finish();
-  const state={x:-16,y:4.72,yaw:-.33,travel:0,look:0};
+  const state={x:-16,y:4.72,rail:4.25,retract:0,yaw:-.33,travel:0,look:0};
   let span=22,visible=false,disposed=false;
   const target=new T.Vector3();
   function draw(){
     if(!visible||disposed||document.hidden||context.isContextLost())return;
-    const x=yard?state.x:span*(state.x-state.travel*.84);
+    const x=yard?state.x:span*(state.x+state.travel*.25);
+    const rigX=yard?state.rail:0;
     truck.position.set(x,0,0);
     wheels.forEach(hub=>hub.rotation.y=-x/.36);
     const aboard=!yard||state.y<=.726;
-    load.position.set(aboard?x-.76:1,yard?state.y:.725,0);
+    load.position.set(aboard?x-.76:rigX,yard?state.y:.725,0);
     if(yard){
-      const hook=state.y+3.2;
-      site.hoist.position.set(1,hook,0);
-      site.cables.position.set(1,8.92,0);
+      const hook=state.y+3.2+state.retract*3.55;
+      site.sling.scale.setScalar(Math.max(.001,1-state.retract*5));
+      site.trolley.position.x=rigX;
+      site.hoist.position.set(rigX,hook,0);
+      site.cables.position.set(rigX,8.92,0);
       site.cables.scale.y=8.92-hook;
       const angle=state.yaw+state.look+state.travel*.17;
       target.set(-.74,5.65,0);
       camera.position.set(31*Math.sin(angle),11+state.travel*4,31*Math.cos(angle));
     }else{
-      target.set(0,1.29,0);
-      camera.position.set(3.2,4.3,32);
+      // Rise from road level as the visitor scrolls through the banner.
+      const rise=state.travel;
+      target.set(0,3.42,0);
+      camera.position.set(0,7+rise*11,36);
+      site.piers[0].position.x=span*.235;
+      site.piers[1].position.x=span*.439;
     }
     camera.lookAt(target);
     renderer.render(scene,camera);
   }
   function resize(){
-    const w=box.clientWidth,h=yard?box.clientHeight:32;
+    const w=box.clientWidth,h=yard?box.clientHeight:box.clientWidth<600?114:154;
     if(!w||!h)return;
     const ratio=w/h;
-    const height=yard?Math.max(13.9,13.6/ratio):3.45;
+    const height=yard?Math.max(13.9,13.6/ratio):9.8;
     span=height*ratio;
     camera.left=-span/2;camera.right=span/2;
     camera.top=height/2;camera.bottom=-height/2;
@@ -202,13 +241,15 @@ export function createSite(canvas,context,box,yard,gsap){
   resize();
   const timeline=gsap.timeline({paused:true,onUpdate:draw});
   if(yard){
-    timeline.to(state,{yaw:.245,duration:4.65,ease:'power2.inOut'},0)
-      .to(state,{x:1.76,duration:2.42,ease:'power2.out'},0)
-      .to(state,{y:5.08,duration:.9,ease:'sine.inOut'},0)
-      .to(state,{y:.725,duration:2.15,ease:'power2.inOut'},1.94);
+    timeline.to(state,{yaw:.245,duration:4.9,ease:'power2.inOut'},0)
+      .to(state,{x:1.76,duration:2.28,ease:'power2.out'},0)
+      .to(state,{y:5.08,duration:.62,ease:'sine.inOut'},0)
+      .to(state,{rail:1,duration:1.65,ease:'power2.inOut'},.4)
+      .to(state,{y:.725,duration:1.74,ease:'power2.inOut'},1.98)
+      .to(state,{retract:1,duration:.94,ease:'power2.inOut'},3.83);
   }else{
     state.x=-.57;
-    timeline.to(state,{x:.395,duration:1.58,ease:'power2.out'},0);
+    timeline.to(state,{x:.17,duration:2.1,ease:'power2.out'},0);
   }
   const move=gsap.quickTo(state,'look',{duration:.72,ease:'power3.out',onUpdate:draw});
   const scroll=gsap.quickTo(state,'travel',{duration:.34,ease:'power2.out',onUpdate:draw});

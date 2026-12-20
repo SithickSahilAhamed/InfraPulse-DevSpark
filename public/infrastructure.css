@@ -441,3 +441,21 @@
  }
 }
 @media print,(prefers-reduced-motion:reduce){.streetLights,.streetToggle{display:none!important}}
+
+/* Keep the scene behind project text and reserve the deck's own space. */
+@media screen {
+ #workspace #hero:has(.site-motion) .info{padding-bottom:76px}
+ #workspace #hero .site-motion{z-index:0}
+ #workspace #hero:has(.site-motion) .info{
+  background:linear-gradient(100deg,#151738 5%,#151738ef 38%,#15173890 61%,transparent 78%) top / 100% calc(100% - 66px) no-repeat;
+  mask-image:none
+ }
+ #workspace #hero:has(.site-motion) #road{opacity:.52}
+ #summary:has(.site-motion){padding-bottom:76px;overflow:hidden}
+ #summary .site-motion{mask-image:linear-gradient(to top,black 40%,#0004 80%)}
+ #workspace #hero:has(.site-motion)::before{display:none}
+ @media(max-width:599px){
+  #workspace #hero:has(.site-motion) .info{padding-bottom:62px;background:linear-gradient(#151738f2 25%,#151738b8 calc(100% - 65px),transparent calc(100% - 53px))}
+  #summary:has(.site-motion){padding-bottom:62px}
+ }
+}
