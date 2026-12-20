@@ -1,3 +1,5 @@
+import {deviceFor,checkDevice,destination,testTransfer} from './assurance.js';
+import {reservations,lockGuard} from './reservations.js';
 import {planAccounts,hasMembership,vendorApi} from './accounts.js';
 import {screenEvidence,briefData} from './metrics.js';
 import {planSequence} from './sequence.js';
@@ -591,7 +593,10 @@ async function tokens(p,secret){
  const id=p.id;
  return Object.fromEntries(await Promise.all(keyList(p).map(async r=>[r,id+'.'+r+'.'+await keyFor(secret,r)])));
 }
-async function response(p,version,role,message='',secret=null){
+async function response(p,version,role,message='',secret=null,env={}){
+ if(!p.rehearsal&&role.startsWith('vendor')&&deviceFor(env,p,role)){
+  p.deviceRequired=true;p.cameraRequired=true;
+ }
  p.clock=istMinute();
  p.inbox=role==='citizen'?[]:inbox(p,role);
  delete p.seenDays;delete p.notices;
@@ -600,11 +605,12 @@ async function response(p,version,role,message='',secret=null){
  if(role.startsWith('vendor'))p.vendors=p.vendors.filter(v=>v.id===role);
  if(role!=='admin'&&!role.startsWith('vendor'))for(const v of p.vendors){delete v.scope;delete v.username;}
  if(role==='citizen'||role.startsWith('vendor'))p.events=[];
- if(role==='inspector')p.events=p.events.filter(e=>!['Simulated deposit','Simulated retention released','Invoice prepared','Simulated settlement recorded','Contract value updated','Finance hold placed','Finance hold lifted'].includes(e.stage));
+ if(role==='inspector')p.events=p.events.filter(e=>!['Sandbox transfer','Simulated deposit','Simulated retention released','Invoice prepared','Simulated settlement recorded','Contract value updated','Finance hold placed','Finance hold lifted'].includes(e.stage));
  for(const z of p.zones){
   if(['admin','finance'].includes(role)||role.startsWith('vendor'))for(const o of z.jobs)if(role===o.vendorId||role==='admin'||role==='finance')o.gate=settlementGate(z,o);
   // Recompute on each read. This does not reserve funds or bypass finance.
   if(role==='finance'||role==='admin')for(const o of z.jobs){
+   if(role==='finance'&&o.receipt&&destination(env,p,o))o.canTestTransfer=true;
    o.authorization=simulatedAuthorization(o,p.escrow.available);
   }
   if(!['citizen','finance'].includes(role))z.handover=z.jobs.filter(assigned).flatMap(j=>transfers(z,j).filter(t=>!role.startsWith('vendor')||t.origin===role||t.receiver===role));
@@ -619,6 +625,7 @@ async function response(p,version,role,message='',secret=null){
   for(const j of z.jobs){
    const own=role===j.vendorId;
    delete j.transfers;
+   if(!['finance','admin'].includes(role)&&j.receipt)delete j.receipt.sandbox;
    if(!own&&!['admin','finance'].includes(role))delete j.bill;
    if(!['admin','finance'].includes(role)){delete j.holds;delete j.terms;delete j.stop;if(!own){delete j.receipt;delete j.amount;}}
    if(!own&&!['admin','inspector'].includes(role))delete j.arrival;
@@ -634,14 +641,14 @@ async function response(p,version,role,message='',secret=null){
    if(!own&&role!=='inspector'){
     if(role==='citizen'||role.startsWith('vendor')){j.history=[];delete j.correction;}
     else for(const r of j.history){delete r.images;delete r.quality;delete r.tools;
-     for(const receipt of r.stamps||[])if(receipt?.geo){delete receipt.geo.lat;delete receipt.geo.lon;delete receipt.geo.tilt;}
+     for(const receipt of r.stamps||[])if(receipt?.geo){delete receipt.geo.lat;delete receipt.geo.lon;delete receipt.geo.tilt;delete receipt.geo.keyId;}
      if(role!=='admin'){delete r.reuseNote;delete r.times;delete r.fingerprints;delete r.stamps;}}
    }
   }
  }
  return json({project:p,version,role,message,links:role==='admin'&&secret?await tokens(p,secret):undefined});
 }
-export async function teamApi(request,db){
+export async function teamApi(request,db,env={}){
  try{
   check(request.method==='POST'&&request.headers.get('content-type')?.startsWith('application/json'),'Use JSON POST.',405);
   check(+request.headers.get('content-length')<1024000,'Upload is too large.',413);
@@ -704,8 +711,9 @@ export async function teamApi(request,db){
    const clock=istMinute();
    return json({unchanged:true,version:row.version,clock,inbox:role==='citizen'?[]:inbox(p,role),phases:p.zones.map(z=>z.jobs.map(j=>phase(p,j,clock)))});
   }
-  if(b.op==='read')return response(p,row.version,role,'',secret);
-  if(b.op==='capture')return await stampStage(p,role,b,JSON.parse(match.access).admin);
+  if(b.op==='read')return response(p,row.version,role,'',secret,env);
+  const device=!p.rehearsal&&role.startsWith('vendor')&&deviceFor(env,p,role);
+  if(b.op==='capture')return await stampStage(p,role,b,JSON.parse(match.access).admin,device);
   const conflict='Someone else updated this project. Review the latest changes and try again.';
   check(match.version===row.version&&row.version===b.version,conflict,409);
   if(b.op==='impact'){
@@ -717,9 +725,21 @@ export async function teamApi(request,db){
    const z=p.zones.find(z=>z.code===b.zone),j=z?.jobs[b.i];
    check(j&&role===j.vendorId,'Restricted evidence.',403);
    b.receipts=await checkBundle(p,z,j,b.evidence,JSON.parse(match.access).admin);
+   if(device)check(b.receipts.stamps.length===3&&b.receipts.stamps.every(s=>s.geo.keyId===device.id),'Capture all stages using the enrolled security key.',403);
   }
   const before=JSON.parse(row.data);
-  const photos=[],message=apply(p,role,b,photos);
+  const photos=[];
+  let message;
+  if(b.op==='sandbox'){
+   check(role==='finance','Only Finance can mirror settlements.',403);
+   const z=p.zones.find(v=>v.code===b.zone),j=z?.jobs[b.i];
+   check(j?.receipt&&j.receipt.ref===b.ref&&Number.isInteger(b.i),'Choose a settled receipt.');
+   check(settlementGate(z,{...j,paid:false})==='Eligible','Resolve all holds before testing the payment.');
+   if(j.receipt.sandbox)return response(p,row.version,role,'Test transfer already recorded.',null,env);
+   j.receipt.sandbox=await testTransfer(env,p,j);
+   message='Stripe test transfer recorded · '+j.receipt.sandbox.id+' · No real funds moved.';
+   p.events.push({stage:'Sandbox transfer',actor:'Finance',scope:z.code,at:now(),reason:message});
+  }else message=apply(p,role,b,photos);
   const accountWrites=role==='admin'&&['vendorAdd','vendorRemove','vendorRename','assign'].includes(b.op)?await planAccounts(db,p,b,normalize(before)):[];
   if(['approveDelay','assign','unassign','vendorAdd','schedule','dates','verify'].includes(b.op))assignmentChanges(p,normalize(before),b);
   const data=JSON.stringify(p);
@@ -731,11 +751,17 @@ export async function teamApi(request,db){
    for(const id of Object.keys(access))if(!keys[id])delete access[id];
    for(const [id,k] of Object.entries(keys))if(!access[id])access[id]=await hash(k);
   }
-  const writes=[db.prepare('UPDATE ip_team SET data=?,access=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(data,JSON.stringify(access),now(),id,row.version)];
+  const locks=reservations(p,before);
+  const writes=[db.prepare('UPDATE ip_team SET data=?,access=?,version=version+1,updated_at=? WHERE id=? AND version=?'+(locks.length?lockGuard:''))
+   .bind(data,JSON.stringify(access),now(),id,row.version,...(locks.length?[JSON.stringify(locks)]:[]))];
   for(const f of photos)writes.push(db.prepare('INSERT INTO ip_photo (id,team,slot,content) SELECT ?,?,?,? WHERE changes()=1').bind(f.id,id,f.slot,f.content));
   const [changed]=await db.batch([...writes,...accountWrites]);
+  if(!changed.meta.changes&&locks.length){
+   const current=await db.prepare('SELECT version FROM ip_team WHERE id=?').bind(id).first();
+   check(current.version!==row.version,'Another field project reserves this area during the proposed shift. Choose a different location or time.',409);
+  }
   check(changed.meta.changes===1,conflict,409);
-  return response(p,row.version+1,role,message,rosterChange?secret:null);
+  return response(p,row.version+1,role,message,rosterChange?secret:null,env);
  }catch(e){
   if(e.status)return json({error:e.message},e.status);
   if(e instanceof TypeError||e instanceof SyntaxError||e instanceof RangeError)return json({error:'Invalid request. Check the project fields and try again.'},400);
@@ -972,7 +998,7 @@ async function sealSignature(secret,p,j,side,stamp){
  const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  return hex(await crypto.subtle.sign('HMAC',key,enc.encode(JSON.stringify([p.id,j.uid,j.vendorId,j.history.length+1,side,stamp.digest,stamp.at,stamp.geo]))));
 }
-async function stampStage(p,role,b,secret){
+async function stampStage(p,role,b,secret,device){
  const z=p.zones.find(z=>z.code===b.zone),j=z?.jobs[b.i];
  check(j&&role===j.vendorId&&['Active','Rework'].includes(j.state),'Start your assigned work before capturing evidence.',403);
  const camera=b.source==='camera';
@@ -991,6 +1017,18 @@ async function stampStage(p,role,b,secret){
   check(b.uid===j.uid&&b.rev===j.history.length&&Date.parse(b.captured)>=Date.parse(j.startedAt)-15000,'This offline photo belongs to an earlier work revision.');
   stamp.geo.captured=new Date(b.captured).toISOString();
   stamp.geo.msg='Offline · device time only · '+stamp.geo.msg;
+ }
+ if(device){
+  check(camera&&!stamp.geo.offline,'Use the online camera with your enrolled security key.');
+  if(b.assertion){
+   const age=Date.now()-Date.parse(b.issued);
+   check(age>=0&&age<90000,'Device challenge expired. Retake the photo.');
+   stamp.at=new Date(b.issued).toISOString();
+  }
+  const challenge=await hash('device/'+await sealSignature(secret,p,j,b.side,stamp));
+  if(!b.assertion)return json({challenge,issued:stamp.at,id:device.id});
+  await checkDevice(device,b.assertion,challenge);
+  stamp.geo.keyId=device.id;
  }
  stamp.signature=await sealSignature(secret,p,j,b.side,stamp);
  return json(stamp);
@@ -1021,7 +1059,7 @@ function photoMetrics(q){
  const {mean,contrast,focus,width,height,signature,grid}=q;
  check(Array.isArray(grid)&&grid.length===64&&grid.every(v=>Number.isInteger(v)&&v>=0&&v<=255)&&typeof signature==='string'&&/^[01]{64}$/.test(signature),'Run the latest image analysis before submitting.');
  const regions=Array.isArray(q.regions)?q.regions.slice(0,4).map(b=>({x:number(b.x,0,191),y:number(b.y,0,191),w:number(b.w,1,192-b.x),h:number(b.h,1,192-b.y),linear:b.linear===true})):[];
- return {regions,blank:false,note:str(q.note,90),mean:number(mean,0,255),contrast:number(contrast,2,255),focus:number(focus,0,2000000),width:number(width,1,100000),height:number(height,1,100000),signature,grid};
+ return {barrier:typeof q.barrier==='boolean'?q.barrier:undefined,regions,blank:false,note:str(q.note,90),mean:number(mean,0,255),contrast:number(contrast,2,255),focus:number(focus,0,2000000),width:number(width,1,100000),height:number(height,1,100000),signature,grid};
 }
 function rupees(value){
  if(value===null||value===undefined)return null;

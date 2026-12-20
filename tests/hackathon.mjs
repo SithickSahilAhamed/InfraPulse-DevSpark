@@ -27,3 +27,18 @@ assert.equal(score({focus:0},{},{}).pass,true);
 assert.equal(score({focus:0},{contrast:0},{}).pass,false);
 assert.equal(score({focus:0,contrast:0},{},{}).pass,false);
 console.log('Passed linked reservation, photo scale and evidence checks');
+
+const {stripedBarrier,compareReference}=context;
+const rgba=new Uint8ClampedArray(192*192*4);
+assert.equal(stripedBarrier(rgba,192,192),false);
+for(let y=80;y<90;y++)for(let x=40;x<136;x++){
+ const red=Math.floor((x-40)/12)%2===0;
+ rgba.set(red?[225,55,25,255]:[234,236,235,255],4*(y*192+x));
+}
+assert.equal(stripedBarrier(rgba,192,192),true);
+assert.match(compareReference(899,'mm',900),/Below/);
+assert.match(compareReference(900,'cm',90),/At or above/);
+assert.match(compareReference(100,'%',95),/density test/);
+const depth={values:[20,250],w:2,h:1};
+assert.match(compareReference(901,'mm',900,depth,[{x:0,y:0},{x:1,y:0}],2,1),/Reframe/);
+console.log('Passed striped barrier, depth warnings and contract comparisons');

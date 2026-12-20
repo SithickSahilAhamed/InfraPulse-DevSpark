@@ -11,6 +11,7 @@ function captureInfo(record,i){
  return `<div class="captureInfo"><strong>${isCamera?'In-app camera':'File upload'}</strong>
  <span>${isCamera?'Captured':'Added'} · ${local(g?.captured||record.times[i])}</span>
  ${isCamera?'<span>'+ (g.tilt?'Pitch '+esc(String(g.tilt.pitch))+'° · Roll '+esc(String(g.tilt.roll))+'°':'Orientation unavailable')+' · Device reported</span>':''}
+ ${g?.keyId?'<span>Enrolled security key · User verified</span>':''}
  ${points}<span>${esc(result)}</span>
  ${s&&shared&&!s.pending?'<span>Server · '+local(s.at)+'</span>':''}
  <span>${esc(proof)}</span>
@@ -48,6 +49,7 @@ async function captureStage(side){
  openSheet(reviewLabels[side]+' · '+esc(j.name),`<div id="cameraPanel">
  <video autoplay playsinline muted aria-label="Live camera preview"></video>
  <p>Only the photo you take is saved. Allow the camera and GPS. The inspector can see capture coordinates and time. The public board does not show these coordinates.</p>
+ ${shared&&project.deviceRequired?'<p>Use the enrolled security key to confirm each capture. Stay online.</p>':''}
  <button type="button" id="tiltOpt">Include device tilt</button>
  <p id="tiltStatus" class="small">Optional · Share pitch and roll with this photo. Browser readings are not hardware attestation.</p>
  <p id="cameraStatus"  role="status">Opening camera…</p>
@@ -96,10 +98,28 @@ async function captureStage(side){
    const point={...geo,source:'camera',captured};
    let proof={geo:point,at:captured,digest};
    if(shared){
-    try{proof=await requestTeam({op:'capture',zone:z.code,i:j.i,side,geo,digest,source:'camera',captured});}
+    try{
+     const input={op:'capture',zone:z.code,i:j.i,side,geo,digest,source:'camera',captured};
+     proof=await requestTeam(input);
+     if(proof.challenge){
+      message.textContent='Confirm this photo with your enrolled security key…';
+      try{
+       if(!window.PublicKeyCredential?.parseRequestOptionsFromJSON)throw Error();
+       const publicKey=PublicKeyCredential.parseRequestOptionsFromJSON({
+        challenge:proof.challenge,allowCredentials:[{type:'public-key',id:proof.id}],
+        userVerification:'required',timeout:75000
+       });
+       const credential=await navigator.credentials.get({publicKey});
+       proof=await requestTeam({...input,issued:proof.issued,assertion:credential.toJSON()});
+      }catch(error){
+       if(error.status)throw error;
+       throw Object.assign(Error('Device confirmation incomplete. Use a supported browser and the enrolled key.'),{status:403});
+      }
+     }
+    }
     catch(e){
      if(e.status)throw e;
-     if(!z.strict)throw Error('Connect to the network and retake the photo.');
+     if(project.deviceRequired||!z.strict)throw Error('Connect to the network and retake the photo.');
      proof.pending=true;
     }
    }

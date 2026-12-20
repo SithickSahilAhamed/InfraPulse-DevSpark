@@ -13,6 +13,8 @@ const groupSum=list=>list.reduce((s,j)=>s+(j.receipt?.amount??j.amount??0),0);
 const blockedGate=j=>j.gate?.toLowerCase().includes('hold');
 function moneyButtons(j){
  const controls=[ledgerButton(j,'details',j.paid?'Receipt':'Details')];
+ if(j.canTestTransfer&&!j.receipt.sandbox)controls.push(ledgerButton(j,'sandbox','Send Stripe test transfer'));
+ if(j.receipt?.sandbox)controls.push('<span>Stripe test · '+esc(j.receipt.sandbox.id)+'</span>');
  if(!j.paid&&role==='Planner')controls.unshift(ledgerButton(j,'award',j.amount?'Edit amount':'Set amount',!j.amount));
  if(!j.paid&&role==='Finance'){
   if(j.gate==='Eligible'){
@@ -182,6 +184,12 @@ function renderDesk(){
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-desk],[data-ledger],[data-jump],[data-risk],[data-vendor-focus]');if(!b||!shared)return;
  const d=b.dataset;
+ if(d.ledger==='sandbox'){
+  const {j}=findPackage(d.uid);
+  if(j?.canTestTransfer&&confirm('Mirror '+cash(j.receipt.net)+' to the configured Stripe test account? No real funds move.'))
+   sendTeam('sandbox',{i:j.i,zone:j.site,ref:j.receipt.ref});
+  return;
+ }
  if(d.ledger==='fund')return accountingSheet(null,'fund');
  if(d.ledger){const {j}=findPackage(d.uid);if(j)moneyForm(j,d.ledger);return;}
  if(d.jump){openActivity(d.jump);return;}

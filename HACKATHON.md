@@ -11,7 +11,7 @@ Use the practice project in **one tab**. Switch roles by signing out. Keep the t
 
 ## Shared project extensions
 
-- Link a second project you manage in Command centre. Filter by PIN. Overlapping circular zones and intersecting reservation windows show the vendor names and common interval in IST. Filters limit which projects are compared. Warnings across linked projects are advisory. Booking enforcement operates within each project. No global PIN registry is connected.
+- Link a second project you manage in Command centre. Filter by PIN. Overlapping circular zones and intersecting reservation windows show the vendor names and common interval in IST. Filters limit which projects are compared. The linked view provides planning advice. Field bookings in the same database also have a server-side lock, even for unlinked projects. Rehearsals stay isolated. No external PIN registry is connected.
 - On a camera-capable HTTPS device, allow location and camera access. Optionally enable tilt before capturing. Pitch and roll come from recent device orientation events. A server receipt binds submitted metadata to the image. It cannot establish hardware identity or rule out spoofed sensors.
 - In Finance, check the authorization after verification, invoice preparation and simulated funding. Eligibility is recalculated on reads. Open holds prevent clearance. An authorization reserves no funds. Final recording still requires Finance confirmation and server checks.
 
@@ -34,3 +34,38 @@ npm run build
 ```
 
 Rehearse on the presentation network and device. Check camera permission, GPS accuracy, model downloads, the map layer and the complete role handoff. Use only demo data. Independent device concurrency, physical sensor integrity, production escrow and road-specification certification require separate validation.
+
+## Additional field checks and optional integrations
+
+### Barrier and specification review
+
+The regular photo scan searches each stage for repeating red or orange and white stripe patterns across multiple rows. The optional SegFormer overlay shows fence pixels in pink. A fence covering at least 0.5% of the frame triggers a review prompt. Signs, vehicles and permanent fencing can give false positives. Poor lighting, partial views and unstriped barriers can give false negatives. Neither signal certifies worker protection.
+
+Select an image in AI scene review and run Relative depth, then Measure with reference on that image. The ruler compares the scaled length against the job minimum for mm, cm or m. If the four selected points differ by more than 38 levels on the model's normalized 0–255 scale, the tool asks for a better view and withholds the comparison. These are prototype screening heuristics. Using the ruler alone gives a scale-only comparison. The inspector retains control of the recorded reading. Keep density tests and material certificates separate.
+
+### Field allocation
+
+The shared Worker checks reservations in the same SQL statement that updates the project. It compares circular boundaries across projects, including across PIN boundaries. For overlapping days and daily IST shifts, only one intersecting field reservation can succeed. Touching shifts can be scheduled separately. Starting work also checks for unfinished active, rework or in-review work at the same site even after its planned window. Resolve the earlier job with its manager and inspector before retrying. Existing conflicting records are not rewritten. The query scans stored projects, so benchmark it before scaling.
+
+### Security-key confirmation
+
+This option requires a managed enrollment process outside InfraPulse. Use a trusted registrar for the exact HTTPS hostname. Verify hardware attestation and vendor identity at enrollment. Export the credential ID and COSE public key as unpadded base64url. Never export a private key.
+
+Set the Worker secret `IP_FIELD_KEYS` to a JSON string with the following structure. Replace all example identifiers with the internal project and vendor IDs. Do not use invitation URLs.
+
+```json
+{"PROJECT_ID":{"VENDOR_ID":{"origin":"https://your-host.example","id":"CREDENTIAL_ID","publicKey":"COSE_PUBLIC_KEY"}}}
+```
+
+Sign in again after provisioning. Confirm each of the three camera captures online using a browser with WebAuthn JSON support. The Worker verifies the enrolled key, user verification, origin, relying party and a short-lived challenge tied to the project, vendor, revision, stage, image and location receipt. Backup-eligible credentials are rejected. Unconfigured projects retain their existing capture rules. The signature attests confirmation of the submitted data. It cannot prove GPS sensor integrity, capture origin or the accuracy of a device clock.
+
+### Stripe Connect sandbox
+
+Use a funded Stripe test platform and a test connected account that can receive INR transfers. Set Worker secrets through the host's secret manager. Keep them out of the browser, Git and chat.
+
+- `IP_STRIPE_TEST_KEY` accepts only an sk_test_ key.
+- `IP_TEST_ACCOUNTS` maps internal IDs to test destinations, for example `{"PROJECT_ID":{"VENDOR_ID":"acct_EXAMPLE"}}`.
+
+Reload Finance after configuring the secrets. Record the existing simulated settlement, then select **Send Stripe test transfer** and confirm. Only Finance can mirror an eligible receipt. The server chooses the net amount, currency and destination. It validates the test response and stores the transfer ID. If the network fails, check the provider dashboard and retry with the same receipt within 23 hours. Preserve the same platform and destination during retries. A per-invoice idempotency key protects retries. No bank payout or live escrow is enabled.
+
+The automated suite uses software-generated WebAuthn assertions and mocked Stripe responses. Validate separately on the enrolled device and in the provider sandbox before demonstrating those integrations.

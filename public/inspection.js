@@ -17,7 +17,7 @@ async function qualityCheck(src){
  const mean=Math.round(sum/y.length),contrast=Math.round(Math.sqrt(Math.max(0,squares/y.length-(sum/y.length)**2)));
  const signature=grid.map((v,i)=>v>grid[i%8===7?i-1:i+1]?'1':'0').join('');
  const note=contrast<2?'Uniform · replace image':mean<40?'Dark · brighten the scene':mean>222?'Overexposed · reduce glare':focus<20?'Possible blur · refocus':'Usable contrast';
- return {regions:surfaceRegions(y),blank:contrast<2,mean,contrast,focus,note,width:image.width,height:image.height,signature,grid:grid.map(v=>Math.round(v))};
+ return {barrier:stripedBarrier(data,192,192),regions:surfaceRegions(y),blank:contrast<2,mean,contrast,focus,note,width:image.width,height:image.height,signature,grid:grid.map(v=>Math.round(v))};
 }
 async function getFix(z,allowOutside=false){
  if(!navigator.geolocation)throw Error('GPS unavailable. Enable browser location access.');
@@ -62,6 +62,7 @@ function screenCard(r){
  return `<section class="screenCard">${r.reuseNote?'<p class="reviewFlag">Original file check · '+esc(r.reuseNote)+'</p>':''}${r.stamps?.some(t=>t?.geo?.offline)?'<p class="reviewFlag">Delayed upload · Offline capture times are reported by the device. Receipts show sync times.</p>':''}<div class="flex between"><div><b>Evidence quality · ${r.illustrated?'Rehearsal':'Photo screening'}</b>
  <p>Threshold 85/100 · Each stage ≥ 60 · Photo usability only</p><p>${esc(s.recommendation)}</p></div><strong class="screenScore ${s.pass?'ok':'attention'}">${s.score}/100</strong></div>
  <div class="stageScores">${s.scores.map((v,i)=>`<div><b>${reviewLabels[i]} · ${v}</b><progress max="100" value="${v}"></progress>${r.quality?.[i]?`<small>Light ${r.quality[i].mean} · Focus ${r.quality[i].focus}</small>`:''}</div>`).join('')}</div>
+ ${r.quality?.some(v=>typeof v.barrier==='boolean')?'<p class="small">Striped barricade check · '+r.quality.map((v,i)=>reviewLabels[i]+' '+(v.barrier?'possible match':'unconfirmed')).join(' · ')+'. Verify placement, gaps and crew protection on site.</p>':''}
  ${[...s.findings,...s.warnings].map(w=>'<p class="reviewFlag">'+esc(w)+'</p>').join('')}
  <details><summary>Compare stages & see score rules</summary><div class="changeGrid">${panels}</div>
  <p class="small">Orange cells mark areas that darkened by over 55 grayscale levels. Lighting and camera angle can produce the same change as damage. YOLOv8 flags visible people near traffic in the same frame for review. Inspect potential defects on site.</p>

@@ -406,7 +406,7 @@ function vendorView(){
   html+='<h3>Evidence · Revision '+(j.history.length+1)+'</h3><p>Record each stage before covering work. Use the in-app camera for a timestamp and geotag.</p>';
   if(!dailyMode()&&!project.cameraRequired)html+='<div class="flex space">'+button('pair',state==='Rework'?'Use corrected evidence':'Use illustrated evidence','','camera',d.busy?'disabled':'')+'</div>';
   if(shared&&zone.strict)html+='<div class="note blue">Use fresh photos in stage order. Photo fingerprints and GPS readings sync when connected. Save drafts before closing this tab. Offline photos require an extra inspection check. Changing an earlier stage clears the later ones.</div>';
-  html+=photos(d,true);
+  html+=photos(d,true,j);
   if(shared&&zone.strict)html+=draftControls(j);
   if(shared&&d.images.some(src=>src&&!src.startsWith('data:image/svg')))html+='<label><input type="checkbox" id="consent">Store compressed previews in this project for the inspector and users of my vendor link. Use only non-sensitive test images.</label><label><input type="checkbox" id="publicConsent">Allow public before and after photos if the inspector approves. Avoid faces, identifiers and private details.</label>';
   html+=zone.strict?'<div class="flex space">'+button('locate','Check device location','','pin')+'<span>'+esc(d.geo?.msg||'Required within five minutes of submission.')+'</span></div>':'<p class="small">Rehearsal · Zone enforcement is off. Camera photos still record GPS.</p>';
@@ -419,7 +419,7 @@ function vendorView(){
  return html+historyView(j)+'</section>';
 }
 const limits=()=>'<p class="small space">YOLOv8n · COCO · Local CPU. False detections are possible, especially on illustrations. Not detected does not mean absent. Object counts cannot certify depth, hidden work, compaction, materials, marking compliance or completion.</p>';
-function photos(d,editable=false) {
+function photos(d,editable,job) {
   const pair=stages(d).map((side,i)=>{
     const boxes=d.results?.[i];
     const preview=d.images[i]?'<img alt="'+side+' preview" src="'+d.images[i]+'">':'Choose an image';
@@ -428,7 +428,7 @@ function photos(d,editable=false) {
       ${boxes?'<p class="small">'+(boxes.map(o=>o.label+' '+Math.round(o.score*100)+'%').join(' · ')||'No supported objects detected.')+'</p>':''}
       ${captureInfo(d,i)}${editable?captureTools(d,i,side):''}</figure>`;
   }).join('');
-  return '<div class="pair triplet">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(d.results?SiteReview.panel(d,reviewLabels):'')+(d.results||editable?captureNotes():'')+(d.results&&d.screen?screenCard(d)+surfaceView(d)+sceneOptions(d):'');
+  return '<div class="pair triplet">'+pair+'</div>'+(d.results?'<div class="note blue"><b>Detected counts · '+stages(d).join(" → ")+'</b><br>'+Vision.summary(d.results)+'</div>':'')+(d.results?SiteReview.panel(d,reviewLabels):'')+(d.results||editable?captureNotes():'')+(d.results&&d.screen?screenCard(d)+surfaceView(d)+sceneOptions(d,job):'');
 }
 function paintBoxes(d,root=$('#view')){attachOverlay(d,root);}
 function historyView(j) {
@@ -540,7 +540,7 @@ function inspectorView(){
  html+='<section class="panel">'+title(esc(j.vendor)+' · '+esc(j.name),scope()+' · '+slot(j)+(fieldMode()?'':' · Rehearsal'),badge(status(j),style(status(j))));
  html+=actuals(j);
  if(!r)return html+'<p>No submission yet. The contractor must start and submit evidence.</p></section>';
- html+='<b>Revision '+r.rev+' · Submitted '+local(r.at)+'</b><p>'+(r.illustrated?'Includes rehearsal illustrations':shared?'Shared previews':'Local photos')+' · '+esc(r.geo?.msg||'Location unverified')+'</p>'+photos(r)+limits();
+ html+='<b>Revision '+r.rev+' · Submitted '+local(r.at)+'</b><p>'+(r.illustrated?'Includes rehearsal illustrations':shared?'Shared previews':'Local photos')+' · '+esc(r.geo?.msg||'Location unverified')+'</p>'+photos(r,false,j)+limits();
  if(j.state==='In review'){
   html+='<h3 class="space">Inspector checklist</h3><p>'+esc(j.spec)+'</p>'+
    '<div class="note blue"><b>Contract minimum · '+measurement(j)+'</b><label>Recorded measurement ('+esc(j.unit||metrics[j.i][1])+')<input type="text" inputmode="decimal" autocomplete="off" id="measured" aria-describedby="readback" placeholder="Enter site record"></label><span class="small">Enter the site record. YOLOv8 cannot measure this.</span><span class="small" id="readback" role="status"></span></div>'+
@@ -777,8 +777,8 @@ document.addEventListener('click',event=>{
   case 'print':window.print();break;
   case 'qr':qrView();break;
   case 'revision':{
-   const r=jobs[role==='Vendor'?current:review].history[i];
-   openSheet('Revision '+r.rev+' · '+r.outcome,photos(r)+'<p>'+esc(r.reason||'Awaiting review')+'</p>');paintBoxes(r,sheet);break;
+   const owner=jobs[role==='Vendor'?current:review],r=owner.history[i];
+   openSheet('Revision '+r.rev+' · '+r.outcome,photos(r,false,owner)+'<p>'+esc(r.reason||'Awaiting review')+'</p>');paintBoxes(r,sheet);break;
   }
   case 'dates':showDates();break;
   case 'planSummary':planSummary();break;

@@ -1,14 +1,22 @@
+import {fixture} from './device.mjs';
 import {teamApi} from '../worker/team.js';
 import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const db=new DatabaseSync(':memory:');
-db.exec(fs.readFileSync('./drizzle/0000_team.sql','utf8'));
-db.exec(fs.readFileSync('./drizzle/0001_vendor.sql','utf8'));
+const env={};
+// Independent scenarios reuse the same GPS location with unfinished jobs.
+let db;
+function freshDatabase(){
+ db?.close();
+ db=new DatabaseSync(':memory:');
+ db.exec(fs.readFileSync('./drizzle/0000_team.sql','utf8'));
+ db.exec(fs.readFileSync('./drizzle/0001_vendor.sql','utf8'));
+}
+freshDatabase();
 const shim={prepare(q){return {bind(...values){const stmt=db.prepare(q);return {first(){return stmt.get(...values)},run(){return {meta:stmt.run(...values)}}}}}},batch(a){return a.map(s=>s.run())}};
 let version=1,keys={};
 async function send(r,op,data={},status=200){
- const res=await teamApi(new Request('https://test/api/team',{method:'POST',headers:{'content-type':'application/json','x-infra-key':keys[r]||'unknown'},body:JSON.stringify({op,zone:'A1',version,...data})}),shim);
+ const res=await teamApi(new Request('https://test/api/team',{method:'POST',headers:{'content-type':'application/json','x-infra-key':keys[r]||'unknown'},body:JSON.stringify({op,zone:'A1',version,...data})}),shim,env);
  const obj=await res.json();assert.equal(res.status,status,[op,r,obj.error].join(' '));if(obj.version)version=obj.version;return obj;
 }
 async function handover(a,b,i=1){
@@ -105,6 +113,35 @@ assert.match((await send('finance','settle',{i:0,amount:45000})).message,/hold/)
 await send('inspector','resolve',{n:0,finding:'Inspected'});
 assert.match((await send('finance','settle',await invoice())).message,/No funds/);
 assert.match((await send('finance','settle',{i:0,amount:45000})).message,/Duplicate/);
+{
+ const j=(await send('finance','read',{version:0})).project.zones[0].jobs[0];
+ const input={i:0,ref:j.receipt.ref,amount:1,destination:'acct_wrong'};
+ await send('citizen','sandbox',input,403);
+ env.IP_TEST_ACCOUNTS=JSON.stringify({[created.project.id]:{vendora:'acct_Example'}});
+ env.IP_STRIPE_TEST_KEY='sk_live_invalid';
+ await send('finance','sandbox',input,503);
+ const saved=globalThis.fetch;
+ let calls=0,key;
+ try{
+  env.IP_STRIPE_TEST_KEY='sk_test_fixture';
+  globalThis.fetch=async(url,req)=>{
+   calls++;
+   assert.equal(url,'https://api.stripe.com/v1/transfers');
+   assert.equal(req.body.get('amount'),'4500000');
+   assert.equal(req.body.get('destination'),'acct_Example');
+   key??=req.headers['Idempotency-Key'];
+   assert.equal(req.headers['Idempotency-Key'],key);
+   return Response.json({object:'transfer',id:'tr_Test',livemode:calls===1,destination:'acct_Example',currency:'inr',amount:4500000});
+  };
+  await send('finance','sandbox',input,502);
+  const result=await send('finance','sandbox',input);
+  assert.equal(result.project.zones[0].jobs[0].receipt.sandbox.id,'tr_Test');
+  await send('finance','sandbox',input);
+  assert.equal(calls,2);
+ }finally{globalThis.fetch=saved;delete env.IP_STRIPE_TEST_KEY;delete env.IP_TEST_ACCOUNTS}
+ console.log('PASS sandbox permissions, live-mode rejection, server payment amount, duplicate protection and retry');
+}
+
 assert.match((await send('vendorb','start',{i:1})).message,/handover/);
 await handover('vendora','vendorb');
 assert.match((await send('vendorb','start',{i:1})).message,/exclusive access/);
@@ -387,7 +424,7 @@ await send(added.vendorId,'accept',{i:3});
  assert.deepEqual(getDates(branched).slice(2),[['2028-03-02','2028-03-03'],['2028-03-04','2028-03-05']]);
  const original=Date.now;
  try{
-  setClock('2027-12-30T09:00');
+  freshDatabase();setClock('2027-12-30T09:00');
   const trial=await send('','create',{...custom,rehearsal:false,vendors:[row('One',first,1),row('Two',first,2,[0]),row('Three',first,1,[1])]});
   keys=trial.links;
   const [a,b]=trial.project.vendors;
@@ -500,7 +537,7 @@ await send(added.vendorId,'accept',{i:3});
  assert.equal(screenEvidence([evidence.quality[0],evidence.quality[0],evidence.quality[2]],[[{label:'person'},{label:'bus'}],[],[]]).similar.length,1);
  const orig=Date.now;
  try{
- setClock('2027-02-02T10:00');
+ freshDatabase();setClock('2027-02-02T10:00');
  const init=await send('','create',{...custom,rehearsal:false,zones:[{...zone,jobs:[{...zone.jobs[0],startDate:'2027-02-02',endDate:'2027-02-04',start:'08:00',end:'17:00',amount:null}]}]});keys=init.links;
  const job=res=>res.project.zones[0].jobs[0];
  await send('admin','schedule');await send('vendora','accept',{i:0});
@@ -565,7 +602,7 @@ await send(added.vendorId,'accept',{i:3});
 {
  const realNow=Date.now;
  try{
-  setClock('2028-03-01T09:00');
+  freshDatabase();setClock('2028-03-01T09:00');
   const start=await send('','create',{...custom,rehearsal:false,zones:[{...zone,jobs:zone.jobs.map((j,i)=>({...j,startDate:'2028-03-0'+(i+1),endDate:'2028-03-0'+(i+1),start:'08:00',end:'17:00'}))}]});keys=start.links;
   const tasks=res=>res.project.zones[0].jobs;
   await send('admin','schedule');
@@ -798,7 +835,7 @@ await send(added.vendorId,'accept',{i:3});
 {
  const orig=Date.now;
  try{
-  setClock('2027-02-02T10:00');
+  freshDatabase();setClock('2027-02-02T10:00');
   const init=await send('','create',{...custom,cameraRequired:true,rehearsal:false,zones:[{...zone,jobs:[{...zone.jobs[0],startDate:'2027-02-02',endDate:'2027-02-04',start:'08:00',end:'17:00'}]}]});
   keys=init.links;
   await send('admin','schedule');await send('vendora','accept',{i:0});await send('vendora','start',{geo:gps(),i:0});
@@ -808,10 +845,22 @@ await send(added.vendorId,'accept',{i:3});
   await send('vendora','capture',{...shot,geo:{...gps(),lon:69}},400);
   await send('inspector','capture',shot,403);
   await send('vendora','capture',{...shot,geo:{...gps(),tilt:{pitch:181,roll:0}}},400);
-  const stamps=[];
+  const ordinary=await send('vendora','capture',shot);
+  assert.ok(ordinary.signature);assert.equal(ordinary.geo.keyId,undefined);
+  const stamps=[],token=fixture();
+  env.IP_FIELD_KEYS=JSON.stringify({[init.project.id]:{vendora:token.key}});
   for(const [side,src] of evidence.images.entries()){
    const digest=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(src))).toString('hex');
-   const stamp=await send('vendora','capture',{...shot,side,digest});
+   const input={...shot,side,digest};
+   const {challenge,issued}=await send('vendora','capture',input);
+   assert.ok(challenge);
+   await send('vendora','capture',{...input,issued,assertion:fixture().assertion(challenge)},403);
+   await send('vendora','capture',{...input,issued,assertion:token.assertion(challenge,1)},403);
+   await send('vendora','capture',{...input,issued:new Date(Date.now()-91000).toISOString(),assertion:token.assertion(challenge)},400);
+   await send('vendora','capture',{...input,issued,assertion:token.assertion(challenge,13)},403);
+   await send('vendora','capture',{...input,issued,side:(side+1)%3,assertion:token.assertion(challenge)},403);
+   const stamp=await send('vendora','capture',{...input,issued,assertion:token.assertion(challenge)});
+   assert.equal(stamp.geo.keyId,token.key.id);
    assert.equal(stamp.geo.source,'camera');assert.equal(stamp.geo.lat,10);
    stamps.push(stamp);
   }
@@ -875,4 +924,16 @@ await send(added.vendorId,'accept',{i:3});
  assert.equal(target.flag,false);
  assert.match(target.textContent,/No exact match/);
  console.log('PASS scene classification, weak signals, box suppression, camera origin and repeated image warnings.');
+}
+
+{
+ const add=async(lat,start,end)=>send('','create',{...custom,rehearsal:false,zones:[{...zone,lat,jobs:[{...zone.jobs[0],startDate:'2090-01-02',endDate:'2090-01-04',start,end}]}]});
+ const book=team=>teamApi(new Request('https://test/api/team',{method:'POST',headers:{'content-type':'application/json','x-infra-key':team.links.admin},body:JSON.stringify({op:'schedule',zone:'A1',version:team.version})}),shim);
+ const a=await add(14,'09:00','11:00'),b=await add(14.0005,'10:00','12:00');
+ const results=await Promise.all([book(a),book(b)]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ assert.match((await results.find(r=>r.status===409).json()).error,/Another field project/);
+ assert.equal((await book(await add(14,'12:00','14:00'))).status,200);
+ assert.equal((await book(await add(15,'09:00','11:00'))).status,200);
+ console.log('PASS concurrent cross-project locks, touching shifts and distant sites');
 }
